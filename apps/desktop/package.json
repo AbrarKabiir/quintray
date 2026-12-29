@@ -10,6 +10,7 @@
     "check": "tsc --noEmit && biome check .",
     "fix": "biome check --write .",
     "test": "node scripts/test.mjs",
+    "still": "node scripts/still-house.mjs",
     "test:app": "node scripts/window.mjs app",
     "measure": "node scripts/window.mjs measure",
     "tauri": "tauri"

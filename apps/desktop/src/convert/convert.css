@@ -169,3 +169,14 @@
     padding: 8px 0;
   }
 }
+
+/* A contrast theme of Windows takes the fill away, and the bar is nothing else. */
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid;
+  }
+
+  .bar i {
+    background: Highlight;
+  }
+}

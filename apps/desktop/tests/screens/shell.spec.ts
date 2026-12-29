@@ -96,6 +96,33 @@ test('a change is announced once', async ({ page }) => {
   await expect(live).toHaveText(await page.locator('.panel h2').innerText());
 });
 
+test('the line for screen readers is never replaced, or a change in it would not be read', async ({
+  page,
+}) => {
+  const line = await page.getByRole('status').elementHandle();
+  for (const tool of ['Find', 'Study', 'Convert']) {
+    await page.getByRole('navigation').getByRole('button', { name: tool }).click();
+    await expect(page.locator('.tool-name')).toHaveText(tool);
+    const title = await page.locator('.panel h2').innerText();
+    expect(await line?.evaluate((element) => [element.isConnected, element.textContent])).toEqual([
+      true,
+      title,
+    ]);
+  }
+});
+
+test('what is in the panel rises when the tool changes, but not at the start', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.reload();
+  await expect(page.locator('.view')).toHaveCSS('opacity', '1', { timeout: 100 });
+  for (const tool of ['Find', 'Study', 'Convert']) {
+    await page.getByRole('navigation').getByRole('button', { name: tool }).click();
+    const opacity = await page.locator('.view').evaluate((view) => getComputedStyle(view).opacity);
+    expect(Number(opacity), tool).toBeLessThan(0.9);
+    await expect(page.locator('.view')).toHaveCSS('opacity', '1');
+  }
+});
+
 test('both fonts are ours and they are loaded', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   const loaded = await page.evaluate(() =>

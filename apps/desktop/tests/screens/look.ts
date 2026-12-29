@@ -44,8 +44,14 @@ export async function look(page: Page, name: string): Promise<void> {
       const drawn = house?.frames ?? 0;
       const before = Reflect.get(window, 'framesBefore');
       Reflect.set(window, 'framesBefore', drawn);
-      const rests = house && !house.asked && !house.moving;
-      return rests && drawn > 0 && drawn === before && skies.length === 1 && skies[0]?.complete;
+      const rests = house && !house.asked && !house.moving && drawn > 0 && drawn === before;
+      // With very large text there is no house. Without 3D there is a picture.
+      const pictures = [...document.querySelectorAll<HTMLImageElement>('.house-still img')];
+      const oneColumn = window.matchMedia('(max-width: 859px)').matches;
+      const noHouse = oneColumn || (pictures.length === 1 && pictures[0]?.complete);
+      const [sky] = skies;
+      const isThere = sky?.complete && getComputedStyle(sky).opacity === '1';
+      return (rests || noHouse) && skies.length === 1 && isThere;
     },
     null,
     { polling: 250 },

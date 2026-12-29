@@ -1,12 +1,14 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { airOf, lookOf, SEASONS, skyFile, TOOLS } from './seasons';
+import { airOf, lookOf, pictureName, SEASONS, TOOLS } from './seasons';
 
 describe('two seasons, five lights', () => {
-  it('has a sky picture for every tool in every season', () => {
+  it('has a sky and a still house for every tool in every season', () => {
     for (const season of SEASONS) {
       for (const tool of TOOLS) {
-        expect(existsSync(`../../design/skies/${skyFile(tool, season)}`)).toBe(true);
+        const name = pictureName(tool, season);
+        expect(existsSync(`../../design/skies/${name}`), name).toBe(true);
+        expect(existsSync(`src/scene/still/${name}`), name).toBe(true);
       }
     }
   });

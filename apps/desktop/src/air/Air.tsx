@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Chimney } from '../scene/House';
 import type { Air as Kind } from '../scene/seasons';
 import { stats } from '../stats';
 import { AirPainter } from './painter';
@@ -14,8 +15,7 @@ interface Props {
   kind: Kind;
   busy: boolean;
   still: boolean;
-  /** Where the smoke starts. The house writes it, the air reads it. */
-  chimney: { readonly current: { x: number; y: number } };
+  chimney: { readonly current: Chimney };
 }
 
 /** Snow, seeds or fireflies. It has its own loop, never wakes the house, and stops completely. */
@@ -56,7 +56,7 @@ export function Air({ kind, busy, still, chimney }: Props) {
     let slowSeconds = -IN_A_ROW;
 
     const paint = (seconds: number) => {
-      painter.paint(showing.current, seconds, chimney.current);
+      painter.paint(showing.current, seconds, chimney.current.at);
       Object.assign(stats.air, { kind: showing.current, count: painter.count(showing.current) });
     };
 
@@ -101,6 +101,7 @@ export function Air({ kind, busy, still, chimney }: Props) {
       frame = requestAnimationFrame(step);
     };
     wake.current = start;
+    chimney.current.moved = start;
 
     const touched = () => {
       rest.touch(performance.now());

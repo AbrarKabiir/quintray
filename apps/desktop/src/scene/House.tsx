@@ -27,6 +27,14 @@ import { type Season, TOOLS, type Tool } from './seasons';
 import { shell } from './shell';
 import { LENS, LOOK_AT_HEIGHT, viewFor } from './view';
 
+/** The house writes it, the air reads it. */
+export interface Chimney {
+  /** Where the smoke starts, in shares of the window. `null` while no house is drawn. */
+  at: { x: number; y: number } | null;
+  /** Air that stands still has to be painted again when the chimney is somewhere else. */
+  moved: () => void;
+}
+
 export interface HouseProps {
   tool: Tool;
   season: Season;
@@ -38,8 +46,10 @@ export interface HouseProps {
   still: boolean;
   /** Pixels on the right that the panel covers. */
   panel: number;
-  chimney: { current: { x: number; y: number } };
+  chimney: { current: Chimney };
   onOpen: (tool: Tool) => void;
+  /** The graphics driver has stopped, or works again. */
+  onLost: (lost: boolean) => void;
 }
 
 /** How far the house turns to show each room. */
@@ -160,6 +170,7 @@ function Valley({
   panel,
   chimney,
   onOpen,
+  onLost,
   onSlow,
 }: HouseProps & { model: Model; onSlow: () => void }) {
   const { springs: s, paint, shapes, mood } = model;
@@ -191,6 +202,25 @@ function Valley({
     invalidate();
     redrawWithFonts().then(() => invalidate());
   }, [model, s, invalidate]);
+
+  const canvas = useThree((state) => state.gl.domElement);
+  useEffect(() => {
+    const tell = ({ type }: Event) => {
+      const lost = type === 'webglcontextlost';
+      if (lost) chimney.current.at = null;
+      chimney.current.moved();
+      onLost(lost);
+      invalidate();
+    };
+    canvas.addEventListener('webglcontextlost', tell);
+    canvas.addEventListener('webglcontextrestored', tell);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', tell);
+      canvas.removeEventListener('webglcontextrestored', tell);
+      chimney.current.at = null;
+      chimney.current.moved();
+    };
+  }, [canvas, onLost, invalidate, chimney]);
 
   // A tool was chosen: its room slides out, its lamp goes on and the house turns to show it.
   useEffect(() => {
@@ -370,7 +400,9 @@ function Valley({
         .set(...CHIMNEY)
         .applyMatrix4(house.current.matrixWorld)
         .project(camera);
-      chimney.current = { x: (smoke.x + 1) / 2, y: (1 - smoke.y) / 2 };
+      const isNew = !chimney.current.at;
+      chimney.current.at = { x: (smoke.x + 1) / 2, y: (1 - smoke.y) / 2 };
+      if (isNew || still) chimney.current.moved();
     }
 
     stats.house.frames++;

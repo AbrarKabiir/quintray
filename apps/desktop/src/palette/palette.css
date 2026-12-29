@@ -18,7 +18,7 @@
   min-height: 54px;
   margin: 0 0 8px;
   padding: 0 12px;
-  border: 1.5px solid #cdbb9c;
+  border: 1.5px solid #98835d;
   border-radius: 12px;
   background: var(--field);
   font-size: 1.0625rem;
@@ -66,8 +66,29 @@
   padding: 14px;
 }
 
+/* The field stays, the list scrolls. */
+.palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.palette input {
+  flex: none;
+}
+
+.options {
+  overflow-y: auto;
+}
+
 @media (max-height: 740px) {
   .palette {
     margin-top: 10vh;
+  }
+}
+
+@media (max-height: 480px) {
+  .palette {
+    margin-top: 12px;
+    max-height: calc(100vh - 24px);
   }
 }

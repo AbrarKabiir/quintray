@@ -15,7 +15,13 @@ export function Header({ season, onSeason, onAsk, sound, onSound }: Props) {
     <header className="header">
       <span className="name">Quintray</span>
       <span className="greeting">{greeting(new Date())}</span>
-      <button type="button" className="pill" aria-haspopup="dialog" onClick={onAsk}>
+      <button
+        type="button"
+        className="pill"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K"
+        onClick={onAsk}
+      >
         Do something <kbd>Ctrl K</kbd>
       </button>
       <button type="button" className="pill" aria-pressed={sound} onClick={() => onSound(!sound)}>

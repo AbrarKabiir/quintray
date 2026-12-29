@@ -114,7 +114,7 @@ Screens are tested in the installed Edge at 1000 x 640, 1366 x 720, 1440 x 860 a
 - [x] **16. The four dark rooms and the Ctrl K box.** Each dark room says what is coming. The box has suggestions, filtered results and nothing found. `npm test -- rooms palette`
 - [x] **17. First run, Settings, History, missing engine.** `npm test -- first-run settings history engine`
 - [x] **18. Sound.** Off until asked for, wind for each season, one note and two notes. `npm test -- sound`
-- [ ] **19. Access.** Keyboard only, contrast of 4.5 to 1 in all ten lights, 200% text, reduced motion, a still picture when 3D fails. `npm test -- access`
+- [x] **19. Access.** Keyboard only, contrast of 4.5 to 1 in all ten lights, 200% text, reduced motion, a still picture when 3D fails. `npm test -- access`
 
 ### Part D: join them
 

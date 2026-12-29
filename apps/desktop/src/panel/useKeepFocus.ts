@@ -5,7 +5,7 @@ const CONTROLS = 'button, select, input, summary';
 export const focusMain = () =>
   document.querySelector<HTMLElement>('.panel .main')?.focus({ preventScroll: true });
 
-/** True when a panel went away with the focus in it. The next one takes it over. */
+/** True when a page of the panel went away with the focus in it. The next one takes it over. */
 let handedOver = false;
 
 /**
@@ -29,11 +29,10 @@ export function useKeepFocus(area: RefObject<HTMLElement | null>): void {
   }, [area]);
 
   useLayoutEffect(() => {
-    const element = area.current;
     if (handedOver) focusMain();
     handedOver = false;
     return () => {
-      handedOver = element?.contains(document.activeElement) ?? false;
+      handedOver = area.current?.contains(document.activeElement) ?? false;
     };
   }, [area]);
 

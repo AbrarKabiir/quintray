@@ -1,3 +1,4 @@
+import type { Chimney } from '../scene/House';
 import { seeded } from '../scene/random';
 import type { Air } from '../scene/seasons';
 import { makeSprites } from './sprites';
@@ -74,8 +75,7 @@ export class AirPainter {
     return Math.round(MOST[kind] * this.share);
   }
 
-  /** `chimney` is where the smoke starts, in shares of the window. */
-  paint(kind: Air, seconds: number, chimney: { x: number; y: number }): void {
+  paint(kind: Air, seconds: number, chimney: Chimney['at']): void {
     const { width: w, height: h } = this.far.canvas;
     this.clock += seconds;
     this.wind *= 0.96;
@@ -84,7 +84,7 @@ export class AirPainter {
     const flying = specks.slice(specks.length - this.count(kind));
     if (kind === 'snow') {
       this.snow(flying, seconds, w, h);
-      this.smoke(seconds, chimney, w, h);
+      if (chimney) this.smoke(seconds, chimney, w, h);
     } else if (kind === 'seeds') {
       this.seeds(flying, seconds, w, h);
       this.butterflies(w, h);

@@ -1,6 +1,7 @@
 import * as m from 'motion/react-m';
-import { useEffect, useRef } from 'react';
-import { Sill } from './Sill';
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useFrame } from './Frame';
 import { useKeepFocus } from './useKeepFocus';
 
 interface Props {
@@ -17,15 +18,17 @@ interface Props {
   onClose?: () => void;
 }
 
+/** The first panel is simply there. The next ones rise. */
+let isFirst = true;
+
 const RISE = { duration: 0.6, ease: [0.2, 0.8, 0.2, 1] } as const;
 
-/** The warm window beside the house. All work happens in it. */
+/** One page in the warm window beside the house. All work happens in it. */
 export function Panel({ view, title, aloud = title, intro, children, action, onClose }: Props) {
-  const panel = useRef<HTMLElement>(null);
-  useKeepFocus(panel);
-  const first = useRef(true);
+  const { section, aloud: line } = useFrame();
+  useKeepFocus(section);
   useEffect(() => {
-    first.current = false;
+    isFirst = false;
   }, []);
 
   useEffect(() => {
@@ -47,25 +50,21 @@ export function Panel({ view, title, aloud = title, intro, children, action, onC
       if (event.key !== 'Enter' || event.defaultPrevented) return;
       if (event.repeat) event.preventDefault();
       else if (document.activeElement === document.body) {
-        panel.current?.querySelector<HTMLElement>('.main:not(.stop)')?.click();
+        section.current?.querySelector<HTMLElement>('.main:not(.stop)')?.click();
       }
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, []);
+  }, [section]);
 
   return (
-    <section className="panel" ref={panel} aria-labelledby="panel-title">
-      <Sill />
-      {/* Always there, because only a change inside it is read. */}
-      <p className="for-ears" role="status">
-        {aloud}
-      </p>
+    <>
+      {line && createPortal(aloud, line)}
       <m.div
         key={view}
         className="view"
-        initial={first.current ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={isFirst ? false : { opacity: 0, transform: 'translateY(12px)' }}
+        animate={{ opacity: 1, transform: 'none' }}
         transition={RISE}
       >
         <div className="scroll">
@@ -75,6 +74,6 @@ export function Panel({ view, title, aloud = title, intro, children, action, onC
         </div>
         {action && <div className="action">{action}</div>}
       </m.div>
-    </section>
+    </>
   );
 }

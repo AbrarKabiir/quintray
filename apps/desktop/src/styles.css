@@ -12,6 +12,8 @@
   --display: "Shippori Mincho", "Nirmala UI", serif;
   --text: "Instrument Sans Variable", "Nirmala UI", system-ui, sans-serif;
   --panel-width: 392px;
+  /* With the space on its right. */
+  --strip: 420px;
 }
 
 * {
@@ -102,6 +104,20 @@ button {
   pointer-events: none;
 }
 
+/* A darker patch of evening behind the word, where the sky is as pale as the letters. */
+.tool-name::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -120% -75%;
+  background: radial-gradient(
+    closest-side,
+    var(--shade, transparent) 53%,
+    color-mix(in srgb, var(--shade, transparent) 40%, transparent) 76%,
+    transparent
+  );
+}
+
 .layers {
   display: contents;
 }
@@ -130,6 +146,20 @@ button {
 
 .house:active {
   cursor: grabbing;
+}
+
+.lost .house {
+  visibility: hidden;
+}
+
+/* Stands where the house would stand, and is as large. The same sum as in `view.ts`. */
+.house-still img {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: calc((100% - var(--strip)) / 2);
+  height: min(100vh, 1.1613 * (100vw - var(--strip)));
+  translate: -50% -50%;
 }
 
 /* A soft shade under the menu, so its words can be read on any ground. */
@@ -335,11 +365,104 @@ button {
 @media (max-width: 1000px) {
   :root {
     --panel-width: 330px;
+    --strip: 348px;
   }
 
   .app {
     gap: 0 16px;
     padding: 16px 18px 20px;
+  }
+}
+
+/* Very large text leaves no room for the house beside the panel. Then the page is one column. */
+@media (max-width: 859px) {
+  html {
+    /* What has the focus never lies under the main button, which stays at the bottom. */
+    scroll-padding: 12px 0 84px;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+
+  body {
+    overflow: hidden auto;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    padding: 12px 16px 20px;
+  }
+
+  .skies,
+  .air,
+  .shade {
+    position: fixed;
+  }
+
+  /* The menu shows which tool it is. The word stays for screen readers. */
+  .tool-name {
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .shade,
+  .bright .shade {
+    inset: 0;
+    z-index: 0;
+    height: auto;
+    background: rgb(7 13 30 / 0.65);
+  }
+
+  .bright .shade {
+    background: rgb(255 251 230 / 0.6);
+  }
+
+  .header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .header .name {
+    margin-right: auto;
+  }
+
+  .header .greeting {
+    display: none;
+  }
+
+  .pill {
+    padding: 0 12px;
+  }
+
+  .dock {
+    display: flex;
+    flex-wrap: wrap;
+    align-self: stretch;
+  }
+
+  .links,
+  .menu {
+    margin: 0;
+  }
+
+  .links button,
+  .menu button {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 559px) {
+  .pill kbd {
+    display: none;
   }
 }
 

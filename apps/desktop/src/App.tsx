@@ -1,5 +1,5 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Air } from './air/Air';
 import { Convert } from './convert/Convert';
 import { useBelt, useConvert } from './convert/useConvert';
@@ -10,8 +10,11 @@ import { HistoryPanel } from './history/HistoryPanel';
 import type { Does } from './palette/commands';
 import { Palette } from './palette/Palette';
 import { DarkRoom } from './panel/DarkRoom';
+import { Frame } from './panel/Frame';
 import { focusMain } from './panel/useKeepFocus';
-import { airOf, isBright, type Season, type Tool } from './scene/seasons';
+import type { Chimney } from './scene/House';
+import { SafeHouse } from './scene/SafeHouse';
+import { airOf, isBright, lookOf, type Season, type Tool } from './scene/seasons';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { useSettings } from './settings/useSettings';
 import { Header } from './shell/Header';
@@ -19,13 +22,9 @@ import { Links } from './shell/Links';
 import { Menu } from './shell/Menu';
 import { Skies } from './shell/Skies';
 import { ToolName } from './shell/ToolName';
-import { usePanelWidth } from './shell/usePanelWidth';
-import { useStill } from './shell/useStill';
+import { useOneColumn, usePanelWidth, useStill } from './shell/useMedia';
 import { useSound } from './sound/useSound';
 import { TOOL_NAMES } from './words';
-
-// The controls come first. The house may arrive after them, never before.
-const House = lazy(() => import('./scene/House').then((file) => ({ default: memo(file.House) })));
 
 const BUILT = ['convert'] as const;
 
@@ -88,8 +87,13 @@ export function App({ core, start }: { core: Core; start: Start }) {
     requestAnimationFrame(focusMain);
   };
   const still = useStill();
+  // What is moving in this moment arrives at once.
+  useEffect(() => {
+    if (still) for (const animation of document.getAnimations()) animation.finish();
+  }, [still]);
   const panel = usePanelWidth();
-  const chimney = useRef({ x: 0.4, y: 0.3 });
+  const oneColumn = useOneColumn();
+  const chimney = useRef<Chimney>({ at: null, moved: () => {} });
 
   const page = () => {
     const back = TOOL_NAMES[tool];
@@ -140,10 +144,10 @@ export function App({ core, start }: { core: Core; start: Start }) {
             onSound={setSound}
           />
           <Skies tool={tool} season={season} />
-          <ToolName name={TOOL_NAMES[tool]} panel={panel} />
+          <ToolName name={TOOL_NAMES[tool]} panel={panel} shade={lookOf(tool, season).shade} />
           <Air kind={airOf(tool, season)} busy={convert.busy} still={still} chimney={chimney} />
-          <Suspense>
-            <House
+          {!oneColumn && (
+            <SafeHouse
               tool={tool}
               season={season}
               built={BUILT}
@@ -154,13 +158,13 @@ export function App({ core, start }: { core: Core; start: Start }) {
               chimney={chimney}
               onOpen={open}
             />
-          </Suspense>
+          )}
           <div className="shade" />
           <div className="dock">
             <Links open={aside} onOpen={setAside} />
             <Menu tool={tool} onOpen={open} />
           </div>
-          {page()}
+          <Frame>{page()}</Frame>
           {asking && (
             <Palette
               season={season}

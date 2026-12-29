@@ -206,3 +206,16 @@ The Web Audio API connects small parts: a source of noise, a filter that takes t
 - `OfflineAudioContext` renders the same graph into memory, faster than real time and without a loudspeaker. So a test can measure what nobody listens to: how loud it gets, whether it jumps from one sample to the next, whether summer is lighter than winter.
 - Likely question: "Why does my page not play sound at first?" Browsers start sound only after a click or a key. If sound was on last time, Quintray waits for the first touch.
 - Every screen test now also fails when the page writes an error to the console. That found a promise that nobody handled: the context was closed while it was still starting.
+
+## 19. React: identity, or what stays when the screen changes
+
+Access is mostly about things that stay. Each tool has a component of its own, so React removed the whole panel and built a new one when the tool changed. Two things broke without anybody seeing it. The content should rise into place, but each new panel thought it was the first one of all. And the line for screen readers was new each time, while they read only changes inside a line that is already there.
+
+The frame of the panel is now one component that never goes, and only the page in it is replaced.
+
+- Likely question: "When does React keep a component and when does it make a new one?" It keeps it when the same type is at the same place with the same `key`. Otherwise the old one is unmounted, and its state and DOM nodes are gone. A new `key` is also the way to ask for a fresh start on purpose.
+- Contrast is a formula, so it can be tested: brighter light + 0.05, divided by darker light + 0.05. The test takes a screenshot without the words and compares the colour of each word with every pixel behind it.
+- `failIfMajorPerformanceCaveat` asks the browser for WebGL only if the graphics chip does the work. If the answer is no, or if the driver stops later, a picture of the house takes its place. `webglcontextlost` and `webglcontextrestored` are events like a click. The test causes them with an extension that was made for that.
+- Text at 200% is the same as a window half as large. Under 860 pixels the page becomes one column, and the main button stays at the bottom with `position: sticky`. `scroll-padding` keeps the focused control from hiding under it.
+- An error boundary is still a class in React. It catches errors while its children are drawn, so a broken scene ends the scene and not the app. It does not catch errors in event handlers or in promises.
+- A rule kept me honest here. My check for the frame of a field failed, and I was about to delete it because the colour came from the preview. The check was right and the colour was wrong.

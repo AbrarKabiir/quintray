@@ -26,6 +26,11 @@ export function Palette({ season, sound, onDo, onClose }: Props) {
     return () => box?.close();
   }, []);
 
+  // The field keeps the focus, so nobody else brings the chosen line into view.
+  useLayoutEffect(() => {
+    dialog.current?.querySelector(`#${id(at)}`)?.scrollIntoView({ block: 'nearest' });
+  }, [at]);
+
   const take = (command: Command | undefined) => command && onDo(command.does);
   const keys = (event: React.KeyboardEvent) => {
     // Enter can also finish a word in a language that is typed in several steps.
@@ -70,7 +75,7 @@ export function Palette({ season, sound, onDo, onClose }: Props) {
         onKeyDown={keys}
       />
       {/* The focus stays in the field. The arrow keys and the mouse choose here. */}
-      <div role="listbox" id="options" aria-label="What Quintray can do">
+      <div role="listbox" id="options" className="options" aria-label="What Quintray can do">
         {hits.map((command, index) => (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the field above has the keys.
           // biome-ignore lint/a11y/useFocusableInteractive: the field keeps the focus.
