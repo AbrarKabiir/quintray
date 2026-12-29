@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use common::{Workplace, ffmpeg, fixture};
 use quintray_core::convert::Request;
 use quintray_core::formats::Format::{self, Mp3, Mp4, Png, Webm, Webp};
+use quintray_core::history::History;
 use quintray_core::queue::{Job, JobId, Limits, Queue, State};
 
 /// What the queue told us, in the order in which it did.
@@ -73,7 +74,8 @@ fn limits(pictures: usize) -> Limits {
 fn start(work: &Workplace, limits: Limits) -> (Queue, Told) {
     let told = Told::default();
     let list = told.clone();
-    let queue = Queue::new(work.engines.clone(), limits, move |job: &Job| {
+    let history = Arc::new(History::in_memory());
+    let queue = Queue::new(work.engines.clone(), limits, history, move |job: &Job| {
         list.0.lock().unwrap().push((job.id, job.state.clone()));
     });
     (queue, told)

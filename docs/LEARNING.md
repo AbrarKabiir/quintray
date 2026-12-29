@@ -128,3 +128,13 @@ A `Condvar` is a bell. A worker with nothing to do calls `wait(guard)`: it gives
 - See: `Shared::next` in `crates/core/src/queue.rs`.
 - Likely question: "How can this deadlock?" If `on_change` called the queue, it would wait for a lock that its own thread holds. The comment on `Queue::new` forbids that.
 - Follow-up: "What happens when a thread panics while it holds the lock?" The mutex is poisoned, and `lock()` returns an error from then on. Here the list is always complete between two steps, so the code goes on with it.
+
+## 11. Closures as parameters, and `FnOnce`
+
+Every function of the history has to lock the database, do one thing and ignore a failure. `fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Sql<T>) -> Option<T>` writes that down once, and each caller passes only the one thing. `T` is generic, so the same function returns a list of jobs or nothing at all.
+
+The three closure traits differ in what the closure does with the things it caught. `Fn` only looks at them, `FnMut` changes them, and `FnOnce` may use them up, so it can run once. Asking for `FnOnce` accepts all three.
+
+- See: `History::with` in `crates/core/src/history.rs`.
+- Likely question: "How do you stop SQL injection?" The values never become part of the SQL text. `params![id, name]` sends them separately, so a file named `'); DROP TABLE jobs; --` is just a strange name.
+- Follow-up: "How does the next start know that a run was killed, and is not still working?" Each run holds a file open that nobody else may open. Windows closes it when the program ends, whatever the reason. If the file can be opened, its owner is gone.

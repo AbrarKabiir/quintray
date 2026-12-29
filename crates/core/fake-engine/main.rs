@@ -9,7 +9,12 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 use std::{env, iter};
 
+use quintray_core::convert::Request;
+use quintray_core::engines::Engines;
+use quintray_core::formats::Format;
 use quintray_core::process::{Cancel, Run, stop_engines_with_us};
+use quintray_core::queue::{Limits, Queue, State};
+use quintray_core::session::Session;
 
 fn main() -> io::Result<ExitCode> {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -67,6 +72,25 @@ fn main() -> io::Result<ExitCode> {
             stop_engines_with_us()?;
             let engine = Run::new(env::current_exe()?).args(["hang"]);
             let _ = engine.lines(&Cancel::default(), |line| println!("{line}"));
+        }
+        // The same with two real jobs: "convert-to-webm data input folder".
+        "convert-to-webm" => {
+            stop_engines_with_us()?;
+            let session = Session::start(args[1].as_ref())?;
+            let engines = Engines::find().with_scratch(session.scratch());
+            let queue = Queue::new(engines, Limits::for_this_pc(), session.history(), |job| {
+                if job.state == State::Running(0.0) {
+                    println!("running");
+                }
+            });
+            let request = Request {
+                input: args[2].clone().into(),
+                to: Format::Webm,
+                folder: args[3].clone().into(),
+                smallest: false,
+            };
+            queue.add(vec![request; 2]);
+            queue.wait();
         }
         other => {
             eprintln!("unknown: {other}");

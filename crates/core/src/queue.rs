@@ -8,6 +8,7 @@ use std::time::Duration;
 use crate::convert::{Done, Problem, Request, Stage, convert};
 use crate::engines::Engines;
 use crate::formats::{Kind, Recognised, recognise};
+use crate::history::History;
 use crate::process::Cancel;
 use crate::sys;
 
@@ -89,13 +90,24 @@ enum Lane {
 
 struct Entry {
     job: Job,
+    /// The line in the history.
+    record: i64,
     lane: Lane,
+    cancel: Cancel,
+}
+
+/// What a worker takes with it.
+struct Work {
+    id: JobId,
+    record: i64,
+    request: Request,
     cancel: Cancel,
 }
 
 struct Shared {
     engines: Engines,
     limits: Limits,
+    history: Arc<History>,
     on_change: Box<dyn Fn(&Job) + Send + Sync>,
     list: Mutex<List>,
     /// Rings when there may be something to do, or nothing left to do.
@@ -126,6 +138,7 @@ impl Queue {
     pub fn new(
         engines: Engines,
         limits: Limits,
+        history: Arc<History>,
         on_change: impl Fn(&Job) + Send + Sync + 'static,
     ) -> Self {
         let lanes = [
@@ -136,6 +149,7 @@ impl Queue {
         let shared = Arc::new(Shared {
             engines,
             limits,
+            history,
             on_change: Box::new(on_change),
             list: Mutex::default(),
             bell: Condvar::new(),
@@ -151,9 +165,10 @@ impl Queue {
     pub fn add(&self, requests: Vec<Request>) -> Vec<JobId> {
         // The files are looked at before the list is locked, because a drive can be slow.
         let lanes: Vec<Lane> = requests.iter().map(lane_of).collect();
+        let records = self.shared.history.add(&requests);
         let mut list = self.shared.list();
         let mut ids = Vec::new();
-        for (request, lane) in requests.into_iter().zip(lanes) {
+        for ((request, lane), record) in requests.into_iter().zip(lanes).zip(records) {
             list.last_id += 1;
             let job = Job {
                 id: list.last_id,
@@ -164,6 +179,7 @@ impl Queue {
             ids.push(job.id);
             list.entries.push(Entry {
                 job,
+                record,
                 lane,
                 cancel: Cancel::default(),
             });
@@ -259,6 +275,10 @@ impl Shared {
     }
 
     fn set(&self, entry: &mut Entry, state: State) {
+        // Progress is not history.
+        if std::mem::discriminant(&entry.job.state) != std::mem::discriminant(&state) {
+            self.history.set(entry.record, &state);
+        }
         entry.job.state = state;
         (self.on_change)(&entry.job);
     }
@@ -272,15 +292,17 @@ impl Shared {
 
     /// The life of one worker.
     fn work(&self, lane: Lane) {
-        while let Some((id, request, cancel)) = self.next(lane) {
+        while let Some(work) = self.next(lane) {
+            let id = work.id;
             let mut on_stage = |stage| {
                 let state = match stage {
+                    Stage::Naming(partial) => return self.history.reserve(work.record, &partial),
                     Stage::Converting(share) => State::Running(share),
                     Stage::Checking => State::Verifying,
                 };
                 self.set_by_id(id, state);
             };
-            let job = || convert(&self.engines, &request, &cancel, &mut on_stage);
+            let job = || convert(&self.engines, &work.request, &work.cancel, &mut on_stage);
             let state = match catch_unwind(AssertUnwindSafe(job)) {
                 Ok(Ok(done)) => State::Done(done),
                 Ok(Err(Problem::Cancelled)) => State::Cancelled,
@@ -299,7 +321,7 @@ impl Shared {
     }
 
     /// Sleeps until there is a job for this lane. `None` means that the program is closing.
-    fn next(&self, lane: Lane) -> Option<(JobId, Request, Cancel)> {
+    fn next(&self, lane: Lane) -> Option<Work> {
         let mut list = self.list();
         loop {
             if list.closing {
@@ -318,11 +340,12 @@ impl Shared {
                 continue;
             }
             self.set(entry, State::Running(0.0));
-            return Some((
-                entry.job.id,
-                entry.job.request.clone(),
-                entry.cancel.clone(),
-            ));
+            return Some(Work {
+                id: entry.job.id,
+                record: entry.record,
+                request: entry.job.request.clone(),
+                cancel: entry.cancel.clone(),
+            });
         }
     }
 }

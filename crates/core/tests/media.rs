@@ -387,11 +387,15 @@ fn progress_goes_up_and_the_check_comes_last() {
         folder: work.folder().to_owned(),
         smallest: false,
     };
-    let mut note = |stage| stages.push(stage);
+    let mut note = |stage| {
+        if !matches!(stage, Stage::Naming(_)) {
+            stages.push(stage);
+        }
+    };
     convert(&work.engines, &request, &Cancel::default(), &mut note).unwrap();
     let share = |s: &Stage| match s {
         Stage::Converting(share) => *share,
-        Stage::Checking => 1.0,
+        _ => 1.0,
     };
     assert_eq!(stages.first(), Some(&Stage::Converting(0.0)));
     assert_eq!(stages.last(), Some(&Stage::Checking));

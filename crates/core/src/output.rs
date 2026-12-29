@@ -73,6 +73,16 @@ pub struct Output {
 impl Output {
     /// Takes a free name and creates the empty `.partial` file, so no other job can take it too.
     pub fn new(folder: &Path, stem: &str, extension: &'static str) -> Result<Self, SaveError> {
+        Output::announced(folder, stem, extension, &mut |_| {})
+    }
+
+    /// The same, and `before` hears each name just before the file is made.
+    pub fn announced(
+        folder: &Path,
+        stem: &str,
+        extension: &'static str,
+        before: &mut dyn FnMut(&Path),
+    ) -> Result<Self, SaveError> {
         let mut output = Output {
             folder: folder.to_owned(),
             stem: shorten(stem, extension),
@@ -83,7 +93,8 @@ impl Output {
         };
         loop {
             let partial = output.folder.join(format!("{}{PARTIAL}", output.name()));
-            if !exists(&output.folder.join(output.name())) {
+            if !exists(&output.folder.join(output.name())) && !exists(&partial) {
+                before(&partial);
                 match File::create_new(&partial) {
                     Ok(_) => {
                         output.partial = partial;

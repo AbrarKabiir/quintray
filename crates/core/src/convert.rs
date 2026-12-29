@@ -19,8 +19,10 @@ pub struct Request {
 }
 
 /// What a running job is doing.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Stage {
+    /// About to create this half-made file. Whoever wants to clean up after a crash notes it down.
+    Naming(PathBuf),
     /// From 0 to 1.
     Converting(f32),
     Checking,
@@ -132,7 +134,9 @@ pub fn convert(
         return Err(Problem::CannotBecome { from, to: *to });
     }
     let stem = input.file_stem().unwrap_or_default().to_string_lossy();
-    let output = Output::new(folder, &stem, to.extension())?;
+    let output = Output::announced(folder, &stem, to.extension(), &mut |partial| {
+        on_stage(Stage::Naming(partial.to_owned()));
+    })?;
     let mut job = Job {
         engines,
         input,
