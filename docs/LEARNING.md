@@ -98,3 +98,13 @@ The part between the bars is a closure: a function that can use the variables ar
 - See: `plan` in `crates/core/src/media_plan.rs`.
 - Likely question: "What is the difference between `iter`, `iter_mut` and `into_iter`?" They hand out shared references, changeable references, and the items themselves. The last one uses the collection up.
 - Follow-up: "Why is the decision apart from the work?" This file starts no program and reads no file, so its tests run in a hundredth of a second and can try every mix of streams.
+
+## 8. Traits: `From`, `Deserialize` and `derive`
+
+A trait is a list of abilities that a type can have. `#[derive(Deserialize)]` lets serde write the code that turns ffprobe's JSON into our `ProbeOutput`. `impl From<ProbeStream> for Stream` says how one of ffprobe's streams becomes one of ours, and after that `.map(Stream::from)` does it for a whole list.
+
+So the messy names of another program stay in one file. The rest of the core sees only `Stream`, where a turned video is `is_turned: true` and not a matrix of nine numbers.
+
+- See: the `probe` part of `crates/core/src/media.rs`.
+- Likely question: "Static or dynamic dispatch?" `impl FnMut(&str)` makes one copy of the function for each caller, which is fast. `&mut dyn FnMut(Stage)` is one function that looks up the right code at run time. Both are in this file.
+- Follow-up: "What does `?` do with the error type?" It calls `From::from` on the error. That is why an `io::Error` becomes a `Problem` without a word of code at the place where it happens.

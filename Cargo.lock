@@ -2451,6 +2451,7 @@ dependencies = [
  "image",
  "proptest",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.27",
  "windows",

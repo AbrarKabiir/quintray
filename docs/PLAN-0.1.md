@@ -98,7 +98,7 @@ Every step starts with a failing test, ends with the five commands under "Verify
 - [x] **5. Running an engine.** Arguments as a list, input opened read-only, progress, cancel, low priority, no engine left when Quintray is killed. `cargo test -p quintray-core --test process`
 - [x] **6. Pictures.** Rotation, colour profile and transparency survive. Verified for size, format, full decode and "is it the same picture". `cargo test -p quintray-core --test images`
 - [x] **7. Video and sound: the decision.** Read the streams, then copy or encode. `cargo test -p quintray-core media_plan`
-- [ ] **8. Video, sound and GIF: the work.** Verified for streams, length within 0.1 s or one frame, and a full decode without errors. `cargo test -p quintray-core --test media`
+- [x] **8. Video, sound and GIF: the work.** Verified for streams, length within 0.1 s or one frame, and a full decode without errors. `cargo test -p quintray-core --test media`
 - [ ] **9. Graphics chip encoders.** One-second test before use, fallback to software, "Smallest file". `cargo test -p quintray-core --test encoders`
 - [ ] **10. The queue.** 5 pictures and 1 video at a time, pause below 2 GB of free memory, cancel, retry. `cargo test -p quintray-core queue`
 - [ ] **11. History and recovery.** SQLite. Kill the program in the middle of a job, start it again, find nothing left behind. `cargo test -p quintray-core --test recovery`

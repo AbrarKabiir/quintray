@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use crate::engines::{Engine, Engines};
 use crate::formats::{Format, Kind, Recognised, recognise};
 use crate::output::{Output, SaveError, check_space};
-use crate::pictures;
 use crate::process::{Cancel, RunError};
+use crate::{media, pictures};
 
 #[derive(Debug, Clone)]
 pub struct Request {
@@ -60,6 +60,8 @@ pub enum Problem {
     EngineMissing(Engine),
     #[error("{} stopped working. Try again.", .0.name())]
     Stuck(Engine),
+    #[error("{} could not make this file.", .0.name())]
+    Refused(Engine, String),
     #[error("The new file did not pass the check, so it was not saved.")]
     CheckFailed(String),
     #[error(transparent)]
@@ -97,6 +99,7 @@ pub(crate) struct Job<'a> {
     pub input: &'a Path,
     pub from: Format,
     pub to: Format,
+    pub smallest: bool,
     pub output: &'a Path,
     pub cancel: &'a Cancel,
     pub on_stage: &'a mut dyn FnMut(Stage),
@@ -127,18 +130,21 @@ pub fn convert(
         input,
         from,
         to: *to,
+        smallest: request.smallest,
         output: output.partial(),
         cancel,
         on_stage,
     };
     let result = match from.kind() {
         Kind::Picture => pictures::convert(&mut job),
-        Kind::Video | Kind::Sound => Err(Problem::Unknown), // step 8
+        Kind::Video | Kind::Sound => media::convert(&mut job),
     };
     let notes = result.map_err(|problem| {
         // Each engine words a full drive in its own way, so Windows is asked instead.
         match (&problem, check_space(folder, 1_000_000)) {
-            (Problem::Damaged(_) | Problem::CheckFailed(_), Err(full)) => full.into(),
+            (Problem::Damaged(_) | Problem::CheckFailed(_) | Problem::Refused(..), Err(full)) => {
+                full.into()
+            }
             _ => problem,
         }
     })?;

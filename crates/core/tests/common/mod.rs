@@ -117,3 +117,29 @@ impl Workplace {
         result
     }
 }
+
+/// Asks ffprobe directly. One line for each stream, with the values split by commas.
+pub fn ffprobe(what: &str, path: &Path) -> Vec<String> {
+    let said = Command::new(engines().path(Engine::Ffprobe))
+        .args(["-v", "error", "-show_entries", what, "-of", "csv=p=0:nk=1"])
+        .arg(path)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&said.stdout).into_owned();
+    let lines = text
+        .lines()
+        .map(|line| line.trim_end_matches(',').to_owned());
+    lines.filter(|line| !line.is_empty()).collect()
+}
+
+/// Runs FFmpeg directly, to make a clip or to look at one.
+pub fn ffmpeg(args: &[&str]) -> Vec<u8> {
+    let said = Command::new(engines().path(Engine::Ffmpeg))
+        .args(["-v", "error", "-nostdin", "-y"])
+        .args(args)
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&said.stderr);
+    assert!(said.status.success(), "{args:?}: {log}");
+    said.stdout
+}

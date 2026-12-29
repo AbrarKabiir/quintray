@@ -37,12 +37,24 @@ pub struct Stream {
     pub seconds: Option<f64>,
 }
 
+impl Stream {
+    /// How long one picture of a video is on the screen. Sound has none.
+    pub fn one_picture(&self) -> f64 {
+        if self.frames_per_second > 0.0 {
+            1.0 / self.frames_per_second
+        } else {
+            0.0
+        }
+    }
+}
+
 /// A whole file.
 #[derive(Debug, Clone, Default)]
 pub struct Media {
     pub streams: Vec<Stream>,
     /// Encrypted, like a rented film.
     pub locked: bool,
+    pub is_ogg: bool,
     pub seconds: Option<f64>,
 }
 
