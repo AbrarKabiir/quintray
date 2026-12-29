@@ -1,0 +1,15 @@
+# build output
+/target/
+node_modules/
+dist/
+test-results/
+playwright-report/
+
+# engines live in D:\dev\tools\engines, never here
+/engines/
+
+# work in progress and private settings
+*.partial
+.env
+.env.*
+*.local.json
