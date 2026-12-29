@@ -1,8 +1,11 @@
 //! The part of Quintray that does the work. It knows nothing about windows, buttons or Tauri.
 
+pub mod convert;
 pub mod engines;
 pub mod formats;
+mod look;
 pub mod output;
+mod pictures;
 pub mod process;
 mod sys;
 

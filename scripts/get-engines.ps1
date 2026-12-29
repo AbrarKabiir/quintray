@@ -21,7 +21,7 @@ $engines = @(
         From  = 'https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-39/ImageMagick-7.1.2-39-portable-Q16-x64.7z'
         Hash  = '8b84337dbd326ee28c691b53e184c6014c7ec9b977c8001b82d34a0136ffcf4e'
         Files = @(
-            'magick.exe', 'LICENSE.txt', 'NOTICE.txt', 'sRGB.icc'
+            'magick.exe', 'LICENSE.txt', 'NOTICE.txt'
             'colors.xml', 'configure.xml', 'english.xml', 'locale.xml', 'log.xml', 'mime.xml'
         )
     }
@@ -51,5 +51,7 @@ foreach ($engine in $engines) {
     Write-Output "$($engine.Name): SHA-256 is right, $($engine.Files.Count) files in $target"
 }
 
-# Quintray's own rules for ImageMagick replace the ones it comes with.
-Copy-Item (Join-Path $repository 'crates\core\assets\policy.xml') (Join-Path $Tools 'engines\imagemagick') -Force
+# Quintray's own rules for ImageMagick replace the ones it comes with. The profiles are additions.
+foreach ($file in 'policy.xml', 'display-p3.icc', 'srgb.icc') {
+    Copy-Item (Join-Path $repository "crates\core\assets\$file") (Join-Path $Tools 'engines\imagemagick') -Force
+}

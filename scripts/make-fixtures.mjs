@@ -1,4 +1,5 @@
-// Draws every test file in tests/fixtures. Nothing in them comes from a real person or place.
+// Draws every test file in tests/fixtures, and the colour profiles in crates/core/assets.
+// Nothing in them comes from a real person or place.
 // Usage: node scripts/make-fixtures.mjs
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,28 +30,49 @@ const u32 = (n) => Buffer.concat([u16(n >>> 16), u16(n & 65535)]);
 const fixed = (x) => u32(Math.round(x * 65536));
 const padded = (data) => Buffer.concat([data, Buffer.alloc((4 - (data.length % 4)) % 4)]);
 
-// ---- a colour profile: the wide red and green of a phone screen (Display P3) ----
+// ---- colour profiles ----
 
-const profile = (() => {
+/** Red, green and blue as places on the map of all colours. P3 is what phone screens show. */
+const P3 = [[0.5151, 0.2412, -0.0011], [0.292, 0.6922, 0.0419], [0.1571, 0.0666, 0.7841]];
+const SRGB = [[0.4361, 0.2225, 0.0139], [0.3851, 0.7169, 0.0971], [0.1431, 0.0606, 0.7141]];
+
+/** `gamma` is one number for a simple curve. Without it, the profile gets the curve of sRGB. */
+function makeProfile(title, [red, green, blue], gamma) {
   const xyz = (x, y, z) => Buffer.concat([latin('XYZ \0\0\0\0'), fixed(x), fixed(y), fixed(z)]);
-  const name = latin('Quintray test P3\0');
-  const curve = Buffer.concat([latin('curv\0\0\0\0'), u32(1), u16(Math.round(2.2 * 256)), u16(0)]);
+  const name = latin(`${title}\0`);
+  const curve = gamma
+    ? Buffer.concat([latin('curv\0\0\0\0'), u32(1), u16(Math.round(gamma * 256)), u16(0)])
+    : Buffer.concat([
+        latin('curv\0\0\0\0'),
+        u32(1024),
+        ...Array.from({ length: 1024 }, (_, i) => {
+          const v = i / 1023;
+          return u16(Math.round(65535 * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)));
+        }),
+      ]);
   const tags = Object.entries({
     desc: Buffer.concat([latin('desc\0\0\0\0'), u32(name.length), name, Buffer.alloc(78)]),
     cprt: latin('text\0\0\0\0CC0\0'),
     wtpt: xyz(0.9642, 1, 0.8249),
-    rXYZ: xyz(0.5151, 0.2412, -0.0011),
-    gXYZ: xyz(0.292, 0.6922, 0.0419),
-    bXYZ: xyz(0.1571, 0.0666, 0.7841),
+    rXYZ: xyz(...red),
+    gXYZ: xyz(...green),
+    bXYZ: xyz(...blue),
     rTRC: curve,
     gTRC: curve,
     bTRC: curve,
   }).map(([key, value]) => [key, padded(value)]);
   let offset = 128 + 4 + tags.length * 12;
   const table = [u32(tags.length)];
+  const data = [];
+  let last;
   for (const [key, value] of tags) {
-    table.push(latin(key), u32(offset), u32(value.length));
-    offset += value.length;
+    // The three curves are the same, so they are written once.
+    if (!last?.equals(value)) {
+      data.push(value);
+      offset += value.length;
+      last = value;
+    }
+    table.push(latin(key), u32(offset - value.length), u32(value.length));
   }
   const header = Buffer.alloc(128);
   header.writeUInt32BE(offset, 0);
@@ -58,8 +80,16 @@ const profile = (() => {
   header.write('mntrRGB XYZ ', 12, 'latin1');
   header.write('acsp', 36, 'latin1');
   Buffer.concat([fixed(0.9642), fixed(1), fixed(0.8249)]).copy(header, 68);
-  return Buffer.concat([header, ...table, ...tags.map(([, value]) => value)]);
-})();
+  return Buffer.concat([header, ...table, ...data]);
+}
+
+const profile = makeProfile('Quintray test P3', P3, 2.2);
+
+// Not test files: the app needs these two. ImageMagick brings an sRGB profile of its own, but that one
+// shifts every colour a little to make it look better in print.
+const assets = path.join(root, 'crates/core/assets');
+writeFileSync(path.join(assets, 'display-p3.icc'), makeProfile('Display P3', P3));
+writeFileSync(path.join(assets, 'srgb.icc'), makeProfile('sRGB', SRGB));
 
 // ---- what a phone writes about a photo: camera, date, place, and which way is up ----
 
@@ -195,7 +225,7 @@ function pictures() {
   magick(to('photo.png'), '-quality', '85', to('photo.avif'));
   magick(to('photo.png'), '-compress', 'zip', '-orient', 'TopLeft', to('photo.tiff'));
   writeFileSync(temp('solid.png'), png(solid));
-  const srgb = path.join(engines, 'imagemagick/sRGB.icc');
+  const srgb = path.join(assets, 'srgb.icc');
   magick(temp('solid.png'), '-profile', srgb, '-alpha', 'off', '-strip', `BMP3:${to('photo.bmp')}`);
   heic();
 }
@@ -369,7 +399,7 @@ function clips() {
   ffmpeg('-i', to('tone.wav'), ...aac, ...named, to('tone.m4a'));
   ffmpeg('-i', to('tone.wav'), '-c:a', 'libvorbis', '-q:a', '2', ...named, to('tone.ogg'));
   // Music files often have a cover, which looks like a video with one picture.
-  magick('-size', '64x64', 'xc:#a33d32', temp('cover.png'));
+  ffmpeg('-f', 'lavfi', '-i', 'color=0xa33d32:s=64x64', '-frames:v', '1', temp('cover.png'));
   ffmpeg(
     ...['-i', to('tone.wav'), '-i', temp('cover.png'), '-map', '0:a', '-map', '1:v', '-c:v', 'copy'],
     ...['-c:a', 'libmp3lame', '-b:a', '64k', '-disposition:v', 'attached_pic', ...named, to('tone.mp3')],

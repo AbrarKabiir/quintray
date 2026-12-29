@@ -78,3 +78,13 @@ The threads share no data. Each piece of text is moved into the channel, and aft
 - See: `listen`, `forward` and `Cancel` in `crates/core/src/process.rs`.
 - Likely question: "What are `Send` and `Sync`?" `Send` means a value may move to another thread. `Sync` means several threads may look at it at once. The compiler works both out by itself and refuses `thread::spawn` when they are missing.
 - Follow-up: "What does `move` do in `thread::spawn(move || ...)`?" The new thread can outlive this function, so it must own what it uses.
+
+## 6. Lifetimes
+
+`struct Job<'a> { input: &'a Path, ... }` holds references, not copies. `'a` is a name for "as long as the things it points to". The compiler uses it to refuse a `Job` that outlives the path it points to. At run time a lifetime costs nothing, because it is only a check.
+
+`Look::of` reads a file and gives back a `Look` that owns its data, so it needs no lifetime and can be kept as long as you like. The rule of thumb: borrow for the length of a call, own what you keep.
+
+- See: `Job` in `crates/core/src/convert.rs` and `Look` in `crates/core/src/look.rs`.
+- Likely question: "What does the borrow checker prevent?" Using memory after it is freed, and changing something while somebody else is reading it.
+- Follow-up: "Why does `bytes.get(4..8)?` appear everywhere?" The bytes come from a stranger's file. `get` returns `None` when the file is too short, and `?` passes that on. An index in brackets would stop the program.

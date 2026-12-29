@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Placeholder: step 6 decides the rules together with their tests. -->
+<!-- What ImageMagick may do inside Quintray: read and write six kinds of pictures, and nothing else.
+     The tests in tests/images.rs try to get around it.
+     A format needs its own name and the name of its module: AVIF is in HEIC, and ICC is in META. -->
 <policymap>
   <policy domain="delegate" rights="none" pattern="*"/>
+  <policy domain="filter" rights="none" pattern="*"/>
+  <policy domain="path" rights="none" pattern="@*"/>
+  <policy domain="coder" rights="none" pattern="*"/>
+  <policy domain="coder" rights="read | write" pattern="{JPG,JPEG,PNG,PNG48,WEBP,AVIF,HEIC,TIFF,BMP,BMP3}"/>
+  <policy domain="coder" rights="read" pattern="{ICC,META}"/>
+  <policy domain="coder" rights="write" pattern="INFO"/>
+  <policy domain="resource" name="width" value="128KP"/>
+  <policy domain="resource" name="height" value="128KP"/>
+  <policy domain="resource" name="memory" value="2GiB"/>
+  <policy domain="resource" name="map" value="4GiB"/>
+  <policy domain="resource" name="disk" value="16GiB"/>
+  <policy domain="resource" name="thread" value="2"/>
 </policymap>

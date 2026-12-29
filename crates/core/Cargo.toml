@@ -16,7 +16,9 @@ path = "fake-engine/main.rs"
 test = false
 
 [dependencies]
+image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "pnm", "tiff", "webp"] }
 serde.workspace = true
+tempfile = "3.27"
 thiserror.workspace = true
 
 # The version Tauri uses, so the Windows bindings are compiled once.
@@ -32,4 +34,3 @@ features = [
 
 [dev-dependencies]
 proptest = "1.12"
-tempfile = "3.27"

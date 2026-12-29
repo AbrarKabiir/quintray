@@ -1,7 +1,21 @@
 //! Shared by the tests that use real files and real engines.
-#![allow(dead_code, clippy::expect_used)]
+#![allow(
+    dead_code,
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "test code, and not every test file uses all of it"
+)]
 
+use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use quintray_core::convert::{Done, Problem, Request, convert};
+use quintray_core::engines::{Engine, Engines};
+use quintray_core::formats::Format;
+use quintray_core::process::Cancel;
+use tempfile::TempDir;
 
 pub fn fixture(name: &str) -> PathBuf {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -12,4 +26,94 @@ pub fn fixture(name: &str) -> PathBuf {
         "{name} is missing. Run scripts/make-fixtures.mjs"
     );
     path
+}
+
+pub fn engines() -> Engines {
+    Engines::find()
+}
+
+/// Runs ImageMagick directly, to make or to look at a picture.
+pub fn magick(args: &[&str], input: &Path) -> Vec<u8> {
+    let said = Command::new(engines().path(Engine::ImageMagick))
+        .args(args)
+        .stdin(fs::File::open(input).unwrap())
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&said.stderr);
+    assert!(said.status.success(), "{args:?}: {log}");
+    said.stdout
+}
+
+pub fn close(seen: [u8; 3], hoped: [u8; 3], by: u8) -> bool {
+    seen.iter().zip(hoped).all(|(a, b)| a.abs_diff(b) <= by)
+}
+
+/// Three empty folders: one for inputs, one for new files and one for what the engines leave.
+pub struct Workplace {
+    inputs: TempDir,
+    output: TempDir,
+    scratch: TempDir,
+    pub engines: Engines,
+}
+
+impl Workplace {
+    pub fn new() -> Self {
+        Workplace::with(engines())
+    }
+
+    pub fn with(engines: Engines) -> Self {
+        let scratch = tempfile::tempdir().unwrap();
+        Workplace {
+            inputs: tempfile::tempdir().unwrap(),
+            output: tempfile::tempdir().unwrap(),
+            engines: engines.with_scratch(scratch.path()),
+            scratch,
+        }
+    }
+
+    pub fn input(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.inputs.path().join(name);
+        fs::write(&path, bytes).unwrap();
+        path
+    }
+
+    pub fn folder(&self) -> &Path {
+        self.output.path()
+    }
+
+    /// The files in the output folder, half-made ones too.
+    pub fn files(&self) -> Vec<PathBuf> {
+        let mut files: Vec<_> = fs::read_dir(self.folder())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        files.sort();
+        files
+    }
+
+    pub fn convert(&self, input: &Path, to: Format) -> Result<Done, Problem> {
+        self.convert_until(input, to, &Cancel::default())
+    }
+
+    /// Every conversion in every test passes here, so the two rules are checked each time: the
+    /// original has not changed, and the engine has left nothing behind.
+    pub fn convert_until(
+        &self,
+        input: &Path,
+        to: Format,
+        cancel: &Cancel,
+    ) -> Result<Done, Problem> {
+        let request = Request {
+            input: input.to_owned(),
+            to,
+            folder: self.folder().to_owned(),
+            smallest: false,
+        };
+        let before = fs::read(input).ok();
+        let result = convert(&self.engines, &request, cancel, &mut |_| {});
+        assert!(fs::read(input).ok() == before, "{input:?} was changed");
+        let left: Vec<_> = fs::read_dir(self.scratch.path()).unwrap().collect();
+        assert!(left.is_empty(), "{left:?}");
+        result
+    }
 }

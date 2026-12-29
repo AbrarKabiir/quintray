@@ -150,12 +150,13 @@ Licence the app GPL-3.0-or-later and ship each engine as a separate program with
 | Engine | Use | Licence note |
 | --- | --- | --- |
 | FFmpeg | Audio and video | LGPL, or GPL when built with GPL parts such as libx264 |
+| ImageMagick | Pictures. FFmpeg drops colour profiles and transparency | ImageMagick licence, close to Apache-2.0. The portable build contains LGPL parts such as libheif and libde265 |
 | LibreOffice | Office to PDF | Large. Detect an installed copy first, never bundle by default |
 | Microsoft Word | PDF to Word | Use only if the user already has it |
 | pdf2docx | PDF to Word fallback | MIT, but it depends on PyMuPDF, which is AGPL or commercial. Its owner no longer maintains it |
 | Tesseract | OCR | Apache-2.0 |
 
-The installer must work offline, so set WebView2 to `offlineInstaller`. That adds about 127 MB. Offer a small online installer as well.
+The installer must work offline, so set WebView2 to `offlineInstaller`. That adds about 295 MB. Offer a small online installer as well.
 
 ## 8. Out of scope
 
