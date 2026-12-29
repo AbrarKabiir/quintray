@@ -165,6 +165,24 @@ fn an_engine_that_works_in_silence_is_left_alone() {
     run.finish(&Cancel::default()).unwrap();
 }
 
+/// FFmpeg goes on printing its progress four times a second while the graphics chip hangs.
+#[test]
+fn an_engine_that_only_talks_is_stopped() {
+    let run = fake()
+        .args(["hang-and-talk", "4000"])
+        .patience(Duration::from_secs(1));
+    let result = run.lines(&Cancel::default(), |_| {});
+    assert!(matches!(result, Err(RunError::Stuck)), "{result:?}");
+}
+
+#[test]
+fn an_engine_that_waits_for_a_slow_drive_is_left_alone() {
+    let run = fake()
+        .args(["read-slowly", "2500"])
+        .patience(Duration::from_secs(1));
+    run.finish(&Cancel::default()).unwrap();
+}
+
 #[test]
 fn engines_run_at_low_priority_in_their_own_folder() {
     let own: PathBuf = env!("CARGO_BIN_EXE_fake-engine").into();

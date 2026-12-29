@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use std::{env, iter};
 
 /// What the note beside this program says: how to lie, the real engine, and another original.
@@ -46,7 +46,8 @@ fn target(args: &[OsString]) -> Option<Target> {
 pub fn tell(orders: &Orders) -> io::Result<ExitCode> {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
     if orders.lie == "HangWithChip" && args.iter().any(|a| a == "h264_qsv") {
-        sleep(Duration::from_secs(600));
+        hang_and_talk(Duration::from_secs(60));
+        return Ok(ExitCode::SUCCESS);
     }
     let mut real = Command::new(&orders.real);
     if let Some(folder) = orders.real.parent() {
@@ -81,6 +82,14 @@ pub fn tell(orders: &Orders) -> io::Result<ExitCode> {
             fs::write(&path, spoil(fs::read(&path)?))?;
             Ok(code)
         }
+    }
+}
+
+pub fn hang_and_talk(time: Duration) {
+    let start = Instant::now();
+    while start.elapsed() < time {
+        println!("frame=2\nout_time_us=33333");
+        sleep(Duration::from_millis(250));
     }
 }
 

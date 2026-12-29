@@ -68,6 +68,17 @@ fn main() -> io::Result<ExitCode> {
             println!("{}", std::process::id());
             sleep(Duration::from_secs(600));
         }
+        // What FFmpeg does when the graphics chip hangs: the same line again and again.
+        "hang-and-talk" => lie::hang_and_talk(Duration::from_millis(number(1))),
+        // A film on a slow drive: hardly any work for the processor.
+        "read-slowly" => {
+            let start = Instant::now();
+            let mut bytes = vec![0; 64 * 1024];
+            while start.elapsed() < Duration::from_millis(number(1)) {
+                File::open(env::current_exe()?)?.read_exact(&mut bytes)?;
+                sleep(Duration::from_millis(50));
+            }
+        }
         "work-silently" => {
             let start = Instant::now();
             while start.elapsed() < Duration::from_millis(number(1)) {}

@@ -11,11 +11,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
 
-use crate::sys;
+use crate::sys::{self, Work};
 
 /// How often a silent engine is looked at, and so how long a cancel can take.
 const TICK: Duration = Duration::from_millis(50);
@@ -116,7 +116,7 @@ impl Run {
         self
     }
 
-    /// How long the engine may say nothing and use no processor time at all.
+    /// How long the engine may do nothing.
     #[must_use]
     pub fn patience(mut self, patience: Duration) -> Self {
         self.patience = patience;
@@ -158,37 +158,24 @@ impl Run {
         let mut engine = self.start()?;
         let heard = listen(&mut engine.0);
         let mut log = Vec::new();
-        let mut silent = Duration::ZERO;
-        let mut worked = Duration::ZERO;
+        let mut pulse = Pulse::new(self.patience);
         let exit = loop {
             match heard.recv_timeout(TICK) {
-                Ok(Heard::Output(bytes)) => {
-                    on_output(&bytes);
-                    silent = Duration::ZERO;
-                }
+                Ok(Heard::Output(bytes)) => on_output(&bytes),
                 Ok(Heard::Log(bytes)) => {
                     let room = LOG_LIMIT.saturating_sub(log.len());
                     log.extend_from_slice(bytes.get(..room).unwrap_or(&bytes));
-                    silent = Duration::ZERO;
                 }
-                Err(reason) => {
-                    if reason == RecvTimeoutError::Disconnected {
-                        if let Some(exit) = engine.0.try_wait()? {
-                            break exit;
-                        }
-                        thread::sleep(TICK);
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => {
+                    if let Some(exit) = engine.0.try_wait()? {
+                        break exit;
                     }
-                    // Counted in ticks and not read from a clock, which goes on while the PC sleeps.
-                    silent += TICK;
-                    if silent >= self.patience {
-                        let before = worked;
-                        worked = sys::processor_time(engine.0.as_handle())?;
-                        if worked == before {
-                            return Err(RunError::Stuck);
-                        }
-                        silent = Duration::ZERO;
-                    }
+                    thread::sleep(TICK);
                 }
+            }
+            if pulse.has_stopped(&engine.0)? {
+                return Err(RunError::Stuck);
             }
             if cancel.is_cancelled() {
                 return Err(RunError::Cancelled);
@@ -230,6 +217,55 @@ impl Run {
             .spawn()
             .map(Engine)
             .map_err(|_| RunError::Missing(program))
+    }
+}
+
+/// Tells an engine that is slow from one that hangs. What it prints says nothing: FFmpeg goes on
+/// reporting the same progress while the graphics chip hangs. So only work counts.
+struct Pulse {
+    patience: Duration,
+    /// How long nothing has been done.
+    quiet: Duration,
+    last_tick: Instant,
+    /// Since the last look.
+    waited: Duration,
+    work: Work,
+}
+
+impl Pulse {
+    /// Looks in every period of patience.
+    const LOOKS: u32 = 4;
+
+    fn new(patience: Duration) -> Self {
+        Pulse {
+            patience,
+            quiet: Duration::ZERO,
+            last_tick: Instant::now(),
+            waited: Duration::ZERO,
+            work: Work::default(),
+        }
+    }
+
+    fn has_stopped(&mut self, engine: &Child) -> io::Result<bool> {
+        // The clock goes on while the PC sleeps, and then one step would be hours long.
+        self.waited += self.last_tick.elapsed().min(TICK * 4);
+        self.last_tick = Instant::now();
+        if self.waited < self.patience / Pulse::LOOKS {
+            return Ok(false);
+        }
+        let work = sys::work_done(engine.as_handle())?;
+        // A hung FFmpeg took 0.4% of one core and 600 bytes a second. A slow USB stick reads at
+        // least a few million.
+        let processor = work.processor.saturating_sub(self.work.processor) >= self.waited / 50;
+        let bytes = work.bytes.saturating_sub(self.work.bytes) as f64;
+        if processor || bytes >= 64_000.0 * self.waited.as_secs_f64() {
+            self.quiet = Duration::ZERO;
+        } else {
+            self.quiet += self.waited;
+        }
+        self.waited = Duration::ZERO;
+        self.work = work;
+        Ok(self.quiet >= self.patience)
     }
 }
 

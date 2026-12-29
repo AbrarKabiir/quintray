@@ -164,7 +164,7 @@ pub fn ffmpeg(args: &[&str]) -> Vec<u8> {
 pub fn each<T: Sync>(jobs: &[T], work: impl Fn(&T) + Sync) {
     let next = Mutex::new(jobs.iter());
     thread::scope(|all| {
-        for _ in 0..4 {
+        for _ in 0..6 {
             all.spawn(|| {
                 loop {
                     let job = next.lock().unwrap().next();

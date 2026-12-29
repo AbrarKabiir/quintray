@@ -339,8 +339,9 @@ fn unusual_videos_work() {
 #[test]
 fn flicker_and_darkness_are_no_mistakes() {
     let work = Workplace::new();
-    let flicker = "nullsrc=s=640x360:r=30:d=6,geq=r='128+127*sin(N*2.1+X/50)'\
-        :g='128+127*sin(N*3.7+Y/40)':b='128+127*sin(N*1.3+X/30+Y/90)'";
+    // Drawn small, because this filter works on one pixel after the other.
+    let flicker = "nullsrc=s=64x36:r=30:d=2,geq=r='128+127*sin(N*2.1+X/5)'\
+        :g='128+127*sin(N*3.7+Y/4)':b='128+127*sin(N*1.3+X/3+Y/9)',scale=640:360";
     let sources = [
         ("flicker.avi", flicker),
         ("black.avi", "color=black:s=320x180:r=30:d=2"),

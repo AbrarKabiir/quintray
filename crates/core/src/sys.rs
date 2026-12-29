@@ -19,7 +19,9 @@ use windows::Win32::System::JobObjects::{
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
 };
-use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS,
+};
 use windows::core::HSTRING;
 
 /// Renames a file inside its folder. If the new name is taken, this fails and changes nothing.
@@ -64,22 +66,35 @@ pub fn end_children_with_this_process() -> io::Result<()> {
     Ok(())
 }
 
-/// How long the processor has worked for a process so far.
-pub fn processor_time(process: BorrowedHandle<'_>) -> io::Result<Duration> {
+/// What a process has done since it started.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Work {
+    pub processor: Duration,
+    /// Read and written, in files and pipes.
+    pub bytes: u64,
+}
+
+pub fn work_done(process: BorrowedHandle<'_>) -> io::Result<Work> {
     let [mut created, mut ended, mut system, mut user] = [FILETIME::default(); 4];
-    // SAFETY: the handle is borrowed, so it is open, and the four places outlive the call.
+    let mut io = IO_COUNTERS::default();
+    let handle = HANDLE(process.as_raw_handle());
+    // SAFETY: the handle is borrowed, so it is open, and all five places outlive the calls.
     unsafe {
         GetProcessTimes(
-            HANDLE(process.as_raw_handle()),
+            handle,
             &raw mut created,
             &raw mut ended,
             &raw mut system,
             &raw mut user,
-        )
-    }?;
+        )?;
+        GetProcessIoCounters(handle, &raw mut io)?;
+    }
     let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
-    // Windows counts in steps of 100 nanoseconds.
-    Ok(Duration::from_nanos((ticks(system) + ticks(user)) * 100))
+    Ok(Work {
+        // Windows counts in steps of 100 nanoseconds.
+        processor: Duration::from_nanos((ticks(system) + ticks(user)) * 100),
+        bytes: io.ReadTransferCount + io.WriteTransferCount,
+    })
 }
 
 /// Bytes of memory that programs could use right now.
