@@ -1,10 +1,259 @@
-use clap::Parser;
+//! Quintray on the command line. New files go to standard output, everything else to standard error.
+
+use std::io::{self, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use clap::{Parser, Subcommand};
+use quintray_core::convert::Request;
+use quintray_core::engines::{Chip, Engine, Engines};
+use quintray_core::formats::Format;
+use quintray_core::history::{Outcome, Record};
+use quintray_core::process::stop_engines_with_us;
+use quintray_core::queue::{Job, Limits, Queue, State};
+use quintray_core::session::{Session, data_folder};
+
+mod star;
+
+/// What a program returns after Ctrl+C.
+const STOPPED: u8 = 130;
 
 /// Convert files on this PC. Nothing is uploaded, and your originals are never changed.
 #[derive(Debug, Parser)]
-#[command(name = "quintray", version = quintray_core::VERSION)]
-struct Cli {}
+#[command(name = "quintray", version = quintray_core::VERSION, arg_required_else_help = true)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
 
-fn main() {
-    let Cli {} = Cli::parse();
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Make new files in another format
+    Convert {
+        /// The files. * and ? stand for any letters: *.heic
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// The new format, such as jpg or mp4
+        #[arg(long, value_parser = format)]
+        to: Format,
+        /// Where to save. Without this, next to each original
+        #[arg(long)]
+        folder: Option<PathBuf>,
+        /// Take more time to make a smaller video
+        #[arg(long)]
+        smallest: bool,
+    },
+    /// Show what each format can become
+    Formats,
+    /// Show the programs that do the work, and test the graphics chip
+    Engines,
+    /// Show what was converted, the newest first
+    History {
+        /// How many lines
+        #[arg(long, default_value_t = 20)]
+        last: u32,
+        /// Forget the list. No file is deleted
+        #[arg(long)]
+        clear: bool,
+    },
+}
+
+fn format(word: &str) -> Result<Format, String> {
+    Format::from_extension(word.trim_start_matches('.')).ok_or_else(|| {
+        format!("Quintray does not know {word}. \"quintray formats\" lists what it knows")
+    })
+}
+
+fn main() -> ExitCode {
+    match run(Cli::parse().command) {
+        Ok(code) => code,
+        // Whoever reads the output has gone, such as `more` after a Q.
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("Something in Windows went wrong: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(command: Command) -> io::Result<ExitCode> {
+    match command {
+        Command::Convert {
+            files,
+            to,
+            folder,
+            smallest,
+        } => convert(&files, |input| {
+            // The history is read from other folders too.
+            let input = absolute(&input);
+            Request {
+                folder: folder
+                    .as_deref()
+                    .map_or_else(|| folder_of(&input), absolute),
+                input,
+                to,
+                smallest,
+            }
+        }),
+        Command::Formats => formats(),
+        Command::Engines => engines(),
+        Command::History { last, clear } => history(last, clear),
+    }
+}
+
+fn absolute(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_owned())
+}
+
+fn folder_of(file: &Path) -> PathBuf {
+    file.parent().unwrap_or(file).to_owned()
+}
+
+fn convert(files: &[PathBuf], request: impl Fn(PathBuf) -> Request) -> io::Result<ExitCode> {
+    let (files, missing) = star::expand(files);
+    for pattern in &missing {
+        eprintln!("No file matches {}", pattern.display());
+    }
+    let requests: Vec<Request> = files.into_iter().map(request).collect();
+    let all = requests.len();
+    if all == 0 {
+        return Ok(ExitCode::FAILURE);
+    }
+
+    stop_engines_with_us()?;
+    let session = Session::start_somehow(&data_folder());
+    let engines = Engines::find().with_scratch(session.scratch());
+    let tells = io::stderr().is_terminal();
+    let queue = Queue::new(
+        engines,
+        Limits::for_this_pc(),
+        session.history(),
+        move |job| report(job, tells),
+    );
+    let queue = Arc::new(queue);
+    let stopped = Arc::new(AtomicBool::new(false));
+    let on_ctrl_c = {
+        let (queue, stopped) = (Arc::downgrade(&queue), Arc::clone(&stopped));
+        move || {
+            stopped.store(true, Ordering::Relaxed);
+            if let Some(queue) = queue.upgrade() {
+                queue.cancel_all();
+            }
+        }
+    };
+    ctrlc::set_handler(on_ctrl_c).map_err(io::Error::other)?;
+
+    queue.add(requests);
+    queue.wait();
+    let ready = |job: &Job| matches!(job.state, State::Done(_));
+    let ready = queue.jobs().iter().filter(|job| ready(job)).count();
+    eprintln!("{ready} of {all} are ready.");
+    Ok(if stopped.load(Ordering::Relaxed) {
+        ExitCode::from(STOPPED)
+    } else if ready == all && missing.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+/// One line when a job ends, and on a screen also how far it is.
+fn report(job: &Job, tells: bool) {
+    let name = job.request.input.file_name().unwrap_or_default();
+    let name = name.to_string_lossy();
+    // Wipes the line that shows the progress.
+    let wipe = if tells { "\r\x1b[K" } else { "" };
+    match &job.state {
+        State::Running(share) if tells => {
+            eprint!("{wipe}{name}: {:.0}%", share * 100.0);
+            let _ = io::stderr().flush();
+        }
+        State::Verifying if tells => {
+            eprint!("{wipe}{name}: checking the new file");
+            let _ = io::stderr().flush();
+        }
+        State::Done(done) => {
+            eprint!("{wipe}");
+            for note in &done.notes {
+                eprintln!("{name}: {note}");
+            }
+            let _ = writeln!(io::stdout(), "{}", done.path.display());
+        }
+        State::Failed { reason, .. } => eprintln!("{wipe}{name}: {reason}"),
+        State::Cancelled => eprintln!("{wipe}{name}: Cancelled."),
+        State::Queued | State::Running(_) | State::Verifying => {}
+    }
+}
+
+fn formats() -> io::Result<ExitCode> {
+    let mut out = io::stdout().lock();
+    for from in Format::ALL {
+        let targets: Vec<_> = from.targets().into_iter().map(Format::name).collect();
+        if !targets.is_empty() {
+            writeln!(out, "{:<5} {}", from.name(), targets.join(", "))?;
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn engines() -> io::Result<ExitCode> {
+    let engines = Engines::find();
+    let mut out = io::stdout().lock();
+    let mut code = ExitCode::SUCCESS;
+    for engine in Engine::ALL {
+        let version = engines.version(engine).unwrap_or_else(|_| {
+            code = ExitCode::FAILURE;
+            "missing or does not start".into()
+        });
+        let path = engines.path(engine);
+        writeln!(out, "{:<14} {version}  {}", engine.name(), path.display())?;
+    }
+    let chip = engines
+        .chip()
+        .map_or("none, videos take longer", Chip::name);
+    writeln!(out, "{:<14} {chip}", "Graphics chip")?;
+    Ok(code)
+}
+
+fn history(last: u32, clear: bool) -> io::Result<ExitCode> {
+    let history = Session::start_somehow(&data_folder()).history();
+    if clear {
+        history.clear();
+    }
+    let records = history.recent(last);
+    let mut out = io::stdout().lock();
+    if records.is_empty() {
+        writeln!(out, "Nothing yet.")?;
+    }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    let now = now.unwrap_or_default().as_secs().cast_signed();
+    for Record {
+        input,
+        outcome,
+        ended,
+    } in records
+    {
+        let result = match outcome {
+            Outcome::Done(path) => path.display().to_string(),
+            Outcome::Failed(reason) => reason,
+            Outcome::Cancelled => "Cancelled".into(),
+        };
+        let name = input.file_name().unwrap_or_default().to_string_lossy();
+        writeln!(out, "{:<12}  {name}: {result}", ago(now - ended))?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn ago(seconds: i64) -> String {
+    let (minutes, hours, days) = (seconds / 60, seconds / 3600, seconds / 86400);
+    match (minutes, hours, days) {
+        (..1, ..) => "just now".into(),
+        (_, ..1, _) => format!("{minutes} min ago"),
+        (_, _, ..1) => format!("{hours} h ago"),
+        (_, _, 1) => "1 day ago".into(),
+        _ => format!("{days} days ago"),
+    }
 }

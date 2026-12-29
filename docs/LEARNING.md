@@ -138,3 +138,13 @@ The three closure traits differ in what the closure does with the things it caug
 - See: `History::with` in `crates/core/src/history.rs`.
 - Likely question: "How do you stop SQL injection?" The values never become part of the SQL text. `params![id, name]` sends them separately, so a file named `'); DROP TABLE jobs; --` is just a strange name.
 - Follow-up: "How does the next start know that a run was killed, and is not still working?" Each run holds a file open that nobody else may open. Windows closes it when the program ends, whatever the reason. If the file can be opened, its owner is gone.
+
+## 12. Enums that hold data, and the match that must be complete
+
+The command line is one enum, `Command`, with a variant for each command. `Convert` carries its files and its format, `Formats` carries nothing. `clap` derives the parser from it, so the help text, the options and the types cannot drift apart.
+
+- `match` on it has no `default`. When a fifth command is added, the program does not compile until every `match` handles it.
+- A variant holds only what makes sense for it. There is no `Option<PathBuf>` that is "only set when converting".
+- `State` in the queue works the same way. Only `Failed` has a reason, so nobody can read the reason of a job that went well.
+- Likely question: "How does a Rust enum differ from an enum in C or Java?" It is a tagged union: a number that says which variant it is, and room for the largest one. `Option` and `Result` are ordinary enums of this kind.
+- A bug worth telling: `quintray convert a.avi --to mp4` failed while every test passed. The command line passed the folder `.`, and FFmpeg runs in another folder, where `.` is somewhere else. The check noticed that the new file was empty, so nothing wrong was saved.

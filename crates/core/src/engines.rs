@@ -30,9 +30,9 @@ impl Engine {
 
     fn file(self) -> &'static str {
         match self {
-            Engine::Ffmpeg => "ffmpeg/ffmpeg.exe",
-            Engine::Ffprobe => "ffmpeg/ffprobe.exe",
-            Engine::ImageMagick => "imagemagick/magick.exe",
+            Engine::Ffmpeg => r"ffmpeg\ffmpeg.exe",
+            Engine::Ffprobe => r"ffmpeg\ffprobe.exe",
+            Engine::ImageMagick => r"imagemagick\magick.exe",
         }
     }
 }

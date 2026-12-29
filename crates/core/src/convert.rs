@@ -44,7 +44,9 @@ pub enum Problem {
     Empty,
     #[error("Quintray does not know this kind of file.")]
     Unknown,
-    #[error("{} cannot become {}.", from.name(), to.name())]
+    #[error("This is a folder. Choose the files inside it.")]
+    Folder,
+    #[error("{}", cannot_become(*from, *to))]
     CannotBecome { from: Format, to: Format },
     #[error("{}", cannot_open(.0))]
     Input(io::Error),
@@ -72,6 +74,14 @@ pub enum Problem {
     Cancelled,
     #[error("Something in Windows went wrong: {0}")]
     Windows(#[from] io::Error),
+}
+
+fn cannot_become(from: Format, to: Format) -> String {
+    if from == to {
+        format!("This file is {} already.", to.name())
+    } else {
+        format!("{} cannot become {}.", from.name(), to.name())
+    }
 }
 
 fn cannot_open(error: &io::Error) -> &'static str {
@@ -125,6 +135,9 @@ pub fn convert(
     let Request {
         input, to, folder, ..
     } = request;
+    if input.is_dir() {
+        return Err(Problem::Folder);
+    }
     let from = match recognise(input).map_err(Problem::Input)? {
         Recognised::Known { format, .. } => format,
         Recognised::Empty => return Err(Problem::Empty),
@@ -134,6 +147,8 @@ pub fn convert(
         return Err(Problem::CannotBecome { from, to: *to });
     }
     let stem = input.file_stem().unwrap_or_default().to_string_lossy();
+    // The engines work in a folder of their own, where a relative path would mean something else.
+    let folder = &std::path::absolute(folder)?;
     let output = Output::announced(folder, &stem, to.extension(), &mut |partial| {
         on_stage(Stage::Naming(partial.to_owned()));
     })?;

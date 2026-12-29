@@ -102,7 +102,7 @@ Every step starts with a failing test, ends with the five commands under "Verify
 - [x] **9. Graphics chip encoders.** One-second test before use, fallback to software, "Smallest file". `cargo test -p quintray-core --test encoders`
 - [x] **10. The queue.** 5 pictures and 1 video at a time, pause below 2 GB of free memory, cancel, retry. `cargo test -p quintray-core --test queue`
 - [x] **11. History and recovery.** SQLite. Kill the program in the middle of a job, start it again, find nothing left behind. `cargo test -p quintray-core --test recovery`
-- [ ] **12. Command line.** `quintray convert`, `formats`, `engines` and `history`. `cargo test -p quintray-cli`
+- [x] **12. Command line.** `quintray convert`, `formats`, `engines` and `history`. `cargo test -p quintray-cli`
 - [ ] **13. Every pair, and an engine that lies.** Each pair with a normal and a broken file. A fake engine that reports success but writes an empty, cut, corrupt or wrong file. `cargo test -p quintray-core --test matrix`
 
 ### Part C: every screen, with a stand-in for the core
