@@ -85,7 +85,7 @@
   transition: transform 0.25s;
 }
 
-.panel .main:focus-visible {
+:is(.panel, .dialog) .main:focus-visible {
   outline: 2px solid var(--found);
   outline-offset: -7px;
 }

@@ -20,24 +20,33 @@ pub struct Page(Arc<Mutex<Option<Lines>>>);
 struct Lines {
     jobs: Channel<Vec<JobNews>>,
     drags: Channel<Drag>,
+    closing: Channel<()>,
 }
 
 impl Page {
     /// A page that was loaded again takes the place of the old one.
-    pub fn listens(&self, jobs: Channel<Vec<JobNews>>, drags: Channel<Drag>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Lines { jobs, drags });
+    pub fn listens(&self, jobs: Channel<Vec<JobNews>>, drags: Channel<Drag>, closing: Channel<()>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Lines {
+            jobs,
+            drags,
+            closing,
+        });
     }
 
-    fn tell(&self, tell: impl Fn(&Lines) -> tauri::Result<()>) {
+    /// Says whether there is a page that can hear it.
+    fn tell(&self, tell: impl Fn(&Lines) -> tauri::Result<()>) -> bool {
         let lines = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(lines) = lines.as_ref() {
-            // It fails only when the window is closing.
-            let _ = tell(lines);
-        }
+        lines.as_ref().is_some_and(|lines| tell(lines).is_ok())
     }
 
     pub fn tell_drag(&self, drag: &Drag) {
-        self.tell(|lines| lines.drags.send(drag.clone()));
+        // Without a page there is nothing to show it on.
+        let _ = self.tell(|lines| lines.drags.send(drag.clone()));
+    }
+
+    /// The person wants to close the window while files are converted.
+    pub fn tell_closing(&self) -> bool {
+        self.tell(|lines| lines.closing.send(()))
     }
 
     /// Whoever gets the sender may use it from any thread and never has to wait.
@@ -46,7 +55,7 @@ impl Page {
         let page = self.clone();
         thread::spawn(move || {
             while let Some(batch) = next_batch(&news) {
-                page.tell(|lines| lines.jobs.send(batch.clone()));
+                let _ = page.tell(|lines| lines.jobs.send(batch.clone()));
             }
         });
         sender

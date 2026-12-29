@@ -1,7 +1,14 @@
 //! Quintray's window. It shows what `quintray-core` does and passes on what the person asks for.
 
+use std::env;
+use std::hash::{DefaultHasher, Hash, Hasher};
+
+use quintray_core::session::data_folder;
 use tauri::window::Color;
-use tauri::{DragDropEvent, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, DragDropEvent, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::UISettings;
 
@@ -22,16 +29,31 @@ const NIGHT: Color = Color(0x0b, 0x14, 0x28, 0xff);
 pub fn run() -> tauri::Result<()> {
     let page = Page::default();
     let listener = page.clone();
+    let data = data_folder();
+    let mut context = tauri::generate_context!();
+    // One copy for each data folder. The name of the usual one stays as it is.
+    if env::var_os("QUINTRAY_DATA_DIR").is_some() {
+        let mut hash = DefaultHasher::new();
+        data.hash(&mut hash);
+        let id = &mut context.config_mut().identifier;
+        *id = format!("{id}.{:x}", hash.finish());
+    }
     tauri::Builder::default()
+        // It has to be the first one, so that a second copy ends before it does anything.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            come_forward(app)
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             let pictures = app
                 .path()
                 .picture_dir()
                 .or_else(|_| app.path().home_dir())?;
-            app.manage(Desk::new(page, pictures)?);
+            app.manage(Desk::new(page, data.clone(), pictures)?);
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Quintray")
+                // Everything that Quintray keeps on this PC is in one folder.
+                .data_directory(data.join("webview"))
                 .inner_size(1440.0, 860.0)
                 .min_inner_size(960.0, 640.0)
                 .prevent_overflow()
@@ -42,15 +64,21 @@ pub fn run() -> tauri::Result<()> {
             app.manage(follow_text_size(window)?);
             Ok(())
         })
-        .on_window_event(move |_, event| {
-            if let WindowEvent::DragDrop(event) = event
-                && let Some(drag) = drag_of(event)
-            {
-                listener.tell_drag(&drag);
+        .on_window_event(move |window, event| match event {
+            WindowEvent::DragDrop(event) => {
+                if let Some(drag) = drag_of(event) {
+                    listener.tell_drag(&drag);
+                }
             }
+            WindowEvent::CloseRequested { api, .. } if !window.state::<Desk>().may_close() => {
+                api.prevent_close();
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             commands::start,
+            commands::close,
+            commands::stay_open,
             commands::look,
             commands::choose_files,
             commands::choose_folder,
@@ -65,7 +93,24 @@ pub fn run() -> tauri::Result<()> {
             commands::history,
             commands::forget_history,
         ])
-        .run(tauri::generate_context!())
+        .build(context)?
+        .run(|app, event| {
+            if let RunEvent::Exit = event
+                && let Some(desk) = app.try_state::<Desk>()
+            {
+                desk.end();
+            }
+        });
+    Ok(())
+}
+
+/// Somebody started Quintray again. One window is enough, so the one that is there comes forward.
+fn come_forward(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        // If Windows refuses, the button in the taskbar still leads to it.
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
 }
 
 /// Text and other things without files can be dragged too. They mean nothing here.

@@ -6,7 +6,7 @@ import { type Browser, test as base, chromium, type Page } from '@playwright/tes
 import type { Settings } from '../../src/core/core';
 import type { stats } from '../../src/stats';
 
-const PROGRAM = path.resolve(
+export const PROGRAM = path.resolve(
   import.meta.dirname,
   '../../../../target',
   process.env.QUINTRAY_PROFILE ?? 'debug',
@@ -47,7 +47,6 @@ export class Quintray {
         ...process.env,
         QUINTRAY_ENGINES: options.engines ?? ENGINES,
         QUINTRAY_DATA_DIR: data,
-        WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'),
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
       },
     });
@@ -81,15 +80,31 @@ export class Quintray {
     }
   }
 
+  /** Waits until the program has ended by itself. Gives back its exit code. */
+  async ended(): Promise<number | null> {
+    if (this.program.exitCode === null) {
+      await Promise.race([
+        new Promise((done) => this.program.once('exit', done)),
+        new Promise((_, fail) => setTimeout(fail, 15_000, new Error('it is still running'))),
+      ]);
+    }
+    return this.program.exitCode;
+  }
+
+  /** As if Windows had ended it in the Task Manager. */
+  async crash(): Promise<void> {
+    const gone = new Promise((done) => this.program.once('exit', done));
+    this.program.kill('SIGKILL');
+    await gone;
+  }
+
   get id(): number {
     return this.program.pid ?? 0;
   }
 
   async close({ keepData = false } = {}): Promise<void> {
-    const gone = new Promise((done) => this.program.once('exit', done));
     await this.browser.close();
-    if (this.program.exitCode === null) this.program.kill();
-    await gone;
+    if (this.program.exitCode === null && this.program.signalCode === null) await this.crash();
     // WebView2 lets go of its files a moment after the window is gone.
     if (!keepData) rmSync(this.data, { recursive: true, force: true, maxRetries: 20 });
   }

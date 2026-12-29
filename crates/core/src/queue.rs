@@ -125,7 +125,8 @@ struct List {
 /// The jobs of this session. Dropping it stops the engines and waits until they are gone.
 pub struct Queue {
     shared: Arc<Shared>,
-    workers: Vec<JoinHandle<()>>,
+    /// Empty after `stop`.
+    workers: Mutex<Vec<JoinHandle<()>>>,
 }
 
 impl std::fmt::Debug for Queue {
@@ -159,7 +160,7 @@ impl Queue {
             let shared = Arc::clone(&shared);
             thread::spawn(move || shared.work(lane))
         };
-        let workers = lanes.into_iter().map(start).collect();
+        let workers = Mutex::new(lanes.into_iter().map(start).collect());
         Queue { shared, workers }
     }
 
@@ -191,12 +192,16 @@ impl Queue {
                 state: State::Queued,
             };
             (self.shared.on_change)(&job);
-            list.entries.push(Entry {
+            let mut entry = Entry {
                 job,
                 record,
                 lane,
                 cancel: Cancel::default(),
-            });
+            };
+            if list.closing {
+                self.shared.set(&mut entry, State::Cancelled);
+            }
+            list.entries.push(entry);
         }
         self.shared.bell.notify_all();
     }
@@ -248,6 +253,22 @@ impl Queue {
             .retain(|e| !e.job.state.is_final());
     }
 
+    pub fn is_busy(&self) -> bool {
+        let list = self.shared.list();
+        list.entries.iter().any(|e| !e.job.state.is_final())
+    }
+
+    /// Cancels everything and returns when the last engine is gone. Nothing starts after this.
+    pub fn stop(&self) {
+        self.shared.list().closing = true;
+        self.cancel_all();
+        let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+        for worker in workers.drain(..) {
+            // A worker that panicked has nothing left to stop.
+            let _ = worker.join();
+        }
+    }
+
     /// Returns when every job has ended.
     pub fn wait(&self) {
         let mut list = self.shared.list();
@@ -259,12 +280,7 @@ impl Queue {
 
 impl Drop for Queue {
     fn drop(&mut self) {
-        self.shared.list().closing = true;
-        self.cancel_all();
-        for worker in self.workers.drain(..) {
-            // A worker that panicked has nothing left to stop.
-            let _ = worker.join();
-        }
+        self.stop();
     }
 }
 

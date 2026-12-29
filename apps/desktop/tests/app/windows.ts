@@ -53,5 +53,8 @@ export async function whileCopied(
   }
 }
 
+/** The cross at the top right. */
+export const closeWindow = (app: Quintray) => void run({ do: 'close', id: app.id });
+
 /** The files that Explorer has marked in this folder. Closes that Explorer window again. */
 export const markedInExplorer = (folder: string): string[] => run({ do: 'explorer', folder });

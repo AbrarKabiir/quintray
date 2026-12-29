@@ -243,3 +243,15 @@ React decides *what* is on the belt: `belt(rows)` turns the list of files into c
 - For that, `useBelt` has to return the *same* array while nothing on the belt has changed. A new array with equal cards would start the effect again with each percent. In JavaScript `[1] === [1]` is false, because objects are compared by identity.
 - Likely question: "When do you use a ref and not state?" For values that change without a new render: timers, DOM nodes, and here everything that moves.
 - The test does not compare pictures. The scene reports which cards it has drawn, with label, colour and place, and the test reads that. A picture says that something is different. A value says what.
+
+## 22. `Drop`, and why it is not enough
+
+In Rust a value cleans up after itself. When a `Queue` goes out of scope, its `drop` runs, stops the engines and waits for the worker threads. When a `Session` goes, its scratch folder is removed. This is called RAII, and it replaces both the garbage collector and the `finally` block for most things: files, locks and child processes are let go at a known moment, also when a function returns early or panics.
+
+It has one hole. When the program ends with `std::process::exit`, the operating system takes the memory back and no `drop` runs. Tauri ends like that. All tests of the queue passed, and in the real window the clean-up would never have happened. So the queue has a normal method `stop(&self)`, the window calls it at the last event before the end, and `drop` calls the same method.
+
+- `stop` takes `&self`, not `self`, because several parts of the program share the queue. To empty the list of workers through a shared reference, the list is in a `Mutex`. This is called interior mutability: the borrow is checked while the program runs and not by the compiler. `stop` can run twice, since the second time finds an empty list.
+- Likely question: "Is `Drop` guaranteed to run?" No. Not at `process::exit`, not at `mem::forget`, not when the power goes. So the *next* start has to be able to clean up too. A lock file that Windows closes with the process tells which session has died, and its `.partial` files are removed.
+- The engines sit in a Windows job object with "kill on close". That is an RAII idea of the operating system: when the last handle goes, for any reason, so do the engines. The test kills Quintray in the middle of a video and looks.
+- A window that asks "Stop them?" must not depend on the page that asks. If the page is stuck, closing the window a second time ends the program.
+- A second copy finds a named mutex of the first one, sends it a message and ends. The name contains the data folder, because two copies that share no data do not disturb each other.

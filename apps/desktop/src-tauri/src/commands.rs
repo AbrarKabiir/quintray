@@ -20,13 +20,30 @@ const PAST: u32 = 500;
 
 /// The page has loaded and wants to hear of everything from now on.
 #[tauri::command]
-pub fn start(desk: State<Desk>, jobs: Channel<Vec<JobNews>>, drags: Channel<Drag>) -> Start {
+pub fn start(
+    desk: State<Desk>,
+    jobs: Channel<Vec<JobNews>>,
+    drags: Channel<Drag>,
+    closing: Channel<()>,
+) -> Start {
     // A page that was loaded again knows nothing about the jobs of the one before.
     desk.queue.cancel_all();
-    desk.page.listens(jobs, drags);
+    desk.page.listens(jobs, drags, closing);
     Start {
         settings: settings::load(&desk.data),
     }
+}
+
+/// The person has said that the jobs may be stopped, or there are none. `lib.rs` tidies up.
+#[tauri::command]
+pub fn close(window: WebviewWindow) -> tauri::Result<()> {
+    window.destroy()
+}
+
+/// The person wants the jobs to go on.
+#[tauri::command]
+pub fn stay_open(desk: State<Desk>) {
+    desk.stays_open();
 }
 
 #[tauri::command(async)]

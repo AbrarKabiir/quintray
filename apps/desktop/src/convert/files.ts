@@ -17,9 +17,9 @@ export interface Row {
 export type Phase = 'empty' | 'ready' | 'busy' | 'done';
 
 const WORKING = ['queued', 'running', 'checking'];
-const works = (row: Row) => WORKING.includes(row.state.is);
+export const works = (row: Row) => WORKING.includes(row.state.is);
 const waits = (row: Row) => row.state.is === 'waiting';
-const passed = (row: Row) => row.state.is === 'done';
+export const passed = (row: Row) => row.state.is === 'done';
 
 export function phase(rows: readonly Row[]): Phase {
   if (rows.length === 0) return 'empty';

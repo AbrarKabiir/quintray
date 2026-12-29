@@ -109,6 +109,9 @@ switch ($order.do) {
         $answer = [Hand]::Drop((Get-Process -Id $order.id).MainWindowHandle, (New-FileList $order.paths))
         if ($answer -ne 'Copy') { throw "the drop ended with: $answer" }
     }
+    'close' {
+        if (-not (Get-Process -Id $order.id).CloseMainWindow()) { throw 'it has no window' }
+    }
     'answer' {
         $dialog = Wait-For { Get-Dialog $order.id } 'the dialog'
         $name = Wait-For { Get-Part $dialog $order.field 'Edit' } 'the field for the name'

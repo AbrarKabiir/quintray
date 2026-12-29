@@ -2,9 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,6 +17,7 @@ import type { Locator } from '@playwright/test';
 import { test as base, ENGINES, expect, type Quintray } from './quintray';
 
 export const FIXTURES = path.resolve(import.meta.dirname, '../../../../tests/fixtures');
+const MADE = path.resolve(import.meta.dirname, '../../../../target/made-for-tests');
 /** Long enough for every conversion in these tests. */
 export const ENDED = 40_000;
 
@@ -46,12 +50,20 @@ export class Desk {
     return this.keep(name);
   }
 
+  /** Made once and kept in `target`, because it takes longer than most tests. */
   video(name: string, seconds: number): string {
-    const source = `testsrc2=s=1280x720:r=30:d=${seconds}`;
-    const pack = ['-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
-    execFileSync(path.join(ENGINES, 'ffmpeg/ffmpeg.exe'), [
-      ...['-v', 'error', '-f', 'lavfi', '-i', source, ...pack, this.path(name)],
-    ]);
+    const kept = path.join(MADE, `${seconds}-${name}`);
+    if (!existsSync(kept)) {
+      mkdirSync(MADE, { recursive: true });
+      const source = `testsrc2=s=1280x720:r=30:d=${seconds}`;
+      const pack = ['-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
+      const half = path.join(MADE, `half-${name}`);
+      execFileSync(path.join(ENGINES, 'ffmpeg/ffmpeg.exe'), [
+        ...['-v', 'error', '-y', '-f', 'lavfi', '-i', source, ...pack, half],
+      ]);
+      renameSync(half, kept);
+    }
+    copyFileSync(kept, this.path(name));
     return this.keep(name);
   }
 

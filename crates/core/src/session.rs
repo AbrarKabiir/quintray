@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::io;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, process};
 
@@ -16,7 +16,7 @@ use crate::history::History;
 pub struct Session {
     history: Arc<History>,
     scratch: PathBuf,
-    lock: Option<File>,
+    lock: Mutex<Option<File>>,
     lock_path: PathBuf,
 }
 
@@ -35,7 +35,7 @@ impl Session {
         fs::create_dir_all(&sessions)?;
         let name = new_name();
         let lock_path = sessions.join(format!("{name}.lock"));
-        let lock = Some(hold(&lock_path, true)?);
+        let lock = Mutex::new(Some(hold(&lock_path, true)?));
         let scratch = sessions.join(&name);
         fs::create_dir(&scratch)?;
         let history = History::open(&data.join("history.db"), &name)?;
@@ -57,7 +57,7 @@ impl Session {
             Session {
                 history: Arc::new(History::in_memory()),
                 scratch,
-                lock: None,
+                lock: Mutex::default(),
                 lock_path: PathBuf::new(),
             }
         })
@@ -65,6 +65,16 @@ impl Session {
 
     pub fn history(&self) -> Arc<History> {
         Arc::clone(&self.history)
+    }
+
+    /// Removes what is of no use after this run. The jobs have to be over before.
+    pub fn end(&self) {
+        // The next start does what fails here.
+        let _ = fs::remove_dir_all(&self.scratch);
+        let mut lock = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        if lock.take().is_some() {
+            let _ = fs::remove_file(&self.lock_path);
+        }
     }
 
     /// A folder for things that are of no use after a job.
@@ -75,11 +85,7 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
-        // The next start does what fails here.
-        let _ = fs::remove_dir_all(&self.scratch);
-        if self.lock.take().is_some() {
-            let _ = fs::remove_file(&self.lock_path);
-        }
+        self.end();
     }
 }
 

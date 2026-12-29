@@ -17,11 +17,13 @@ import { SafeHouse } from './scene/SafeHouse';
 import { airOf, isBright, lookOf, type Season, type Tool } from './scene/seasons';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { useSettings } from './settings/useSettings';
+import { Closing } from './shell/Closing';
 import { Header } from './shell/Header';
 import { Links } from './shell/Links';
 import { Menu } from './shell/Menu';
 import { Skies } from './shell/Skies';
 import { ToolName } from './shell/ToolName';
+import { useClosing } from './shell/useClosing';
 import { useOneColumn, usePanelWidth, useStill } from './shell/useMedia';
 import { useSound } from './sound/useSound';
 import { TOOL_NAMES } from './words';
@@ -58,6 +60,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     useCallback((folder: string) => change({ folder }), [change]),
   );
   const files = useBelt(convert.rows);
+  const closing = useClosing(core, convert.rows);
   useSound(settings, convert.busy, convert.rows);
 
   useEffect(() => {
@@ -165,7 +168,8 @@ export function App({ core, start }: { core: Core; start: Start }) {
             <Menu tool={tool} onOpen={open} />
           </div>
           <Frame>{page()}</Frame>
-          {asking && (
+          {closing && <Closing asked={closing} />}
+          {asking && !closing && (
             <Palette
               season={season}
               sound={settings.sound}

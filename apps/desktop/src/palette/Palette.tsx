@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Season } from '../scene/seasons';
+import { Dialog } from '../shell/Dialog';
 import { type Command, commands, type Does, search } from './commands';
 
 interface Props {
@@ -18,13 +19,6 @@ export function Palette({ season, sound, onDo, onClose }: Props) {
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
   const hits = search(commands(season, sound), typed).slice(0, SHOWN);
-
-  // Closing it, and not only taking it away, gives the focus back to where it was.
-  useLayoutEffect(() => {
-    const box = dialog.current;
-    box?.showModal();
-    return () => box?.close();
-  }, []);
 
   // The field keeps the focus, so nobody else brings the chosen line into view.
   useLayoutEffect(() => {
@@ -46,17 +40,7 @@ export function Palette({ season, sound, onDo, onClose }: Props) {
   };
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Esc does the same as a click outside.
-    <dialog
-      ref={dialog}
-      className="palette"
-      aria-label="Do something"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => event.target === event.currentTarget && onClose()}
-    >
+    <Dialog className="palette" label="Do something" onClose={onClose} box={dialog}>
       <input
         type="search"
         role="combobox"
@@ -97,6 +81,6 @@ export function Palette({ season, sound, onDo, onClose }: Props) {
           ? `${hits.length} ${hits.length === 1 ? 'match' : 'matches'}`
           : 'Nothing here does that. Try two types of file, like “heic to png”.'}
       </p>
-    </dialog>
+    </Dialog>
   );
 }

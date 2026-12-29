@@ -34,6 +34,7 @@ function listeners<T>() {
 }
 const jobs = listeners<JobNews[]>();
 const drags = listeners<Drag>();
+const closing = listeners<null>();
 
 const numbered = (wish: Wish): Wish => ({ ...wish, job: BASE + wish.job });
 
@@ -46,6 +47,7 @@ export const core: Core = {
         jobs.tell(news.map(({ job, state }) => ({ job: job - BASE, state }))),
       ),
       drags: new Channel<Drag>(drags.tell),
+      closing: new Channel<null>(closing.tell),
     });
   },
   look: (paths) => invoke('look', { paths }),
@@ -63,4 +65,7 @@ export const core: Core = {
   forgetHistory: () => invoke('forget_history'),
   onJobs: jobs.add,
   onDrag: drags.add,
+  onClosing: closing.add,
+  close: () => void invoke('close'),
+  stayOpen: () => void invoke('stay_open'),
 };

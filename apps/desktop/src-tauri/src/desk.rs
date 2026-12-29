@@ -2,19 +2,23 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use quintray_core::arrivals::keep_picture;
 use quintray_core::convert::Request;
 use quintray_core::engines::Engines;
 use quintray_core::process::stop_engines_with_us;
 use quintray_core::queue::{JobId, Limits, Queue};
-use quintray_core::session::{Session, data_folder};
+use quintray_core::session::Session;
 
 use crate::news::Page;
 use crate::wire::{JobNews, Wish};
 
+/// Closing the window again after this long means "yes, stop them". A double click does not.
+const INSISTS: Duration = Duration::from_secs(1);
+
 pub struct Desk {
-    // The queue comes first, because the engines have to be gone before their folder is removed.
     pub queue: Queue,
     pub engines: Engines,
     pub session: Session,
@@ -22,12 +26,13 @@ pub struct Desk {
     /// Where a converted picture goes that was pasted and has no original to lie next to.
     pictures: PathBuf,
     pub page: Page,
+    /// When the person was asked whether the jobs may be stopped, until there is an answer.
+    asked: Mutex<Option<Instant>>,
 }
 
 impl Desk {
-    pub fn new(page: Page, pictures: PathBuf) -> io::Result<Self> {
+    pub fn new(page: Page, data: PathBuf, pictures: PathBuf) -> io::Result<Self> {
         stop_engines_with_us()?;
-        let data = data_folder();
         let session = Session::start_somehow(&data);
         let engines = Engines::find().with_scratch(session.scratch());
         let news = page.gather_jobs();
@@ -48,7 +53,29 @@ impl Desk {
             data,
             pictures,
             page,
+            asked: Mutex::default(),
         })
+    }
+
+    /// While files are converted, the page asks first. It may not answer any more, so whoever
+    /// closes the window a second time gets their way.
+    pub fn may_close(&self) -> bool {
+        if !self.queue.is_busy() {
+            return true;
+        }
+        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        let at = *asked.get_or_insert_with(Instant::now);
+        at.elapsed() > INSISTS || !self.page.tell_closing()
+    }
+
+    pub fn stays_open(&self) {
+        *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// The engines have to be gone before their folder is removed.
+    pub fn end(&self) {
+        self.queue.stop();
+        self.session.end();
     }
 
     pub fn convert(&self, wishes: Vec<Wish>) {

@@ -39,6 +39,11 @@ export interface Core {
   forgetHistory(): Promise<void>;
   onJobs(listener: (news: JobNews[]) => void): Unlisten;
   onDrag(listener: (drag: Drag) => void): Unlisten;
+  /** The person wants to close the window while files are converted. `close` or `stayOpen` answers. */
+  onClosing(listener: () => void): Unlisten;
+  /** Stops all work and ends the program. */
+  close(): void;
+  stayOpen(): void;
 }
 
 export type Unlisten = () => void;

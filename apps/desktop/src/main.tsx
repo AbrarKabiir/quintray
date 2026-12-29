@@ -4,6 +4,7 @@ import '@fontsource/shippori-mincho/latin-700.css';
 import './styles.css';
 import './panel/panel.css';
 import './convert/convert.css';
+import './shell/dialog.css';
 import './palette/palette.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

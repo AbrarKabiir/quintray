@@ -1,0 +1,56 @@
+.dialog {
+  margin-top: 16vh;
+  border: 0;
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 0 120px rgb(255 190 110 / 0.35);
+}
+
+.dialog::backdrop {
+  background: rgb(7 13 30 / 0.6);
+}
+
+.dialog :focus-visible {
+  outline-color: var(--ink);
+}
+
+@media (max-height: 740px) {
+  .dialog {
+    margin-top: 10vh;
+  }
+}
+
+@media (max-height: 480px) {
+  .dialog {
+    margin-top: 12px;
+    max-height: calc(100vh - 24px);
+  }
+}
+
+/* Whether the window may close while files are converted. */
+.closing {
+  width: min(460px, calc(100vw - 32px));
+  padding: 26px 24px 24px;
+}
+
+.closing h2 {
+  margin: 0 0 4px;
+  font: 700 1.5rem / 1.25 var(--display);
+  text-wrap: balance;
+}
+
+.closing p {
+  margin: 6px 0 20px;
+  color: var(--quiet);
+}
+
+.closing div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.closing .main {
+  flex: 1;
+}

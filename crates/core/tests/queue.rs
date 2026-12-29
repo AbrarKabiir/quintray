@@ -376,3 +376,31 @@ fn a_missing_engine_is_the_thing_to_repair() {
         );
     }
 }
+
+/// The window closes: whatever runs has to be gone before the program is.
+#[test]
+fn a_queue_that_stopped_has_nothing_left_and_starts_nothing() {
+    let work = Workplace::new();
+    let (queue, _) = start(&work, limits(2));
+    assert!(!queue.is_busy());
+    let video = long_video(&work);
+    queue.add(vec![
+        ask(&work, &video, Webm),
+        ask(&work, &fixture("photo.jpg"), Png),
+        ask(&work, &video, Webm),
+    ]);
+    until("a half-made file", || !work.files().is_empty());
+    assert!(queue.is_busy());
+    let clock = Instant::now();
+    queue.stop();
+    assert!(clock.elapsed() < Duration::from_secs(2));
+    assert!(!queue.is_busy());
+    let left = work.files();
+    let half_made = |f: &&std::path::PathBuf| f.extension().is_some_and(|e| e == "partial");
+    assert_eq!(left.iter().filter(half_made).count(), 0, "{left:?}");
+
+    // A click that came too late is not forgotten in a queue that nobody works on.
+    queue.add(vec![ask(&work, &fixture("photo.jpg"), Webp)]);
+    assert_eq!(states(&queue).last(), Some(&"cancelled"));
+    queue.stop();
+}

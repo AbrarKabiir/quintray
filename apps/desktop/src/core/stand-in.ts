@@ -26,6 +26,7 @@ const stopped = new Set<number>();
 const listeners = new Set<(news: JobNews[]) => void>();
 let gone = (asked.get('missing')?.split(',') ?? []) as EngineId[];
 let tellDrag: (drag: Drag) => void = () => {};
+let tellClosing = () => {};
 
 function find(path: string): FoundFile {
   const name = path.split('\\').pop() ?? path;
@@ -171,6 +172,14 @@ export const core: Core = {
       tellDrag = () => {};
     };
   },
+  onClosing: (listener) => {
+    tellClosing = listener;
+    return () => {
+      tellClosing = () => {};
+    };
+  },
+  close: () => calls.push(['close']),
+  stayOpen: () => calls.push(['stayOpen']),
 };
 
 /** What a test can do to the page from outside. */
@@ -180,6 +189,8 @@ const hand = {
   leave: () => tellDrag({ is: 'gone' }),
   drop: (...names: string[]) =>
     tellDrag({ is: 'dropped', paths: names.map((name) => HOME + name) }),
+  /** The cross of the window, while the core has work. */
+  close: () => tellClosing(),
   repair: () => {
     gone = [];
   },
