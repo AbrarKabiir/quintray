@@ -167,3 +167,12 @@ The effect now keeps the name of the light that is shown and returns only when t
 - React runs effects twice in development (`StrictMode`) to show exactly this kind of mistake: an effect must give the same result however often it runs.
 - Likely question: "What is the difference between a ref and state?" Changing state draws the component again. Changing a ref does not, so a ref suits things that the screen does not show, such as a DOM node or a timer.
 - How it was found: a test compares each screen with a picture in the repository, and one picture was different in one run out of four. A flaky test is a report about something. Here it was a bug in the app, not in the test.
+
+## 15. React: rows that are replaced, and a race that cannot happen
+
+A row in the list is never changed. `hear()` returns a new list in which only the row with news is a new object. All the others are the same objects as before, and `memo(FileRow)` sees that with one comparison (`===`) and does not draw them again. With 500 files and four progress messages a second that is the difference between 1 row and 500.
+
+- The logic (`files.ts`) is plain functions from a list to a list. They need no browser, so 22 of the tests run in milliseconds. The hook (`useConvert.ts`) only connects them to the outside.
+- Likely question: "What is a race condition?" The result depends on which of two things comes first. My first plan was that Rust picks a number for each job and sends it back. Then "job 7 is done" could arrive before the window knew that 7 was its file. Now the window picks the number and sends it along, so there is no order that goes wrong. It is better to remove a race than to handle it.
+- Three small ones between a person and the screen: the second half of a double click on "Convert" must not hit "Stop", which appears in the same place. Enter held down must not either. And a click meant for "Stop" must not clear the list when the work ends in that moment. Each has a test.
+- The other side, in Rust: the list of formats exists once. `tests/same_formats.rs` compares the file the window uses with the enum in the core, and fails when they differ.

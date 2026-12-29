@@ -1,12 +1,13 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useRef, useState } from 'react';
 import { Air } from './air/Air';
 import { Convert } from './convert/Convert';
+import { useBelt, useConvert } from './convert/useConvert';
+import type { Core, Start } from './core/core';
 import { DarkRoom } from './panel/DarkRoom';
 import { airOf, isBright, type Season, type Tool } from './scene/seasons';
 import { Header } from './shell/Header';
 import { Menu } from './shell/Menu';
-
 import { Skies } from './shell/Skies';
 import { ToolName } from './shell/ToolName';
 import { usePanelWidth } from './shell/usePanelWidth';
@@ -14,19 +15,30 @@ import { useStill } from './shell/useStill';
 import { TOOL_NAMES } from './words';
 
 // The controls come first. The house may arrive after them, never before.
-const House = lazy(() => import('./scene/House').then((file) => ({ default: file.House })));
+const House = lazy(() => import('./scene/House').then((file) => ({ default: memo(file.House) })));
 
 const BUILT = ['convert'] as const;
-const NOTHING = [] as const;
 
-export function App() {
+export function App({ core, start }: { core: Core; start: Start }) {
   const [tool, setTool] = useState<Tool>('convert');
-  const [season, setSeason] = useState<Season>('winter');
+  const [season, setSeason] = useState<Season>(start.settings.season);
+  // Files can be dropped or pasted in every room. Their own room opens.
+  const convert = useConvert(
+    core,
+    useCallback(() => setTool('convert'), []),
+  );
+  const files = useBelt(convert.rows);
   const still = useStill();
   const panel = usePanelWidth();
   const chimney = useRef({ x: 0.4, y: 0.3 });
 
-  const look = [isBright(tool, season) && 'bright', still && 'still', season, 'app'];
+  const look = [
+    isBright(tool, season) && 'bright',
+    still && 'still',
+    convert.over && 'over',
+    season,
+    'app',
+  ];
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion={still ? 'always' : 'never'} skipAnimations={still}>
@@ -34,14 +46,14 @@ export function App() {
           <Header season={season} onSeason={setSeason} />
           <Skies tool={tool} season={season} />
           <ToolName name={TOOL_NAMES[tool]} panel={panel} />
-          <Air kind={airOf(tool, season)} busy={false} still={still} chimney={chimney} />
+          <Air kind={airOf(tool, season)} busy={convert.busy} still={still} chimney={chimney} />
           <Suspense>
             <House
               tool={tool}
               season={season}
               built={BUILT}
-              files={NOTHING}
-              busy={false}
+              files={files}
+              busy={convert.busy}
               still={still}
               panel={panel}
               chimney={chimney}
@@ -53,7 +65,7 @@ export function App() {
             <Menu tool={tool} onOpen={setTool} />
           </div>
           {tool === 'convert' ? (
-            <Convert />
+            <Convert convert={convert} season={season} folder={start.settings.folder} />
           ) : (
             <DarkRoom tool={tool} onBack={() => setTool('convert')} />
           )}

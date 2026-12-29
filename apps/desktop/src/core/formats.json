@@ -1,0 +1,128 @@
+[
+  {
+    "id": "jpg",
+    "kind": "picture",
+    "name": "JPG",
+    "targets": ["png", "webp", "avif", "tiff", "bmp"],
+    "usual": "png"
+  },
+  {
+    "id": "png",
+    "kind": "picture",
+    "name": "PNG",
+    "targets": ["jpg", "webp", "avif", "tiff", "bmp"],
+    "usual": "jpg"
+  },
+  {
+    "id": "webp",
+    "kind": "picture",
+    "name": "WebP",
+    "targets": ["jpg", "png", "avif", "tiff", "bmp"],
+    "usual": "jpg"
+  },
+  {
+    "id": "avif",
+    "kind": "picture",
+    "name": "AVIF",
+    "targets": ["jpg", "png", "webp", "tiff", "bmp"],
+    "usual": "jpg"
+  },
+  {
+    "id": "tiff",
+    "kind": "picture",
+    "name": "TIFF",
+    "targets": ["jpg", "png", "webp", "avif", "bmp"],
+    "usual": "jpg"
+  },
+  {
+    "id": "bmp",
+    "kind": "picture",
+    "name": "BMP",
+    "targets": ["jpg", "png", "webp", "avif", "tiff"],
+    "usual": "jpg"
+  },
+  {
+    "id": "heic",
+    "kind": "picture",
+    "name": "HEIC",
+    "targets": ["jpg", "png", "webp", "avif", "tiff", "bmp"],
+    "usual": "jpg"
+  },
+  {
+    "id": "gif",
+    "kind": "picture",
+    "name": "GIF",
+    "targets": [],
+    "usual": null
+  },
+  {
+    "id": "mp4",
+    "kind": "video",
+    "name": "MP4",
+    "targets": ["mkv", "webm", "mov", "mp3", "m4a", "wav", "flac", "ogg", "gif"],
+    "usual": "webm"
+  },
+  {
+    "id": "mkv",
+    "kind": "video",
+    "name": "MKV",
+    "targets": ["mp4", "webm", "mov", "mp3", "m4a", "wav", "flac", "ogg", "gif"],
+    "usual": "mp4"
+  },
+  {
+    "id": "webm",
+    "kind": "video",
+    "name": "WebM",
+    "targets": ["mp4", "mkv", "mov", "mp3", "m4a", "wav", "flac", "ogg", "gif"],
+    "usual": "mp4"
+  },
+  {
+    "id": "mov",
+    "kind": "video",
+    "name": "MOV",
+    "targets": ["mp4", "mkv", "webm", "mp3", "m4a", "wav", "flac", "ogg", "gif"],
+    "usual": "mp4"
+  },
+  {
+    "id": "avi",
+    "kind": "video",
+    "name": "AVI",
+    "targets": ["mp4", "mkv", "webm", "mov", "mp3", "m4a", "wav", "flac", "ogg", "gif"],
+    "usual": "mp4"
+  },
+  {
+    "id": "mp3",
+    "kind": "sound",
+    "name": "MP3",
+    "targets": ["m4a", "wav", "flac", "ogg"],
+    "usual": "m4a"
+  },
+  {
+    "id": "m4a",
+    "kind": "sound",
+    "name": "M4A",
+    "targets": ["mp3", "wav", "flac", "ogg"],
+    "usual": "mp3"
+  },
+  {
+    "id": "wav",
+    "kind": "sound",
+    "name": "WAV",
+    "targets": ["mp3", "m4a", "flac", "ogg"],
+    "usual": "mp3"
+  },
+  {
+    "id": "flac",
+    "kind": "sound",
+    "name": "FLAC",
+    "targets": ["mp3", "m4a", "wav", "ogg"],
+    "usual": "mp3"
+  },
+  {
+    "id": "ogg",
+    "kind": "sound",
+    "name": "OGG",
+    "targets": ["mp3", "m4a", "wav", "flac"],
+    "usual": "mp3"
+  }
+]

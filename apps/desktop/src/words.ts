@@ -2,10 +2,30 @@
 
 export function howManyReady(ready: number, all: number): string {
   if (all === 1) return ready === 1 ? 'Your file is ready' : 'Your file is not ready';
+  if (all === 2 && ready === 2) return 'Both files are ready';
+  if (all === 2 && ready === 0) return 'Neither file is ready';
   if (ready === all) return `All ${all} files are ready`;
   if (ready === 0) return `None of the ${all} are ready`;
   return `${ready} of ${all} ${ready === 1 ? 'is' : 'are'} ready`;
 }
+
+/** "3.2 MB". Cut off, not rounded, like in `crates/core/src/output.rs`. */
+export function size(bytes: number): string {
+  for (const [unit, name] of [
+    [1e9, 'GB'],
+    [1e6, 'MB'],
+    [1e3, 'KB'],
+  ] as const) {
+    if (bytes >= unit) {
+      const tenths = Math.floor((bytes * 10) / unit) / 10;
+      return `${tenths < 100 ? tenths : Math.floor(tenths)} ${name}`;
+    }
+  }
+  return `${bytes} bytes`;
+}
+
+/** The last name in a path. */
+export const lastPart = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 export const TOOL_NAMES = {
   convert: 'Convert',

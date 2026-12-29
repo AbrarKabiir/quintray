@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Core, Format, Kind } from '../core/core';
+import {
+  add,
+  again,
+  aloud,
+  belt,
+  choose,
+  chooseAll,
+  headline,
+  hear,
+  phase,
+  type Row,
+  remove,
+  start,
+} from './files';
+
+const NONE: readonly Row[] = [];
+
+/** Holds the person's files while the window is open, whichever room is shown. */
+export function useConvert(core: Core, onBring: () => void) {
+  const [rows, setRows] = useState(NONE);
+  const [leftOut, setLeftOut] = useState('');
+  const [said, setSaid] = useState('');
+  const [smallest, setSmallest] = useState(false);
+  const [looking, setLooking] = useState(0);
+  const [over, setOver] = useState(false);
+  // News can come faster than React draws, so the newest rows are kept here too.
+  const now = useRef(rows);
+
+  const change = useCallback((next: readonly Row[], note = '') => {
+    const before = now.current;
+    now.current = next;
+    setRows(next);
+    const news = aloud(before, next);
+    if (note) setSaid(`${headline(next)}. ${note}`);
+    else if (headline(before) !== headline(next)) setSaid('');
+    else if (news) setSaid(news);
+  }, []);
+
+  const bring = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0) return;
+      onBring();
+      // Only a slow drive takes long enough for a word about it.
+      const slow = setTimeout(() => setLooking(paths.length), 150);
+      const found = await core.look(paths);
+      clearTimeout(slow);
+      setLooking(0);
+      const next = add(now.current, found);
+      setLeftOut(next.leftOut);
+      change(next.rows, next.leftOut);
+    },
+    [core, change, onBring],
+  );
+
+  const begin = useCallback(
+    async ({ rows: next, wishes }: ReturnType<typeof start>) => {
+      setLeftOut('');
+      change(next);
+      try {
+        await core.convert(wishes);
+      } catch (error) {
+        const state = {
+          is: 'failed',
+          reason: 'The work could not start.',
+          next: 'again',
+          log: String(error),
+        } as const;
+        change(
+          hear(
+            now.current,
+            wishes.map(({ job }) => ({ job, state })),
+          ),
+        );
+      }
+    },
+    [core, change],
+  );
+
+  useEffect(() => core.onJobs((news) => change(hear(now.current, news))), [core, change]);
+
+  useEffect(
+    () =>
+      core.onDrag((drag) => {
+        setOver(drag.is === 'over');
+        if (drag.is === 'dropped') void bring(drag.paths);
+      }),
+    [core, bring],
+  );
+
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      if (event.target instanceof HTMLInputElement) return;
+      void core.paste().then(bring);
+    };
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  }, [core, bring]);
+
+  const does = useMemo(
+    () => ({
+      chooseFiles: () => void core.chooseFiles().then(bring),
+      remove: (key: number) => change(remove(now.current, key)),
+      choose: (key: number, to: Format) => change(choose(now.current, key, to)),
+      chooseAll: (kind: Kind, to: Format) => change(chooseAll(now.current, kind, to)),
+      show: core.show,
+      stop: core.cancel,
+      stopAll: core.cancelAll,
+      clear: () => change(NONE),
+    }),
+    [core, bring, change],
+  );
+  const startAll = () => void begin(start(now.current, smallest));
+  const tryAgain = useCallback(
+    (key: number, to: Format) => void begin(again(now.current, key, to, smallest)),
+    [begin, smallest],
+  );
+
+  const busy = phase(rows) === 'busy';
+  return {
+    ...{ rows, leftOut, said, smallest, looking, over, busy },
+    ...{ does, startAll, tryAgain, setSmallest },
+  };
+}
+
+export type Converting = ReturnType<typeof useConvert>;
+export type Does = Converting['does'];
+
+/** The same list as long as the house would look the same, so progress does not wake it. */
+export function useBelt(rows: readonly Row[]) {
+  const last = useRef(belt(NONE));
+  const next = belt(rows);
+  const same = (a: (typeof next)[number], b: (typeof next)[number] | undefined) =>
+    a.id === b?.id && a.state === b.state && a.label === b.label;
+  if (next.length !== last.current.length || !next.every((f, i) => same(f, last.current[i]))) {
+    last.current = next;
+  }
+  return last.current;
+}
