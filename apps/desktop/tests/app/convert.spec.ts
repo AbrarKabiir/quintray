@@ -1,82 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Locator } from '@playwright/test';
-import { test as base, ENGINES, expect, Quintray } from './quintray';
+import { ENDED, FIXTURES, press, row, test, title } from './desk';
+import { expect, Quintray } from './quintray';
 import { answerFiles, answerFolder, drop, markedInExplorer, whileCopied } from './windows';
 
-const FIXTURES = path.resolve(import.meta.dirname, '../../../../tests/fixtures');
-const ENDED = 40_000;
-
-/** A folder with a person's files in it. Nothing in there may ever change. */
-class Desk {
-  readonly folder = mkdtempSync(path.join(tmpdir(), 'quintray-desk-'));
-  private readonly before = new Map<string, string>();
-
-  path = (name: string) => path.join(this.folder, name);
-
-  private keep(name: string): string {
-    this.before.set(name, hash(this.path(name)));
-    return this.path(name);
-  }
-
-  copy(fixture: string, name = fixture): string {
-    copyFileSync(path.join(FIXTURES, fixture), this.path(name));
-    return this.keep(name);
-  }
-
-  write(name: string, text: string): string {
-    writeFileSync(this.path(name), text);
-    return this.keep(name);
-  }
-
-  video(name: string, seconds: number): string {
-    const source = `testsrc2=s=1280x720:r=30:d=${seconds}`;
-    const pack = ['-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
-    execFileSync(path.join(ENGINES, 'ffmpeg/ffmpeg.exe'), [
-      ...['-v', 'error', '-f', 'lavfi', '-i', source, ...pack, this.path(name)],
-    ]);
-    return this.keep(name);
-  }
-
-  /** What is there besides the files the person had. */
-  made = () => readdirSync(this.folder).filter((name) => !this.before.has(name));
-
-  check(): void {
-    for (const [name, was] of this.before) expect(hash(this.path(name)), name).toBe(was);
-  }
-}
-
-const hash = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
-
-const test = base.extend<{ desk: Desk }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the needed fixtures from here
-  desk: async ({}, use) => {
-    const desk = new Desk();
-    await use(desk);
-    desk.check();
-    rmSync(desk.folder, { recursive: true });
-  },
-});
-
 test.use({ settings: { welcomed: true } });
-
-const row = (app: Quintray, name: string): Locator =>
-  app.page.locator('.rows li').filter({ hasText: name });
-const press = (app: Quintray, name: string | RegExp) =>
-  app.page.getByRole('button', { name }).click();
-const title = (app: Quintray) => app.page.locator('.panel h1, .panel h2').first();
 
 test('files are dropped, converted, checked and shown in their folder', async ({ desk, app }) => {
   const { page } = app;

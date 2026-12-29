@@ -11,6 +11,8 @@ export const stats = {
     sharpness: 0,
     moving: false,
     slowest: 0,
+    /** The cards that were drawn when everything came to rest. */
+    belt: [] as { label: string; colour: string; x: number }[],
   },
   /** How many rows of the list have been drawn. */
   rows: 0,

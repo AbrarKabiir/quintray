@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { version } from './package.json' with { type: 'json' };
+import about from './package.json' with { type: 'json' };
 
 // Behind the page is the program. In a browser there is none, so a stand-in takes its place, and it
 // never gets into the real app. Tauri sets this variable for the commands that it starts.
@@ -13,7 +13,7 @@ export default defineConfig(({ command }) => ({
   resolve: {
     alias: { '#core': file(inBrowser(command) ? 'src/core/stand-in.ts' : 'src/core/real.ts') },
   },
-  define: { __VERSION__: JSON.stringify(version) },
+  define: { __VERSION__: JSON.stringify(about.version) },
   clearScreen: false,
   server: {
     port: 1420,

@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three';
 import { stats } from '../stats';
-import { type BeltFile, placeOnBelt } from './belt';
+import { type BeltFile, type Placed, placeOnBelt } from './belt';
 import { arrowsPicture, cardPicture, groundEdge, redrawWithFonts } from './faces';
 import { copyMood, mixMood, moodOf } from './light';
 import { CHIMNEY, INK, PLACES, ROOM } from './measures';
@@ -155,7 +155,7 @@ function makeModel(season: Season, tool: Tool) {
       dial: dialFace(),
     },
     /** Which file stands on which space of the belt. */
-    belt: new Array<string | null>(BELT_SPACES).fill(null),
+    belt: new Array<Placed | null>(BELT_SPACES).fill(null),
   };
 }
 
@@ -261,20 +261,19 @@ function Valley({
   const seen = useRef({ working: 0, waiting: 0 });
   useEffect(() => {
     const { belt } = model;
-    for (const [space, id] of belt.entries()) {
-      if (id !== null && !placed.some((p) => p.id === id)) {
+    for (const [space, card] of belt.entries()) {
+      if (card && !placed.some((p) => p.id === card.id)) {
         belt[space] = null;
         const spring = s.cards[space];
         if (spring) spring.size.target = 0;
       }
     }
     for (const p of placed) {
-      let space = belt.indexOf(p.id);
+      let space = belt.findIndex((card) => card?.id === p.id);
       if (space < 0) {
         space = belt.indexOf(null);
         const spring = s.cards[space];
         if (!spring) continue;
-        belt[space] = p.id;
         // A new file slides in from outside on the left.
         spring.x.x = p.x < 0 ? -1.1 : p.x;
         spring.z.x = p.z;
@@ -283,6 +282,7 @@ function Valley({
       const spring = s.cards[space];
       const face = paint.cards[space];
       if (!spring || !face) continue;
+      belt[space] = p;
       spring.x.target = p.x;
       spring.z.target = p.z;
       spring.size.target = 1;
@@ -413,8 +413,12 @@ function Valley({
     stats.house.triangles = gl.info.render.triangles;
     stats.house.sharpness = gl.getPixelRatio();
     if (watch.add(seconds)) onSlow();
-    if (moving) invalidate();
-    else watch.pause();
+    if (moving) return invalidate();
+    watch.pause();
+    stats.house.belt = s.cards.flatMap(({ x, size }, space) => {
+      const { label = '', colour = '' } = model.belt[space] ?? {};
+      return size.x > 0.01 ? [{ label, colour, x: x.x }] : [];
+    });
   });
 
   const hover = (name: Tool, over: boolean) => {

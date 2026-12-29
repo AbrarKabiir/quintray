@@ -232,3 +232,14 @@ Nobody writes `Send` or `Sync` for normal types. The compiler gives them to a ty
 - `impl From<&State> for JobState` turns a value of the core into a message for the page. The `match` in it has no `_`, so a new state in the core cannot be forgotten here.
 - Commands run side by side. A quick "Stop" could overtake "Convert", stop nothing, and the job would run anyway. In TypeScript each command about jobs now waits for the one before: `last.then(work, work)`.
 - Test the real thing: with a stand-in, 159 screen tests passed. The first real window still showed that a drag is something else than an event called "dropped". The test now makes a true Windows drag, answers Windows' own dialogs, and asks Explorer which file it has marked.
+
+## 21. React and a 3D scene: two clocks
+
+React draws when state changes. A 3D scene draws 60 times a second while something moves. If each frame went through React state, all components would be compared 60 times a second for nothing. So the two have different jobs here.
+
+React decides *what* is on the belt: `belt(rows)` turns the list of files into cards, a plain function from data to data. The scene decides *where* each card is at this moment. Its positions live in springs outside of React, and `useFrame` writes them straight into the 3D objects. An effect connects the two: when the list of cards changes, it moves the goals of the springs and asks for one frame. Each frame asks for the next only while a spring still moves.
+
+- With `frameloop="demand"` the canvas draws nothing unless it is asked. The test counts frames: while a video is converted, the list in the panel changes several times a second, and the house and the snow draw 0 frames.
+- For that, `useBelt` has to return the *same* array while nothing on the belt has changed. A new array with equal cards would start the effect again with each percent. In JavaScript `[1] === [1]` is false, because objects are compared by identity.
+- Likely question: "When do you use a ref and not state?" For values that change without a new render: timers, DOM nodes, and here everything that moves.
+- The test does not compare pictures. The scene reports which cards it has drawn, with label, colour and place, and the test reads that. A picture says that something is different. A value says what.
