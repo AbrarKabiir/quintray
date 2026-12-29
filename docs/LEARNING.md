@@ -48,3 +48,11 @@ Two habits made these numbers worth something. The release build was measured, b
 - See: `crates/core/src/engines.rs`. The line with `.output()?` hands the error on, and `ok_or_else` turns "nothing found" into an error with a sentence.
 - Likely question: "When do you use `panic!` and when `Result`?" `Result` for anything that can go wrong in a correct program: a missing file, a full disk, bad input. `panic!` only for a bug in the program itself. This repository forbids `unwrap` and `expect` outside tests, and Clippy checks it.
 - Follow-up: "What is an enum with data?" `Result` is one: `Ok(T)` or `Err(E)`. You cannot read the value without saying what happens in the other case.
+
+## 3. Enums and `match` that must cover every case
+
+`Format` is an enum with eighteen variants. `match self { Jpg => "JPG", ... }` has no default arm, so when someone adds a nineteenth format, the program does not compile until every `match` says what to do with it. In many languages that would be a bug found by a user.
+
+- See: `crates/core/src/formats.rs`. `from_content` returns `Option<Format>`, because "I do not know this file" is a normal answer.
+- Likely question: "What is a slice?" `&[u8]` is a pointer and a length: a view into bytes owned by someone else. `start.get(8..12)` returns `None` when the file is too short, where `start[8..12]` would panic.
+- Follow-up: "What is a property test?" One that states a rule ("no bytes can make it crash") and lets `proptest` try hundreds of random inputs, then shrink a failing one to the smallest example.
