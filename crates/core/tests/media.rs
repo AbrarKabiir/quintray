@@ -334,6 +334,32 @@ fn unusual_videos_work() {
     }
 }
 
+/// The check compares pictures, and must not refuse a good video because its pictures are hard to
+/// tell apart, or because each one is new.
+#[test]
+fn flicker_and_darkness_are_no_mistakes() {
+    let work = Workplace::new();
+    let flicker = "nullsrc=s=640x360:r=30:d=6,geq=r='128+127*sin(N*2.1+X/50)'\
+        :g='128+127*sin(N*3.7+Y/40)':b='128+127*sin(N*1.3+X/30+Y/90)'";
+    let sources = [
+        ("flicker.avi", flicker),
+        ("black.avi", "color=black:s=320x180:r=30:d=2"),
+        ("one.avi", "testsrc2=s=320x180:r=30:d=0.03"),
+        ("slow.avi", "testsrc2=s=320x180:r=1:d=4"),
+    ];
+    let mut pairs = Vec::new();
+    for (name, source) in sources {
+        let clip = work.input(name, b"");
+        let coded = ["-c:v", "mpeg4", "-q:v", "2", clip.to_str().unwrap()];
+        ffmpeg(&[&["-f", "lavfi", "-i", source][..], &coded].concat());
+        pairs.extend([Mp4, Webm, Gif].map(|to| (clip.clone(), to)));
+    }
+    each(&pairs, |(clip, to)| {
+        let result = Workplace::new().convert(clip, *to);
+        assert!(result.is_ok(), "{clip:?} to {to:?}: {result:?}");
+    });
+}
+
 #[test]
 fn music_without_a_written_length_works() {
     let work = Workplace::new();

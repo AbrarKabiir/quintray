@@ -12,6 +12,26 @@ use crate::process::{Cancel, RunError};
 /// The picture is compared as a grid of this many cells each way.
 const CELLS: usize = 32;
 
+/// How different two looks at the same picture may be. From 0 to 255.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Allowed {
+    one_cell: f32,
+    average: f32,
+}
+
+impl Allowed {
+    /// The colours were stored with a small loss.
+    pub const LITTLE: Allowed = Allowed::new(30.0, 8.0);
+    /// A GIF had to do with 256 colours.
+    pub const FEW_COLOURS: Allowed = Allowed::new(80.0, 32.0);
+    /// The colours were moved from one profile to another.
+    pub const OTHER_PROFILE: Allowed = Allowed::new(110.0, 40.0);
+
+    const fn new(one_cell: f32, average: f32) -> Self {
+        Allowed { one_cell, average }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum LookError {
     #[error(transparent)]
@@ -78,6 +98,30 @@ impl Look {
         Ok(Look::new(picture, profile, exif))
     }
 
+    /// One picture of a video, as a square of plain red, green and blue bytes.
+    pub fn of_pixels(size: usize, pixels: &[u8]) -> Option<Look> {
+        let size = u32::try_from(size).ok()?;
+        let picture = image::RgbImage::from_raw(size, size, pixels.to_vec())?;
+        Some(Look::new(picture.into(), None, false))
+    }
+
+    /// Hardly anything is in it, so a picture of one colour could pass for it.
+    pub fn is_plain(&self, allowed: Allowed) -> bool {
+        let count = self.cells.len().max(1) as f32;
+        let mut average = [0.0; 4];
+        for cell in &self.cells {
+            for (sum, value) in average.iter_mut().zip(cell) {
+                *sum += value / count;
+            }
+        }
+        let away = |cell: &[f32; 4]| {
+            let each = cell.iter().zip(&average).map(|(a, b)| (a - b).abs());
+            each.fold(0.0, f32::max)
+        };
+        let sum: f32 = self.cells.iter().map(away).sum();
+        sum <= 2.0 * allowed.average * count
+    }
+
     fn new(picture: DynamicImage, profile: Option<Vec<u8>>, photo_data: bool) -> Look {
         let picture = picture.into_rgba8();
         let (width, height) = (picture.width() as usize, picture.height() as usize);
@@ -131,9 +175,7 @@ impl Look {
         self
     }
 
-    /// `loose` allows for colours that were moved from one profile to another.
-    pub fn is_same_as(&self, other: &Look, loose: bool) -> bool {
-        let (one_cell, average) = if loose { (110.0, 40.0) } else { (30.0, 8.0) };
+    pub fn is_same_as(&self, other: &Look, allowed: Allowed) -> bool {
         let differences: Vec<f32> = self
             .cells
             .iter()
@@ -143,10 +185,13 @@ impl Look {
                 each.fold(0.0, f32::max)
             })
             .collect();
-        let wrong = differences.iter().filter(|d| **d > one_cell).count();
+        let wrong = differences
+            .iter()
+            .filter(|d| **d > allowed.one_cell)
+            .count();
         let sum: f32 = differences.iter().sum();
         // One row of cells is 3 percent, so a picture that stops just before its end is noticed.
-        wrong * 50 <= differences.len() && sum <= average * differences.len() as f32
+        wrong * 50 <= differences.len() && sum <= allowed.average * differences.len() as f32
     }
 }
 
@@ -270,7 +315,7 @@ mod tests {
     fn small_losses_pass_and_wrong_pictures_do_not() {
         let original = drawn(|_, _, p| p);
         let blurred = drawn(|x, y, [r, g, b, a]| [r ^ (x % 8) as u8, g ^ (y % 8) as u8, b, a]);
-        assert!(original.is_same_as(&blurred, false));
+        assert!(original.is_same_as(&blurred, Allowed::LITTLE));
 
         // What engines have really been seen to write: a grey end, black, a turn, wrong channels.
         let cut = drawn(|_, y, p| if y > 143 { [128, 128, 128, 255] } else { p });
@@ -285,7 +330,7 @@ mod tests {
             ("swapped", swapped),
             ("clear", clear),
         ] {
-            assert!(!original.is_same_as(&wrong, false), "{name}");
+            assert!(!original.is_same_as(&wrong, Allowed::LITTLE), "{name}");
         }
     }
 
@@ -293,9 +338,9 @@ mod tests {
     fn hidden_colours_do_not_count() {
         let red_hole = drawn(|x, _, p| if x < 50 { [255, 0, 0, 0] } else { p });
         let black_hole = drawn(|x, _, p| if x < 50 { [0, 0, 0, 0] } else { p });
-        assert!(red_hole.is_same_as(&black_hole, false));
+        assert!(red_hole.is_same_as(&black_hole, Allowed::LITTLE));
         let white = drawn(|x, _, p| if x < 50 { [255; 4] } else { p });
-        assert!(red_hole.on_white().is_same_as(&white, false));
+        assert!(red_hole.on_white().is_same_as(&white, Allowed::LITTLE));
     }
 
     #[test]

@@ -148,3 +148,12 @@ The command line is one enum, `Command`, with a variant for each command. `Conve
 - `State` in the queue works the same way. Only `Failed` has a reason, so nobody can read the reason of a job that went well.
 - Likely question: "How does a Rust enum differ from an enum in C or Java?" It is a tagged union: a number that says which variant it is, and room for the largest one. `Option` and `Result` are ordinary enums of this kind.
 - A bug worth telling: `quintray convert a.avi --to mp4` failed while every test passed. The command line passed the folder `.`, and FFmpeg runs in another folder, where `.` is somewhere else. The check noticed that the new file was empty, so nothing wrong was saved.
+
+## 13. A type instead of a `bool`, and constants that belong to it
+
+`before.is_same_as(&after, false)` compiled, but nobody can read what `false` means. It is now `before.is_same_as(&after, Allowed::LITTLE)`. `Allowed` is a small struct with private fields and three constants, so nobody can pass a number that was made up on the spot. The constants are computed by a `const fn` while the program compiles, and cost nothing when it runs.
+
+- When GIFs needed limits of their own, the compiler listed every call that had to choose.
+- `#[derive(Clone, Copy)]` means the struct is copied like a number. Without it, passing it on would move it, and the next use would not compile.
+- Likely question: "When is a type `Copy`?" When a copy of its bytes is a complete and independent value. A `String` is not: two copies would own the same memory and free it twice. That is why `Copy` and `Drop` cannot be combined.
+- How the check was tested: a stand-in sits between Quintray and the real engine and spoils the new file, then reports success. It found three holes. A MOV named `.mp4` passed. A WAV with rubbish in the middle passed, because any number is a sound. A valid video that showed only green passed, and some graphics chips really make those.

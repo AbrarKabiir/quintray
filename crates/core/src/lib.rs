@@ -6,6 +6,7 @@ pub mod formats;
 pub mod history;
 mod look;
 mod media;
+mod media_check;
 pub mod media_plan;
 pub mod output;
 mod pictures;

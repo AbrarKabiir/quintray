@@ -10,12 +10,11 @@ use serde::Deserialize;
 use crate::convert::{Job, Problem, Stage};
 use crate::engines::{Chip, Engine, Engines};
 use crate::formats::Format::{self, Avi, Flac, Gif, M4a, Mkv, Mov, Mp3, Mp4, Ogg, Wav, Webm};
-use crate::media_plan::{Codec, How, Media, Part, Plan, Stream, StreamKind, plans};
+use crate::media_check::verify;
+use crate::media_plan::{Codec, How, Media, Plan, Stream, StreamKind, plans};
 use crate::output::check_space;
-use crate::process::{Cancel, RunError, Said};
+use crate::process::{Cancel, RunError};
 
-/// Two lengths are the same when they differ by less than this, or by less than one picture.
-const TOLERANCE: f64 = 0.1;
 /// A scratch is a fault or two. With more than one in ten seconds, a file is broken.
 const SECONDS_PER_FAULT: f64 = 10.0;
 
@@ -182,7 +181,7 @@ pub(crate) fn probe(
 }
 
 /// The file comes in as an open handle. The engine may not open anything that the file points to.
-fn open(format: Format) -> Vec<&'static str> {
+pub(crate) fn open(format: Format) -> Vec<&'static str> {
     let mut args = vec!["-protocol_whitelist", "fd"];
     args.extend(match format {
         Mp4 | Mov | M4a => &["-f", "mov"][..],
@@ -242,12 +241,12 @@ impl From<ProbeStream> for Stream {
     }
 }
 
-fn number(text: Option<&str>) -> Option<f64> {
+pub(crate) fn number(text: Option<&str>) -> Option<f64> {
     text?.parse().ok()
 }
 
 /// "30000/1001"
-fn ratio(text: &str) -> Option<f64> {
+pub(crate) fn ratio(text: &str) -> Option<f64> {
     let (a, b) = text.split_once('/')?;
     let (a, b): (f64, f64) = (a.parse().ok()?, b.parse().ok()?);
     (b > 0.0).then_some(a / b)
@@ -264,7 +263,7 @@ fn clock(text: &str) -> Option<f64> {
 // ---- run ----
 
 /// What the engine complained about while it read the original.
-struct Faults(usize);
+pub(crate) struct Faults(pub usize);
 
 fn run(job: &mut Job, media: &Media, plan: &Plan, chip: Option<Chip>) -> Result<Faults, Problem> {
     let patience = Duration::from_secs(if chip.is_some() { 15 } else { 60 });
@@ -454,7 +453,7 @@ fn encoder(codec: Codec, chip: Option<Chip>) -> &'static str {
 }
 
 /// Turns any picture into one that every player can show.
-fn picture_filter(stream: &Stream, gif: bool) -> String {
+pub(crate) fn picture_filter(stream: &Stream, gif: bool) -> String {
     let mut steps = Vec::new();
     if stream.is_interlaced {
         steps.push("bwdif");
@@ -474,188 +473,4 @@ fn picture_filter(stream: &Stream, gif: bool) -> String {
         steps.push("format=yuv420p");
     }
     steps.join(",")
-}
-
-// ---- verify ----
-
-/// Looks at the new file as if nobody knew where it came from, then decodes all of it.
-fn verify(
-    job: &mut Job,
-    media: &Media,
-    plan: &Plan,
-    faults: Faults,
-) -> Result<Vec<String>, Problem> {
-    (job.on_stage)(Stage::Checking);
-    let wrong = |why: String| Problem::CheckFailed(why);
-    let new = probe(job.engines, job.output, job.to, job.cancel).map_err(|e| match e {
-        Problem::Damaged(log) => Problem::CheckFailed(log),
-        other => other,
-    })?;
-    let streams: Vec<&Stream> = new
-        .streams
-        .iter()
-        .filter(|s| s.kind != StreamKind::Other)
-        .collect();
-    if streams.len() != plan.parts.len() {
-        return Err(wrong(format!("{} streams", streams.len())));
-    }
-    let ends = decode(job, &streams)?;
-    for ((part, stream), length) in plan.parts.iter().zip(streams).zip(ends) {
-        let Some(original) = media.streams.iter().find(|s| s.index == part.stream) else {
-            continue;
-        };
-        check_stream(part, original, stream, job.to).map_err(wrong)?;
-        let Some(length) = length else { continue };
-        let tolerance = TOLERANCE.max(original.one_picture());
-        if original
-            .seconds
-            .is_some_and(|s| (s - length).abs() <= tolerance)
-        {
-            continue;
-        }
-        // A sound has no pauses, so a part of it is missing. A video may stand still at its end.
-        let may_stand_still = part.kind == StreamKind::Video && faults.0 == 0;
-        if original.seconds.is_some() && !may_stand_still {
-            return Err(Problem::Damaged(format!("only {length} s could be read")));
-        }
-        // The packets of the original are measured in the same way as those of the new file.
-        let measured = measure(job, original)?;
-        if (measured - length).abs() > tolerance {
-            return Err(wrong(format!("{length} s instead of {measured} s")));
-        }
-    }
-    let mut notes = plan.notes.clone();
-    let size = |path| std::fs::metadata(path).map(|m| m.len());
-    if plan.smallest && size(job.output)? >= size(job.input).map_err(Problem::Input)? {
-        notes.push("This is not smaller than the original, which was already packed well.".into());
-    }
-    if faults.0 > 0 {
-        notes.push("A few moments of this file are damaged. The new file shows them too.".into());
-    }
-    Ok(notes)
-}
-
-fn check_stream(part: &Part, original: &Stream, new: &Stream, to: Format) -> Result<(), String> {
-    let codec = match part.how {
-        How::Copy => original.codec.as_str(),
-        How::Encode(codec) => codec.name(),
-    };
-    if new.kind != part.kind || new.codec != codec {
-        return Err(format!("{:?} {} instead of {codec}", new.kind, new.codec));
-    }
-    if part.kind != StreamKind::Video {
-        return Ok(());
-    }
-    let upright = |s: &Stream| match s.is_turned {
-        true => (s.height, s.width),
-        false => (s.width, s.height),
-    };
-    let (width, height) = upright(original);
-    let (new_width, new_height) = upright(new);
-    let right = match part.how {
-        How::Copy => (width, height) == (new_width, new_height),
-        How::Encode(_) if to == Gif => {
-            let shape = f64::from(new_width) * f64::from(height) / f64::from(width);
-            new_width <= 480 && (shape - f64::from(new_height)).abs() <= 2.0
-        }
-        How::Encode(_) => (width / 2 * 2, height / 2 * 2) == (new_width, new_height),
-    };
-    if right {
-        Ok(())
-    } else {
-        Err(format!(
-            "{new_width} x {new_height} from {width} x {height}"
-        ))
-    }
-}
-
-/// Decodes the new file from start to end. Gives back how long each video and sound really is.
-fn decode(job: &Job, streams: &[&Stream]) -> Result<Vec<Option<f64>>, Problem> {
-    let mut args = Vec::new();
-    let mut decoded = Vec::new();
-    for (i, stream) in streams.iter().enumerate() {
-        if matches!(stream.kind, StreamKind::Video | StreamKind::Sound) {
-            args.extend(["-map".to_owned(), format!("0:{}", stream.index)]);
-            decoded.push(i);
-        }
-    }
-    let mut times = vec![(None, 0.0_f64); decoded.len()];
-    let log = job
-        .engines
-        .run(Engine::Ffmpeg)
-        .args(["-v", "repeat+error", "-nostdin"])
-        .args(open(job.to))
-        .args(args)
-        .args(["-fps_mode", "passthrough", "-f", "null"])
-        .args(["-stats_mux_pre", "pipe:1"])
-        .args(["-stats_mux_pre_fmt", "{sidx} {pts} {tb} {size}", "-"])
-        .input(job.output)
-        .lines(job.cancel, |line| {
-            let mut words = line.split(' ');
-            let stream = words.next().and_then(|w| w.parse::<usize>().ok());
-            let at = number(words.next());
-            let step = words.next().and_then(ratio);
-            let size = number(words.next());
-            if let (Some(i), Some(at), Some(step), Some(size)) = (stream, at, step, size)
-                && let (Some(time), Some(place)) = (times.get_mut(i), decoded.get(i))
-                && let Some(stream) = streams.get(*place)
-            {
-                let long = match stream.kind {
-                    // Two bytes for each sample of each loudspeaker.
-                    StreamKind::Sound => size / 2.0 / f64::from(stream.channels.max(1)) * step,
-                    _ => stream.one_picture(),
-                };
-                time.0.get_or_insert(at * step);
-                time.1 = time.1.max(at * step + long);
-            }
-        })
-        .map_err(|e| match e {
-            RunError::Failed { log, .. } => Problem::CheckFailed(log),
-            other => Problem::from_run(other, Engine::Ffmpeg),
-        })?;
-    if !log.trim().is_empty() {
-        return Err(Problem::CheckFailed(log));
-    }
-    let mut lengths = vec![None; streams.len()];
-    for (place, (start, end)) in decoded.into_iter().zip(times) {
-        let Some(start) = start else {
-            return Err(Problem::CheckFailed("a stream is empty".into()));
-        };
-        if let Some(length) = lengths.get_mut(place) {
-            *length = Some(end - start);
-        }
-    }
-    Ok(lengths)
-}
-
-/// Reads through the packets of one stream of the original, without decoding them.
-fn measure(job: &Job, stream: &Stream) -> Result<f64, Problem> {
-    let Said { stdout, .. } = job
-        .engines
-        .run(Engine::Ffprobe)
-        .args(["-v", "error", "-select_streams"])
-        .args([stream.index.to_string()])
-        .args(["-show_entries", "packet=pts_time,duration_time"])
-        .args(["-of", "csv=p=0"])
-        .args(open(job.from))
-        .input(job.input)
-        .read(job.cancel)
-        .map_err(|e| Problem::from_run(e, Engine::Ffprobe))?;
-    let (mut start, mut end) = (f64::INFINITY, f64::NEG_INFINITY);
-    for line in String::from_utf8_lossy(&stdout).lines() {
-        let mut words = line.split(',');
-        let Some(at) = number(words.next()) else {
-            continue;
-        };
-        let long = match stream.kind {
-            StreamKind::Video => stream.one_picture(),
-            _ => number(words.next()).unwrap_or(0.0),
-        };
-        start = start.min(at);
-        end = end.max(at + long);
-    }
-    if end < start {
-        return Err(Problem::Damaged("a stream is empty".into()));
-    }
-    Ok(end - start)
 }

@@ -7,7 +7,7 @@ use std::path::Path;
 use crate::convert::{Job, Problem, Stage};
 use crate::engines::{Engine, Engines};
 use crate::formats::Format::{self, Avif, Bmp, Heic, Jpg, Png, Tiff, Webp};
-use crate::look::{Look, LookError, colour_numbers};
+use crate::look::{Allowed, Look, LookError, colour_numbers};
 use crate::output::check_space;
 use crate::process::Cancel;
 
@@ -229,7 +229,11 @@ fn verify(job: &Job, before: Look, colours: Colours, pages: u64) -> Result<Vec<S
     if (after.width, after.height) != (hoped.width, hoped.height) {
         return Err(failed("the size is wrong"));
     }
-    if !hoped.is_same_as(&after, colours == Colours::ToSrgb) {
+    let allowed = match colours {
+        Colours::ToSrgb => Allowed::OTHER_PROFILE,
+        _ => Allowed::LITTLE,
+    };
+    if !hoped.is_same_as(&after, allowed) {
         return Err(failed("it shows a different picture"));
     }
     let profile_is_right = match colours {

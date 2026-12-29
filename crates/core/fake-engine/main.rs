@@ -16,7 +16,12 @@ use quintray_core::process::{Cancel, Run, stop_engines_with_us};
 use quintray_core::queue::{Limits, Queue, State};
 use quintray_core::session::Session;
 
+mod lie;
+
 fn main() -> io::Result<ExitCode> {
+    if let Some(orders) = lie::orders() {
+        return lie::tell(&orders);
+    }
     let args: Vec<String> = env::args().skip(1).collect();
     let number = |i: usize| args.get(i).and_then(|n| n.parse().ok()).unwrap_or(0);
     match args.first().map_or("", String::as_str) {
