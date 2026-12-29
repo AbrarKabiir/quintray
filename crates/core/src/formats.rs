@@ -108,22 +108,33 @@ impl Format {
         }
     }
 
+    /// Other endings for the same kind of file.
+    fn other_extensions(self) -> &'static [&'static str] {
+        match self {
+            Jpg => &["jpeg", "jpe", "jfif"],
+            Tiff => &["tif"],
+            Bmp => &["dib"],
+            Heic => &["heif", "hif"],
+            Mp4 => &["m4v", "mpg4"],
+            Mov => &["qt"],
+            Wav => &["wave"],
+            Ogg => &["oga", "opus"],
+            M4a => &["m4b"],
+            _ => &[],
+        }
+    }
+
+    /// Every ending a file of this format may have, the usual one first.
+    pub fn extensions(self) -> impl Iterator<Item = &'static str> {
+        let others = self.other_extensions().iter().copied();
+        [self.extension()].into_iter().chain(others)
+    }
+
     /// What the ending of a name, or a word such as "jpeg", stands for.
     pub fn from_extension(text: &str) -> Option<Format> {
         let text = text.to_ascii_lowercase();
-        let same = |f: &Format| f.extension() == text;
-        Format::ALL.into_iter().find(same).or(match text.as_str() {
-            "jpeg" | "jpe" | "jfif" => Some(Jpg),
-            "tif" => Some(Tiff),
-            "dib" => Some(Bmp),
-            "heif" | "hif" => Some(Heic),
-            "m4v" | "mpg4" => Some(Mp4),
-            "qt" => Some(Mov),
-            "wave" => Some(Wav),
-            "oga" | "opus" => Some(Ogg),
-            "m4b" => Some(M4a),
-            _ => None,
-        })
+        let known = |f: &Format| f.extensions().any(|ending| ending == text);
+        Format::ALL.into_iter().find(known)
     }
 
     /// Everything this format can become. This is the only list of pairs in the program.

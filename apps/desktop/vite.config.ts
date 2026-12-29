@@ -1,9 +1,18 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { version } from './package.json';
+import { version } from './package.json' with { type: 'json' };
 
-export default defineConfig({
+// Behind the page is the program. In a browser there is none, so a stand-in takes its place, and it
+// never gets into the real app. Tauri sets this variable for the commands that it starts.
+const inBrowser = (command: string) => command === 'serve' && !process.env.TAURI_ENV_PLATFORM;
+const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+export default defineConfig(({ command }) => ({
   plugins: [react()],
+  resolve: {
+    alias: { '#core': file(inBrowser(command) ? 'src/core/stand-in.ts' : 'src/core/real.ts') },
+  },
   define: { __VERSION__: JSON.stringify(version) },
   clearScreen: false,
   server: {
@@ -16,4 +25,4 @@ export default defineConfig({
   },
   // WebView2 is always a current Chromium, so nothing is translated for old browsers.
   build: { target: 'chrome120', chunkSizeWarningLimit: 1200, assetsInlineLimit: 0 },
-});
+}));

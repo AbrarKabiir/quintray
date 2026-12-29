@@ -443,3 +443,14 @@ fn heic_is_only_an_input() {
     let result = work.convert(&fixture("photo.png"), Heic);
     assert!(matches!(result, Err(Problem::CannotBecome { .. })));
 }
+
+#[test]
+fn the_proof_names_the_size_that_was_seen() {
+    let work = Workplace::new();
+    for name in ["photo.png", "photo.jpg", "photo.heic"] {
+        let done = work.convert(&fixture(name), Webp).unwrap();
+        let (width, height) = open(&done.path).dimensions();
+        let hoped = format!("Checked. Opens at {width} × {height}, same as the original.");
+        assert_eq!(done.proof, hoped);
+    }
+}

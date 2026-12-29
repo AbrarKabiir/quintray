@@ -28,6 +28,8 @@ pub enum Outcome {
 /// A job that has ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
+    /// Stays the same as long as the line is there.
+    pub id: i64,
     pub input: PathBuf,
     pub outcome: Outcome,
     /// Seconds since 1970.
@@ -106,7 +108,7 @@ impl History {
                 output = done.path.to_string_lossy();
                 ("done", Some(output.as_ref()), None, None)
             }
-            State::Failed { reason, log } => ("failed", None, Some(reason), Some(log)),
+            State::Failed { reason, log, .. } => ("failed", None, Some(reason), Some(log)),
             State::Cancelled => ("cancelled", None, None, None),
         };
         // A job that goes on running keeps its start time and the name of its half-made file.
@@ -133,7 +135,7 @@ impl History {
     pub fn recent(&self, most: u32) -> Vec<Record> {
         self.with(|db| {
             db.prepare(
-                "SELECT input, state, output, reason, changed FROM jobs
+                "SELECT input, state, output, reason, changed, id FROM jobs
                  WHERE state IN ('done', 'failed', 'cancelled')
                  ORDER BY changed DESC, id DESC LIMIT ?1",
             )?
@@ -143,6 +145,7 @@ impl History {
                         .map(Option::unwrap_or_default)
                 };
                 Ok(Record {
+                    id: row.get(5)?,
                     input: text(0)?.into(),
                     outcome: match text(1)?.as_str() {
                         "done" => Outcome::Done(text(2)?.into()),

@@ -1,22 +1,132 @@
 //! Quintray's window. It shows what `quintray-core` does and passes on what the person asks for.
 
 use tauri::window::Color;
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{DragDropEvent, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use windows::Foundation::TypedEventHandler;
+use windows::UI::ViewManagement::UISettings;
+
+use crate::desk::Desk;
+use crate::news::Page;
+use crate::wire::{Drag, text};
+
+mod commands;
+mod desk;
+mod news;
+mod settings;
+pub mod wire;
 
 /// The colour of the winter sky's darkest part, shown before the page has painted anything.
 const NIGHT: Color = Color(0x0b, 0x14, 0x28, 0xff);
 
 /// Opens the window and returns when it is closed.
 pub fn run() -> tauri::Result<()> {
+    let page = Page::default();
+    let listener = page.clone();
     tauri::Builder::default()
-        .setup(|app| {
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(move |app| {
+            let pictures = app
+                .path()
+                .picture_dir()
+                .or_else(|_| app.path().home_dir())?;
+            app.manage(Desk::new(page, pictures)?);
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Quintray")
                 .inner_size(1440.0, 860.0)
                 .min_inner_size(960.0, 640.0)
+                .prevent_overflow()
+                .center()
+                .zoom_hotkeys_enabled(true)
                 .background_color(NIGHT)
                 .build()?;
+            app.manage(follow_text_size(window)?);
             Ok(())
         })
+        .on_window_event(move |_, event| {
+            if let WindowEvent::DragDrop(event) = event
+                && let Some(drag) = drag_of(event)
+            {
+                listener.tell_drag(&drag);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::start,
+            commands::look,
+            commands::choose_files,
+            commands::choose_folder,
+            commands::paste,
+            commands::convert,
+            commands::cancel,
+            commands::cancel_all,
+            commands::show,
+            commands::save,
+            commands::engines,
+            commands::show_licences,
+            commands::history,
+            commands::forget_history,
+        ])
         .run(tauri::generate_context!())
+}
+
+/// Text and other things without files can be dragged too. They mean nothing here.
+fn drag_of(event: &DragDropEvent) -> Option<Drag> {
+    match event {
+        DragDropEvent::Enter { paths, .. } if !paths.is_empty() => Some(Drag::Over),
+        DragDropEvent::Drop { paths, .. } if !paths.is_empty() => Some(Drag::Dropped {
+            paths: paths.iter().map(|path| text(path)).collect(),
+        }),
+        DragDropEvent::Leave | DragDropEvent::Drop { .. } => Some(Drag::Gone),
+        _ => None,
+    }
+}
+
+/// "Text size" in the settings of Windows. WebView2 leaves it to the program to follow it.
+fn follow_text_size(window: WebviewWindow) -> windows::core::Result<UISettings> {
+    let windows_settings = UISettings::new()?;
+    let set = move |settings: &UISettings| {
+        let size = settings.TextScaleFactor()?;
+        // If this fails, the text is as large as before.
+        let _ = window.set_zoom(size);
+        windows::core::Result::Ok(())
+    };
+    set(&windows_settings)?;
+    windows_settings.TextScaleFactorChanged(&TypedEventHandler::new(
+        move |settings: windows::core::Ref<UISettings>, _| settings.ok().and_then(&set),
+    ))?;
+    // Whoever drops this stops hearing of changes.
+    Ok(windows_settings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::PhysicalPosition;
+
+    #[test]
+    fn only_files_count_as_something_over_the_window() {
+        let position = PhysicalPosition::new(1.0, 2.0);
+        let paths = vec![r"D:\ছবি.jpg".into()];
+        let told = |event| drag_of(&event);
+        let over = DragDropEvent::Enter {
+            paths: paths.clone(),
+            position,
+        };
+        assert_eq!(told(over), Some(Drag::Over));
+        let text = DragDropEvent::Enter {
+            paths: vec![],
+            position,
+        };
+        assert_eq!(told(text), None);
+        assert_eq!(told(DragDropEvent::Over { position }), None);
+        assert_eq!(told(DragDropEvent::Leave), Some(Drag::Gone));
+        let text = DragDropEvent::Drop {
+            paths: vec![],
+            position,
+        };
+        assert_eq!(told(text), Some(Drag::Gone));
+        let dropped = Drag::Dropped {
+            paths: vec![r"D:\ছবি.jpg".into()],
+        };
+        assert_eq!(told(DragDropEvent::Drop { paths, position }), Some(dropped));
+    }
 }

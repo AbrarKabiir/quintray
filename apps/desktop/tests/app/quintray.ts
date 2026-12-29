@@ -1,8 +1,9 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type Browser, test as base, chromium, type Page } from '@playwright/test';
+import type { Settings } from '../../src/core/core';
 import type { stats } from '../../src/stats';
 
 const PROGRAM = path.resolve(
@@ -11,6 +12,19 @@ const PROGRAM = path.resolve(
   process.env.QUINTRAY_PROFILE ?? 'debug',
   'quintray-desktop.exe',
 );
+
+/** Where `scripts/get-engines.ps1` puts them. */
+export const ENGINES =
+  process.env.QUINTRAY_ENGINES ?? path.resolve(import.meta.dirname, '../../../../../tools/engines');
+
+interface Options {
+  /** A data folder that was used before. */
+  data?: string;
+  /** What the person has chosen before. */
+  settings?: Partial<Settings>;
+  engines?: string;
+  port?: number;
+}
 
 /** A running Quintray with its own empty data folder, so tests never touch yours. */
 export class Quintray {
@@ -21,13 +35,17 @@ export class Quintray {
     private readonly browser: Browser,
   ) {}
 
-  static async open(options: { data?: string; port?: number } = {}): Promise<Quintray> {
+  static async open(options: Options = {}): Promise<Quintray> {
     const data = options.data ?? mkdtempSync(path.join(tmpdir(), 'quintray-test-'));
+    if (options.settings) {
+      writeFileSync(path.join(data, 'settings.json'), JSON.stringify(options.settings));
+    }
     const port = options.port ?? 9222 + Math.floor(Math.random() * 500);
     const program = spawn(PROGRAM, [], {
       stdio: 'inherit',
       env: {
         ...process.env,
+        QUINTRAY_ENGINES: options.engines ?? ENGINES,
         QUINTRAY_DATA_DIR: data,
         WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'),
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
@@ -89,10 +107,10 @@ async function connect(address: string): Promise<Browser> {
   }
 }
 
-export const test = base.extend<{ app: Quintray }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the needed fixtures from here
-  app: async ({}, use) => {
-    const app = await Quintray.open();
+export const test = base.extend<{ app: Quintray; settings: Partial<Settings> }>({
+  settings: [{}, { option: true }],
+  app: async ({ settings }, use) => {
+    const app = await Quintray.open({ settings });
     await app.pretendFocus(true);
     await use(app);
     await app.close();

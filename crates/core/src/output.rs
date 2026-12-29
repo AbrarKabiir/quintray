@@ -11,7 +11,7 @@ use crate::sys;
 /// Why a file could not be saved, in words for the person.
 #[derive(Debug, thiserror::Error)]
 pub enum SaveError {
-    #[error("Quintray may not save in {}. Choose another folder in Settings.", .0.display())]
+    #[error("Quintray may not save in {}.", .0.display())]
     NotAllowed(PathBuf),
     #[error("The folder {} is not there any more.", .0.display())]
     NoFolder(PathBuf),

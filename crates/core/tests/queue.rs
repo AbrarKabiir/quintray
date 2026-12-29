@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{Workplace, ffmpeg, fixture};
-use quintray_core::convert::Request;
+use quintray_core::convert::{NextStep, Request};
+use quintray_core::engines::Engines;
 use quintray_core::formats::Format::{self, Mp3, Mp4, Png, Webm, Webp};
 use quintray_core::history::History;
 use quintray_core::queue::{Job, JobId, Limits, Queue, State};
@@ -146,7 +147,7 @@ fn a_failure_carries_the_log_of_the_engine() {
     let cut = work.input("cut.png", &bytes[..bytes.len() / 2]);
     queue.add(vec![ask(&work, &cut, Webp)]);
     queue.wait();
-    let State::Failed { reason, log } = &queue.jobs()[0].state else {
+    let State::Failed { reason, log, .. } = &queue.jobs()[0].state else {
         panic!("{:?}", queue.jobs()[0]);
     };
     assert_eq!(reason, "This file is damaged or cut off.");
@@ -298,4 +299,80 @@ fn the_limits_fit_this_pc() {
     assert_eq!(limits.videos, 1);
     let free = (limits.free_memory)();
     assert!(free > 100 << 20 && free < 1 << 42, "{free}");
+}
+
+/// The window needs to know the number before the first news about it can arrive.
+#[test]
+fn the_numbers_can_be_chosen_outside() {
+    let work = Workplace::new();
+    let (queue, told) = start(&work, limits(2));
+    queue.add_as(vec![
+        (70, ask(&work, &fixture("photo.jpg"), Png)),
+        (
+            90,
+            ask(&work, &work.input("notes.jpg", b"not a photo"), Png),
+        ),
+    ]);
+    // The queue goes on counting after them.
+    let ids = queue.add(vec![ask(&work, &fixture("photo.jpg"), Webp)]);
+    assert_eq!(ids, [91]);
+    queue.wait();
+    assert_eq!(told.path(70).last(), Some(&"done"));
+    assert_eq!(told.path(90).last(), Some(&"failed"));
+}
+
+/// A failure is not the end of the road.
+#[test]
+fn a_failure_says_what_would_help() {
+    let work = Workplace::new();
+    let (queue, _) = start(&work, limits(2));
+    let bytes = fs::read(fixture("photo.png")).unwrap();
+    let cut = work.input("cut.png", &bytes[..bytes.len() / 2]);
+    let mut nowhere = ask(&work, &fixture("photo.jpg"), Png);
+    nowhere.folder = work.folder().join("nowhere");
+    queue.add(vec![
+        ask(&work, &cut, Webp),
+        nowhere,
+        ask(&work, &work.folder().join("never.jpg"), Png),
+        ask(&work, &fixture("silent.mp4"), Mp3),
+    ]);
+    queue.wait();
+    let next: Vec<_> = queue
+        .jobs()
+        .iter()
+        .map(|job| match job.state {
+            State::Failed { next, .. } => next,
+            _ => panic!("{job:?}"),
+        })
+        .collect();
+    let hoped = [
+        NextStep::OtherCopy,
+        NextStep::OtherFolder,
+        NextStep::Again,
+        NextStep::None,
+    ];
+    assert_eq!(next, hoped);
+}
+
+#[test]
+fn a_missing_engine_is_the_thing_to_repair() {
+    let work = Workplace::with(Engines::at("Z:/no engines here"));
+    let (queue, _) = start(&work, limits(2));
+    queue.add(vec![
+        ask(&work, &fixture("photo.jpg"), Png),
+        ask(&work, &fixture("clip.mp4"), Webm),
+    ]);
+    queue.wait();
+    for job in queue.jobs() {
+        assert!(
+            matches!(
+                &job.state,
+                State::Failed {
+                    next: NextStep::Engine,
+                    ..
+                }
+            ),
+            "{job:?}"
+        );
+    }
 }

@@ -21,7 +21,7 @@ test('all ten skies, within the budget at every moment', async ({ app }) => {
   for (const season of ['Winter', 'Summer']) {
     await page.getByRole('button', { name: season }).click();
     for (const tool of TOOLS) {
-      await page.getByRole('button', { name: TOOL_NAMES[tool] }).click();
+      await page.getByRole('button', { name: TOOL_NAMES[tool], exact: true }).click();
       await expect(page.getByRole('heading', { name: TOOL_NAMES[tool] })).toBeVisible();
       await watch(1900);
       await expect(page.locator('.skies img')).toHaveCount(1);

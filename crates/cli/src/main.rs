@@ -234,6 +234,7 @@ fn history(last: u32, clear: bool) -> io::Result<ExitCode> {
         input,
         outcome,
         ended,
+        ..
     } in records
     {
         let result = match outcome {

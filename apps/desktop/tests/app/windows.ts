@@ -1,0 +1,57 @@
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import path from 'node:path';
+import type { Quintray } from './quintray';
+
+const SCRIPT = path.join(import.meta.dirname, 'windows.ps1');
+
+const command = (order: object) => [
+  ...['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT],
+  ...['-Encoded', Buffer.from(JSON.stringify(order)).toString('base64')],
+];
+
+const run = (order: object): string[] =>
+  execFileSync('powershell', command(order), { encoding: 'utf8', timeout: 30_000 })
+    .split(/\r?\n/)
+    .filter(Boolean);
+
+/** Drags files over the window and lets go, as from Explorer. The window comes to the pointer. */
+export function drop(app: Quintray, ...paths: string[]): void {
+  run({ do: 'drop', id: app.id, paths });
+}
+
+/** Windows' own dialogs. The numbers are the names of their parts in every language. */
+const FILES = { field: '1148', button: '1' };
+const FOLDER = { field: '1152', button: '1' };
+
+/** Types into the dialog that is open now, or will be in a moment. Gives back its title. */
+export const answerFiles = async (app: Quintray, ...paths: string[]) =>
+  run({ do: 'answer', id: app.id, ...FILES, text: paths.map((p) => `"${p}"`).join(' ') })[0];
+
+export const answerFolder = async (app: Quintray, folder: string) =>
+  run({ do: 'answer', id: app.id, ...FOLDER, text: folder })[0];
+
+/** Has something on the clipboard while `use` runs. What you had copied comes back after it. */
+export async function whileCopied(
+  what: { paths: string[] } | { picture: string } | { text: string },
+  use: () => Promise<void>,
+): Promise<void> {
+  const holder: ChildProcess = spawn('powershell', command({ do: 'copy', ...what }), {
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  const gone = once(holder, 'exit');
+  if (!holder.stdout || !holder.stdin) throw new Error('no way to talk to the holder');
+  await Promise.race([
+    once(holder.stdout, 'data'),
+    gone.then(() => Promise.reject(new Error('nothing was copied'))),
+  ]);
+  try {
+    await use();
+  } finally {
+    holder.stdin.end('\n');
+    await gone;
+  }
+}
+
+/** The files that Explorer has marked in this folder. Closes that Explorer window again. */
+export const markedInExplorer = (folder: string): string[] => run({ do: 'explorer', folder });

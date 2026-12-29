@@ -33,8 +33,30 @@ pub enum Stage {
 pub struct Done {
     pub path: PathBuf,
     pub from: Format,
+    /// What the check saw, in a full sentence.
+    pub proof: String,
     /// What the person should know about the new file, in full sentences.
     pub notes: Vec<String>,
+}
+
+/// What a check gives back when the new file is right. Only a check can say that a job is done.
+#[derive(Debug)]
+pub(crate) struct Passed {
+    pub proof: String,
+    pub notes: Vec<String>,
+}
+
+/// What helps after a failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextStep {
+    Again,
+    OtherFormat,
+    /// This copy of the file is broken. Another one may be fine.
+    OtherCopy,
+    OtherFolder,
+    /// An engine is missing.
+    Engine,
+    None,
 }
 
 /// Why there is no new file, in words for the person. The text in some of them is for the log.
@@ -62,11 +84,11 @@ pub enum Problem {
     Unsupported(&'static str),
     #[error("{} is missing or does not start.", .0.name())]
     EngineMissing(Engine),
-    #[error("{} stopped working. Try again.", .0.name())]
+    #[error("{} stopped working.", .0.name())]
     Stuck(Engine),
     #[error("{} could not make this file.", .0.name())]
     Refused(Engine, String),
-    #[error("The new file did not pass the check, so it was not saved.")]
+    #[error("The new file did not pass the check.")]
     CheckFailed(String),
     #[error(transparent)]
     Save(#[from] SaveError),
@@ -92,6 +114,25 @@ fn cannot_open(error: &io::Error) -> &'static str {
 }
 
 impl Problem {
+    pub fn next(&self) -> NextStep {
+        match self {
+            Problem::Empty | Problem::Damaged(_) => NextStep::OtherCopy,
+            Problem::Input(_) | Problem::Stuck(_) | Problem::Windows(_) => NextStep::Again,
+            Problem::Save(SaveError::Other(_)) => NextStep::Again,
+            Problem::Save(_) => NextStep::OtherFolder,
+            Problem::EngineMissing(_) => NextStep::Engine,
+            Problem::Refused(..) | Problem::CheckFailed(_) => NextStep::OtherFormat,
+            Problem::Unknown
+            | Problem::Folder
+            | Problem::CannotBecome { .. }
+            | Problem::Locked
+            | Problem::NoSound
+            | Problem::NoPicture
+            | Problem::Unsupported(_)
+            | Problem::Cancelled => NextStep::None,
+        }
+    }
+
     /// What the engine or Windows said, for a person who wants to know more.
     pub fn log(&self) -> &str {
         match self {
@@ -166,7 +207,7 @@ pub fn convert(
         Kind::Picture => pictures::convert(&mut job),
         Kind::Video | Kind::Sound => media::convert(&mut job),
     };
-    let notes = result.map_err(|problem| {
+    let Passed { proof, notes } = result.map_err(|problem| {
         // Each engine words a full drive in its own way, so Windows is asked instead.
         match (&problem, check_space(folder, 1_000_000)) {
             (Problem::Damaged(_) | Problem::CheckFailed(_) | Problem::Refused(..), Err(full)) => {
@@ -181,6 +222,7 @@ pub fn convert(
     Ok(Done {
         path: output.finish()?,
         from,
+        proof,
         notes,
     })
 }

@@ -44,8 +44,6 @@ fn the_page_gets_no_file_or_program_access() {
 
     let main = read("capabilities/main.json");
     assert!(main.get("remote").is_none());
-    for permission in main["permissions"].as_array().expect("a list") {
-        let name = permission.as_str().expect("a plain name");
-        assert!(name.starts_with("core:event:"), "{name} is not needed");
-    }
+    // Not even events. Everything goes through the commands in `src/commands.rs`.
+    assert_eq!(main["permissions"], serde_json::json!([]));
 }

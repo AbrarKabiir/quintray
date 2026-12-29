@@ -219,3 +219,16 @@ The frame of the panel is now one component that never goes, and only the page i
 - Text at 200% is the same as a window half as large. Under 860 pixels the page becomes one column, and the main button stays at the bottom with `position: sticky`. `scroll-padding` keeps the focused control from hiding under it.
 - An error boundary is still a class in React. It catches errors while its children are drawn, so a broken scene ends the scene and not the app. It does not catch errors in event handlers or in promises.
 - A rule kept me honest here. My check for the frame of a field failed, and I was about to delete it because the colour came from the preview. The check was right and the colour was wrong.
+
+## 20. `Send`, `Sync` and a channel between threads
+
+Seven worker threads report progress, and one page wants to hear it. The queue takes a function for this, and its type says more than a function's type does in most languages: `impl Fn(&Job) + Send + Sync + 'static`. `Send` means that a value may move to another thread. `Sync` means that several threads may use it at the same time through a reference. `'static` means that it borrows nothing that could end before the threads do.
+
+Nobody writes `Send` or `Sync` for normal types. The compiler gives them to a type when all its parts have them. An `Rc` has neither, because it counts its owners without a lock. If my function had held one, the program would not compile. In C++ or Java that is a crash once a month.
+
+- Inside the function there is only `sender.send(news)`. A channel (`std::sync::mpsc`) carries the news to one thread that owns the connection to the page. It gathers for 40 ms and sends only the last state of each job, so the page draws at most 25 times a second.
+- Likely question: "Channel or `Mutex`?" A mutex when several threads look at the same state, as with the queue's list. A channel when a value changes hands and the sender has no more interest in it.
+- The end is part of the design too: when the queue is dropped, the last `Sender` goes, `recv()` returns an error, and the thread ends by itself. There is no flag to forget.
+- `impl From<&State> for JobState` turns a value of the core into a message for the page. The `match` in it has no `_`, so a new state in the core cannot be forgotten here.
+- Commands run side by side. A quick "Stop" could overtake "Convert", stop nothing, and the job would run anyway. In TypeScript each command about jobs now waits for the one before: `last.then(work, work)`.
+- Test the real thing: with a stand-in, 159 screen tests passed. The first real window still showed that a drag is something else than an event called "dropped". The test now makes a true Windows drag, answers Windows' own dialogs, and asks Explorer which file it has marked.

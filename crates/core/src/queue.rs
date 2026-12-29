@@ -5,7 +5,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::convert::{Done, Problem, Request, Stage, convert};
+use crate::convert::{Done, NextStep, Problem, Request, Stage, convert};
 use crate::engines::Engines;
 use crate::formats::{Kind, Recognised, recognise};
 use crate::history::History;
@@ -29,6 +29,7 @@ pub enum State {
     Failed {
         /// For the person.
         reason: String,
+        next: NextStep,
         /// What the engine said.
         log: String,
     },
@@ -163,20 +164,33 @@ impl Queue {
     }
 
     pub fn add(&self, requests: Vec<Request>) -> Vec<JobId> {
+        let first = {
+            let mut list = self.shared.list();
+            let first = list.last_id + 1;
+            list.last_id += requests.len() as JobId;
+            first
+        };
+        let ids: Vec<_> = (first..).take(requests.len()).collect();
+        self.add_as(ids.iter().copied().zip(requests).collect());
+        ids
+    }
+
+    /// The same with numbers that somebody else has chosen. No number may be used twice.
+    pub fn add_as(&self, numbered: Vec<(JobId, Request)>) {
+        let (ids, requests): (Vec<_>, Vec<_>) = numbered.into_iter().unzip();
         // The files are looked at before the list is locked, because a drive can be slow.
         let lanes: Vec<Lane> = requests.iter().map(lane_of).collect();
         let records = self.shared.history.add(&requests);
         let mut list = self.shared.list();
-        let mut ids = Vec::new();
-        for ((request, lane), record) in requests.into_iter().zip(lanes).zip(records) {
-            list.last_id += 1;
+        let work = ids.into_iter().zip(requests).zip(lanes).zip(records);
+        for (((id, request), lane), record) in work {
+            list.last_id = list.last_id.max(id);
             let job = Job {
-                id: list.last_id,
+                id,
                 request,
                 state: State::Queued,
             };
             (self.shared.on_change)(&job);
-            ids.push(job.id);
             list.entries.push(Entry {
                 job,
                 record,
@@ -185,7 +199,6 @@ impl Queue {
             });
         }
         self.shared.bell.notify_all();
-        ids
     }
 
     pub fn cancel(&self, id: JobId) {
@@ -308,10 +321,12 @@ impl Shared {
                 Ok(Err(Problem::Cancelled)) => State::Cancelled,
                 Ok(Err(problem)) => State::Failed {
                     reason: problem.to_string(),
+                    next: problem.next(),
                     log: problem.log().to_owned(),
                 },
                 Err(_) => State::Failed {
                     reason: "Quintray made a mistake with this file.".into(),
+                    next: NextStep::OtherFormat,
                     log: "panic".into(),
                 },
             };

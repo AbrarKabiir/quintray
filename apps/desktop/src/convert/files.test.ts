@@ -148,6 +148,17 @@ describe('what the panel says', () => {
       '2 of 3 are ready',
     );
     expect(story([inState(a, done)], 'winter', 'D:\\New files')).toBe('Saved in New files.');
+    const pasted = {
+      ...inState(c, { ...done, path: 'C:\\Users\\Sam\\Pictures\\Pasted picture.jpg' }),
+      file: {
+        ...file('Pasted picture.png'),
+        path: 'C:\\Data\\7\\Pasted picture.png',
+      } as Row['file'],
+    };
+    expect(story([pasted], 'winter', null)).toBe('Saved in Pictures.');
+    expect(story([inState(a, done), pasted], 'winter', null)).toBe(
+      'Saved next to the originals, and the pasted picture in Pictures.',
+    );
     const none = [inState(a, failed)];
     expect(headline(none)).toBe('Your file is not ready');
     expect(story(none, 'winter', null)).toBe('Nothing was saved. Your original is safe.');

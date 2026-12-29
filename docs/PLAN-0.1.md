@@ -118,7 +118,7 @@ Screens are tested in the installed Edge at 1000 x 640, 1366 x 720, 1440 x 860 a
 
 ### Part D: join them
 
-- [ ] **20. Real files through the real window.** Choose, drop, paste, convert, cancel, retry, open folder. `npm run test:app -- convert`
+- [x] **20. Real files through the real window.** Choose, drop, paste, convert, cancel, retry, open folder. `npm run test:app -- convert`
 - [ ] **21. The belt shows your real files.** In on the left, out on the right with a green label, back with a red one. Nothing moves in between. `npm run test:app -- belt`
 - [ ] **22. Closing, a second copy, a crash.** The season survives a restart. `npm run test:app -- lifecycle`
 - [ ] **23. Rest, speed and memory.** Every number in section 6, on a release build. `npm run measure`

@@ -19,6 +19,7 @@ import {
 } from './files';
 
 const NONE: readonly Row[] = [];
+const NOTHING_COPIED = 'Nothing to paste. Copy a file or a picture first.';
 
 /** Holds the person's files while the window is open, whichever room is shown. */
 export function useConvert(
@@ -100,7 +101,11 @@ export function useConvert(
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       if (event.target instanceof HTMLInputElement) return;
-      void core.paste().then((paths) => bring(paths));
+      void core.paste().then((paths) => {
+        if (paths.length > 0) return bring(paths);
+        setLeftOut(NOTHING_COPIED);
+        setSaid(NOTHING_COPIED);
+      });
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);

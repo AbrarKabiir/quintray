@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
-use crate::convert::{Job, Problem, Stage};
+use crate::convert::{Job, Passed, Problem, Stage};
 use crate::engines::{Engine, Engines};
 use crate::formats::Format::{self, Avif, Bmp, Heic, Jpg, Png, Tiff, Webp};
 use crate::look::{Allowed, Look, LookError, colour_numbers};
@@ -25,7 +25,7 @@ enum Colours {
     ToSrgb,
 }
 
-pub(crate) fn convert(job: &mut Job) -> Result<Vec<String>, Problem> {
+pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
     let Job {
         engines, from, to, ..
     } = *job;
@@ -195,7 +195,7 @@ fn tells_of_damage(log: &str) -> bool {
 }
 
 /// Opens the new file with a different decoder and compares it with the original.
-fn verify(job: &Job, before: Look, colours: Colours, pages: u64) -> Result<Vec<String>, Problem> {
+fn verify(job: &Job, before: Look, colours: Colours, pages: u64) -> Result<Passed, Problem> {
     let to = job.to;
     let failed = |why: &str| Problem::CheckFailed(why.to_owned());
     let after = Look::of(job.engines, job.output, to, job.cancel).map_err(|e| match e {
@@ -249,7 +249,11 @@ fn verify(job: &Job, before: Look, colours: Colours, pages: u64) -> Result<Vec<S
     if to == Jpg && !ends_with(job.output, b"\xff\xd9")? {
         return Err(failed("the end is missing"));
     }
-    Ok(notes)
+    let (width, height) = (after.width, after.height);
+    Ok(Passed {
+        proof: format!("Checked. Opens at {width} × {height}, same as the original."),
+        notes,
+    })
 }
 
 fn ends_with(path: &Path, end: &[u8]) -> io::Result<bool> {

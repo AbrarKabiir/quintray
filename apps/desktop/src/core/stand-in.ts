@@ -7,7 +7,7 @@ import { formatOfName } from './formats';
  *
  * `?season=summer` and `?folder=D:\New files` set what was chosen before. `?first-run`,
  * `?missing=ffmpeg` and `?history=empty` show pages that are hard to reach. With `?by-hand` nothing
- * happens until a test says so through `window.standIn`.
+ * happens until a test says so through `window.standIn`. `?clipboard=empty` has nothing to paste.
  */
 const asked = new URLSearchParams(window.location.search);
 const byHand = asked.has('by-hand');
@@ -106,7 +106,7 @@ const good = (path: string, to: string): JobState => ({
   notes: [],
 });
 
-export const standIn: Core = {
+export const core: Core = {
   start: async () => ({
     settings: {
       season: asked.get('season') === 'summer' ? 'summer' : 'winter',
@@ -121,7 +121,7 @@ export const standIn: Core = {
     calls.push(['chooseFiles']);
     return SAMPLES;
   },
-  paste: async () => [`${HOME}Screenshot 41.png`],
+  paste: async () => (asked.get('clipboard') === 'empty' ? [] : [`${HOME}Screenshot 41.png`]),
   convert: async (wishes) => {
     calls.push(['convert', wishes]);
     if (asked.has('broken')) throw new Error('the core is not there');

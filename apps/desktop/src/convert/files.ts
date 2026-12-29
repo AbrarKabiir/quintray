@@ -54,6 +54,7 @@ const WHY: Record<NonNullable<FoundFile['trouble']>, [string, string]> = {
   folder: ['it is a folder', 'they are folders'],
   empty: ['it is empty', 'they are empty'],
   gone: ['it cannot be opened', 'they cannot be opened'],
+  'too-many': Array(2).fill('500 files from folders are the most at once') as [string, string],
 };
 
 function leftOut(files: readonly FoundFile[]): string {
@@ -205,8 +206,23 @@ export function story(rows: readonly Row[], season: Season, folder: string | nul
         const safe = rows.length === 1 ? 'Your original is safe' : 'Your originals are safe';
         return `Nothing was saved. ${safe}.`;
       }
-      return folder ? `Saved in ${lastPart(folder)}.` : 'Saved next to the originals.';
+      return folder ? `Saved in ${lastPart(folder)}.` : nextToThem(rows);
   }
+}
+
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf('\\'));
+
+/** A pasted picture has no original on the drive, so its new file is somewhere else. */
+function nextToThem(rows: readonly Row[]): string {
+  const places = rows.flatMap(({ file, state }) =>
+    state.is === 'done' ? [{ of: folderOf(file.path), to: folderOf(state.path) }] : [],
+  );
+  const away = places.find(({ of, to }) => of !== to);
+  if (!away) return 'Saved next to the originals.';
+  const there = `in ${lastPart(away.to)}`;
+  return places.every(({ to }) => to === away.to)
+    ? `Saved ${there}.`
+    : `Saved next to the originals, and the pasted picture ${there}.`;
 }
 
 export function mainAction(rows: readonly Row[]): string {

@@ -474,3 +474,21 @@ fn an_ogg_can_hold_the_sound_of_a_webm_as_it_is() {
     let done = work.convert(&fixture("clip.webm"), Ogg).unwrap();
     assert_eq!(codecs(&done.path), ["opus"]);
 }
+
+#[test]
+fn the_proof_says_how_long_the_new_file_plays() {
+    let both = "Checked. 2 s, sound and picture match.";
+    let picture = "Checked. 2 s, the picture matches.";
+    let sound = "Checked. 2 s, as long as the original.";
+    for (name, to, hoped) in [
+        ("clip.mkv", Mp4, both),
+        ("clip.mp4", Webm, both),
+        ("silent.mp4", Mkv, picture),
+        ("clip.mp4", Gif, picture),
+        ("clip.mp4", Mp3, sound),
+        ("tone.wav", Flac, sound),
+    ] {
+        let done = Workplace::new().convert(&fixture(name), to).unwrap();
+        assert_eq!(done.proof, hoped, "{name} to {to:?}");
+    }
+}

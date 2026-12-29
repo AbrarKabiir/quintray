@@ -7,8 +7,8 @@ import './convert/convert.css';
 import './palette/palette.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { core } from '#core';
 import { App } from './App';
-import { standIn } from './core/stand-in';
 
 const FONTS = [
   '500 1em "Shippori Mincho"',
@@ -21,12 +21,12 @@ if (root) {
   // Before the first picture, so that no season changes and no word jumps in front of the person.
   // The fonts are part of the app. If one is missing, the app still opens.
   const [start] = await Promise.all([
-    standIn.start(),
+    core.start(),
     ...FONTS.map((font) => document.fonts.load(font).catch(() => [])),
   ]);
   createRoot(root).render(
     <StrictMode>
-      <App core={standIn} start={start} />
+      <App core={core} start={start} />
     </StrictMode>,
   );
 }

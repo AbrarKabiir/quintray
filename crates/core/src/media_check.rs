@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::convert::{Job, Problem, Stage};
+use crate::convert::{Job, Passed, Problem, Stage};
 use crate::engines::Engine;
 use crate::formats::Format::{self, Gif};
 use crate::formats::{Recognised, recognise};
@@ -22,7 +22,7 @@ pub(crate) fn verify(
     media: &Media,
     plan: &Plan,
     faults: Faults,
-) -> Result<Vec<String>, Problem> {
+) -> Result<Passed, Problem> {
     (job.on_stage)(Stage::Checking);
     let wrong = |why: String| Problem::CheckFailed(why);
     match recognise(job.output)? {
@@ -42,6 +42,7 @@ pub(crate) fn verify(
         return Err(wrong(format!("{} streams", streams.len())));
     }
     let ends = decode(job, &streams)?;
+    let longest = ends.iter().flatten().copied().fold(0.0, f64::max);
     for ((part, stream), length) in plan.parts.iter().zip(streams).zip(ends) {
         let Some(original) = media.streams.iter().find(|s| s.index == part.stream) else {
             continue;
@@ -80,7 +81,32 @@ pub(crate) fn verify(
     if faults.0 > 0 {
         notes.push("A few moments of this file are damaged. The new file shows them too.".into());
     }
-    Ok(notes)
+    let has = |kind| plan.parts.iter().any(|part| part.kind == kind);
+    let same = match (has(StreamKind::Video), has(StreamKind::Sound)) {
+        (true, true) => "sound and picture match",
+        (true, false) => "the picture matches",
+        _ => "as long as the original",
+    };
+    Ok(Passed {
+        proof: format!("Checked. {}, {same}.", length_of_time(longest)),
+        notes,
+    })
+}
+
+/// A length as people read it: "48 min 12 s".
+fn length_of_time(seconds: f64) -> String {
+    if seconds < 9.95 {
+        // "2 s" and "2.4 s", but never "2.0 s".
+        return format!("{} s", (seconds * 10.0).round() / 10.0);
+    }
+    let all = seconds.round() as u64;
+    match (all / 3600, all / 60 % 60, all % 60) {
+        (0, 0, s) => format!("{s} s"),
+        (0, min, 0) => format!("{min} min"),
+        (0, min, s) => format!("{min} min {s} s"),
+        (h, 0, _) => format!("{h} h"),
+        (h, min, _) => format!("{h} h {min} min"),
+    }
 }
 
 fn check_stream(part: &Part, original: &Stream, new: &Stream, to: Format) -> Result<(), String> {
@@ -298,4 +324,26 @@ fn measure(job: &Job, stream: &Stream) -> Result<f64, Problem> {
         return Err(Problem::Damaged("a stream is empty".into()));
     }
     Ok(end - start)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_length_reads_well() {
+        for (seconds, hoped) in [
+            (0.04, "0 s"),
+            (2.0, "2 s"),
+            (2.44, "2.4 s"),
+            (9.96, "10 s"),
+            (59.6, "1 min"),
+            (364.2, "6 min 4 s"),
+            (2892.0, "48 min 12 s"),
+            (3600.0, "1 h"),
+            (7265.0, "2 h 1 min"),
+        ] {
+            assert_eq!(length_of_time(seconds), hoped);
+        }
+    }
 }

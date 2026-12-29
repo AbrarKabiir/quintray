@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use crate::convert::{Job, Problem, Stage};
+use crate::convert::{Job, Passed, Problem, Stage};
 use crate::engines::{Chip, Engine, Engines};
 use crate::formats::Format::{self, Avi, Flac, Gif, M4a, Mkv, Mov, Mp3, Mp4, Ogg, Wav, Webm};
 use crate::media_check::verify;
@@ -18,7 +18,7 @@ use crate::process::{Cancel, RunError};
 /// A scratch is a fault or two. With more than one in ten seconds, a file is broken.
 const SECONDS_PER_FAULT: f64 = 10.0;
 
-pub(crate) fn convert(job: &mut Job) -> Result<Vec<String>, Problem> {
+pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
     (job.on_stage)(Stage::Converting(0.0));
     if is_shorter_than_it_says(job.input).map_err(Problem::Input)? {
         return Err(Problem::Damaged("shorter than its header says".into()));
@@ -35,7 +35,7 @@ pub(crate) fn convert(job: &mut Job) -> Result<Vec<String>, Problem> {
     for (plan, chip) in plans.iter().flat_map(|plan| makers(job.engines, plan)) {
         let made = run(job, &media, plan, chip);
         match made.and_then(|faults| verify(job, &media, plan, faults)) {
-            Ok(notes) => return Ok(notes),
+            Ok(passed) => return Ok(passed),
             Err(e @ Problem::Stuck(_)) if chip.is_some() => {
                 job.engines.chip_hangs();
                 problem = e;
