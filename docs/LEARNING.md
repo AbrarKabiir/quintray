@@ -21,3 +21,13 @@ What matters for this app is that it ends. When speed and distance are both smal
 - See: `apps/desktop/src/scene/springs.ts`, and the test that pushes every spring and waits for it to rest.
 - Likely question: "Why cap the time step?" After a pause the next frame may be 30 s late. One huge step would throw the spring far past its target, and it could grow without end.
 - Follow-up: "Why build the shapes once and merge them?" Each mesh is one call to the graphics chip, and calls cost more than triangles. A room has over a hundred shapes and one call.
+
+## 1c. The builder pattern
+
+`WebviewWindowBuilder::new(...).title("Quintray").inner_size(1440.0, 860.0).build()?` sets up a window one choice at a time. Each method takes the builder by value and gives it back, so the calls chain. `build()` uses the builder up and returns the finished window or an error.
+
+Rust has no default arguments and no overloading, so this is how you make something with many optional settings.
+
+- See: `apps/desktop/src-tauri/src/lib.rs`.
+- Likely question: "Why do the methods take `self` and not `&mut self`?" Taking `self` moves the builder. After `build()` it is gone, and the compiler refuses to use it a second time.
+- Follow-up: "What does the `?` at the end do?" If `build()` returned an error, it returns that error from the current function. Otherwise it unwraps the value.

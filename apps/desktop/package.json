@@ -10,6 +10,7 @@
     "check": "tsc --noEmit && biome check .",
     "fix": "biome check --write .",
     "test": "node scripts/test.mjs",
+    "test:app": "node scripts/test-app.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

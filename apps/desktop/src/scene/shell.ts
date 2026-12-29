@@ -102,13 +102,13 @@ function roof(k: Kit) {
       [...onRoof(side, ROOF_LENGTH / 2, 0), 0],
       [0, 0, tilt],
     );
-    // The ceiling of the attic, seen from inside.
+    // The ceiling of the attic, seen from inside. It gets 0.34 when Study has a lamp.
     k.add(
       box(ROOF_LENGTH - 0.04, 0.012, 1.9),
       '#d9a878',
       [...onRoof(side, ROOF_LENGTH / 2, -0.034), 0],
       [0, 0, tilt],
-      { lit: 0.34 },
+      { lit: 0.06 },
     );
     for (let i = 0; i < rows; i++) {
       for (let j = 0; j < tiles; j++) {

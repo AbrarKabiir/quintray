@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { seeded } from './random';
 
 export type Triple = readonly [number, number, number];
 
@@ -24,15 +25,6 @@ export const tube = (top: number, bottom: number, h: number, sides = 20) =>
 export const ball = (r: number, sides = 16) => new SphereGeometry(r, sides, Math.ceil(sides * 0.7));
 export const sheet = (w: number, h: number, across = 10, up = 8) =>
   new PlaneGeometry(w, h, across, up);
-
-/** The same numbers every time, so the house looks the same every time. */
-export function seeded(seed: number): () => number {
-  let n = seed;
-  return () => {
-    n = (n * 16807) % 2147483647;
-    return n / 2147483647;
-  };
-}
 
 export interface Finish {
   /** How strongly lamplight colours this shape. Left out, it is worked out from the lamp. */

@@ -39,13 +39,9 @@ export function studyRoom(): BufferGeometry {
   k.add(softBox(0.27, 0.05, 0.22, 0.01), '#f2b33c', [-0.62, 0.08, 0.42], [0, 0.1, 0]);
   schoolBag(k);
   booksWithCap(k);
-  for (const [i, x] of [0.4, 0.47, 0.54].entries()) {
-    k.add(
-      softBox(0.38, 0.26, 0.012, 0.005),
-      PAPER,
-      [x, 0.4 + i * 0.03, 0.37 - i * 0.1],
-      [-0.1, 0, i * 0.08],
-    );
+  // Blank flash cards, lying on the desk
+  for (const [i, x] of [0.42, 0.45, 0.4].entries()) {
+    k.add(softBox(0.3, 0.012, 0.2, 0.005), PAPER, [x, 0.267 + i * 0.013, 0.26], [0, i * 0.18, 0]);
   }
   k.add(softBox(0.2, 0.05, 0.05, 0.02), '#3f8f86', [-0.6, 0.13, 0.42], [0, 0.4, 0]);
   for (const [x, colour, turn] of [

@@ -1,0 +1,91 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { type Browser, test as base, chromium, type Page } from '@playwright/test';
+import type { stats } from '../../src/stats';
+
+const PROGRAM = path.resolve(
+  import.meta.dirname,
+  '../../../../target',
+  process.env.QUINTRAY_PROFILE ?? 'debug',
+  'quintray-desktop.exe',
+);
+
+/** A running Quintray with its own empty data folder, so tests never touch yours. */
+export class Quintray {
+  private constructor(
+    readonly page: Page,
+    readonly data: string,
+    private readonly program: ChildProcess,
+    private readonly browser: Browser,
+  ) {}
+
+  static async open(options: { data?: string; port?: number } = {}): Promise<Quintray> {
+    const data = options.data ?? mkdtempSync(path.join(tmpdir(), 'quintray-test-'));
+    const port = options.port ?? 9222 + Math.floor(Math.random() * 500);
+    const program = spawn(PROGRAM, [], {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        QUINTRAY_DATA_DIR: data,
+        WEBVIEW2_USER_DATA_FOLDER: path.join(data, 'webview'),
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      },
+    });
+    const browser = await connect(`http://127.0.0.1:${port}`);
+    const page = browser.contexts()[0]?.pages()[0];
+    if (!page) throw new Error('Quintray opened without a page');
+    // The window shows an empty page for a moment before Quintray's own.
+    await page.waitForURL(/tauri\.localhost/);
+    await page.waitForFunction(() => (Reflect.get(window, 'quintray')?.house.frames ?? 0) > 0);
+    return new Quintray(page, data, program, browser);
+  }
+
+  /** Lets a test go on while another window is in front, for example yours. */
+  async pretendFocus(focused: boolean): Promise<void> {
+    const session = await this.page.context().newCDPSession(this.page);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: focused });
+  }
+
+  stats(): Promise<typeof stats> {
+    return this.page.evaluate(() => structuredClone(Reflect.get(window, 'quintray')));
+  }
+
+  get id(): number {
+    return this.program.pid ?? 0;
+  }
+
+  async close({ keepData = false } = {}): Promise<void> {
+    const gone = new Promise((done) => this.program.once('exit', done));
+    await this.browser.close();
+    if (this.program.exitCode === null) this.program.kill();
+    await gone;
+    // WebView2 lets go of its files a moment after the window is gone.
+    if (!keepData) rmSync(this.data, { recursive: true, force: true, maxRetries: 20 });
+  }
+}
+
+async function connect(address: string): Promise<Browser> {
+  const until = Date.now() + 20_000;
+  for (;;) {
+    try {
+      return await chromium.connectOverCDP(address);
+    } catch (error) {
+      if (Date.now() > until) throw error;
+      await new Promise((later) => setTimeout(later, 100));
+    }
+  }
+}
+
+export const test = base.extend<{ app: Quintray }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the needed fixtures from here
+  app: async ({}, use) => {
+    const app = await Quintray.open();
+    await app.pretendFocus(true);
+    await use(app);
+    await app.close();
+  },
+});
+
+export { expect } from '@playwright/test';

@@ -11,7 +11,7 @@ test('the page opens and asks nobody else for anything', async ({ page, baseURL 
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Quintray' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Convert' })).toBeVisible();
   expect(outside).toEqual([]);
   expect(errors).toEqual([]);
 });
