@@ -80,6 +80,14 @@ fn cannot_open(error: &io::Error) -> &'static str {
 }
 
 impl Problem {
+    /// What the engine or Windows said, for a person who wants to know more.
+    pub fn log(&self) -> &str {
+        match self {
+            Problem::Damaged(log) | Problem::CheckFailed(log) | Problem::Refused(_, log) => log,
+            _ => "",
+        }
+    }
+
     /// A failure to start or to finish. `Failed` is taken as damage to the file that was read.
     pub(crate) fn from_run(error: RunError, engine: Engine) -> Self {
         match error {

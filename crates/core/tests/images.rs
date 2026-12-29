@@ -7,8 +7,8 @@ use std::fs;
 use std::path::Path;
 use std::thread;
 
-use common::{Workplace, close, engines, fixture, magick};
-use image::{DynamicImage, ImageDecoder, ImageReader, RgbaImage};
+use common::{Workplace, close, each, engines, fixture, magick};
+use image::{ImageDecoder, ImageReader, RgbaImage};
 use quintray_core::convert::Problem;
 use quintray_core::engines::Engine;
 use quintray_core::formats::Format::{self, Avif, Bmp, Heic, Jpg, Png, Tiff, Webp};
@@ -317,13 +317,7 @@ fn unusual_pictures_work() {
 
 #[test]
 fn tiny_long_and_noisy_pictures_pass_the_check() {
-    let work = Workplace::new();
-    let mut state = 7_u32;
-    let mut noise = || {
-        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (state >> 24) as u8
-    };
-    for (w, h) in [
+    let sizes = [
         (1, 1),
         (3, 5),
         (16, 16),
@@ -331,21 +325,26 @@ fn tiny_long_and_noisy_pictures_pass_the_check() {
         (900, 2),
         (33, 31),
         (200, 150),
-    ] {
+    ];
+    each(&sizes, |&(w, h)| {
+        let work = Workplace::new();
+        let mut state = 7_u32;
+        let mut noise = || {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as u8
+        };
         let picture =
-            RgbaImage::from_fn(w, h, |_, _| image::Rgba([noise(), noise(), noise(), 255]));
-        let input = work.folder().join(format!("noise {w}x{h}.png"));
-        DynamicImage::from(picture).to_rgb8().save(&input).unwrap();
-        let input = work.input(&format!("noise {w}x{h}.png"), &{
-            let bytes = fs::read(&input).unwrap();
-            fs::remove_file(&input).unwrap();
-            bytes
-        });
+            image::RgbImage::from_fn(w, h, |_, _| image::Rgb([noise(), noise(), noise()]));
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        picture
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        let input = work.input("noise.png", bytes.get_ref());
         for to in Png.targets() {
             let result = work.convert(&input, to);
             assert!(result.is_ok(), "{w}x{h} to {to:?}: {result:?}");
         }
-    }
+    });
 }
 
 #[test]

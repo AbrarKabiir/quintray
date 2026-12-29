@@ -10,6 +10,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::thread;
 
 use quintray_core::convert::{Done, Problem, Request, convert};
 use quintray_core::engines::{Engine, Engines};
@@ -156,4 +158,20 @@ pub fn ffmpeg(args: &[&str]) -> Vec<u8> {
     let log = String::from_utf8_lossy(&said.stderr);
     assert!(said.status.success(), "{args:?}: {log}");
     said.stdout
+}
+
+/// Runs a list of jobs, a few at a time.
+pub fn each<T: Sync>(jobs: &[T], work: impl Fn(&T) + Sync) {
+    let next = Mutex::new(jobs.iter());
+    thread::scope(|all| {
+        for _ in 0..4 {
+            all.spawn(|| {
+                loop {
+                    let job = next.lock().unwrap().next();
+                    let Some(job) = job else { return };
+                    work(job);
+                }
+            });
+        }
+    });
 }

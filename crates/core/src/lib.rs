@@ -9,6 +9,7 @@ pub mod media_plan;
 pub mod output;
 mod pictures;
 pub mod process;
+pub mod queue;
 mod sys;
 
 /// The version shown in Settings and printed by `quintray --version`.

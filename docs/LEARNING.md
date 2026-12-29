@@ -118,3 +118,13 @@ Five jobs share one `Engines`. The test of the graphics chip takes half a second
 - See: `Engines::chip` in `crates/core/src/engines.rs`.
 - Likely question: "`Rc` or `Arc`?" Both count owners. `Arc` counts in a way that is safe across threads and costs a little more. The compiler refuses an `Rc` in another thread.
 - Follow-up: "What is the difference between `RefCell` and `Mutex`?" Both check the rule at run time. `RefCell` is for one thread and panics when the rule is broken. `Mutex` is for many and waits.
+
+## 10. `Mutex`, `Condvar` and why there is no `unlock`
+
+`Mutex<List>` holds the list of jobs. The only way to the list is `lock()`, which returns a guard. When the guard goes out of scope, the lock opens. You cannot forget to unlock, and you cannot touch the list without the lock, because the data is inside it.
+
+A `Condvar` is a bell. A worker with nothing to do calls `wait(guard)`: it gives the lock back and sleeps, both in one step. When a job arrives the bell rings, and the worker has the lock again. It then looks once more, in a loop, because another worker may have been faster.
+
+- See: `Shared::next` in `crates/core/src/queue.rs`.
+- Likely question: "How can this deadlock?" If `on_change` called the queue, it would wait for a lock that its own thread holds. The comment on `Queue::new` forbids that.
+- Follow-up: "What happens when a thread panics while it holds the lock?" The mutex is poisoned, and `lock()` returns an error from then on. Here the list is always complete between two steps, so the code goes on with it.

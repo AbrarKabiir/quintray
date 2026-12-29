@@ -16,6 +16,9 @@ use windows::Win32::System::JobObjects::{
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
+use windows::Win32::System::SystemInformation::{
+    GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
+};
 use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows::core::HSTRING;
 
@@ -77,6 +80,43 @@ pub fn processor_time(process: BorrowedHandle<'_>) -> io::Result<Duration> {
     let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
     // Windows counts in steps of 100 nanoseconds.
     Ok(Duration::from_nanos((ticks(system) + ticks(user)) * 100))
+}
+
+/// Bytes of memory that programs could use right now.
+pub fn free_memory() -> io::Result<u64> {
+    let mut status = MEMORYSTATUSEX {
+        dwLength: u32::try_from(size_of::<MEMORYSTATUSEX>()).map_err(io::Error::other)?,
+        ..MEMORYSTATUSEX::default()
+    };
+    // SAFETY: `status` says how long it is, and it outlives the call.
+    unsafe { GlobalMemoryStatusEx(&raw mut status) }?;
+    Ok(status.ullAvailPhys)
+}
+
+/// Real cores. The standard library counts each one twice on most PCs.
+pub fn physical_cores() -> Option<usize> {
+    let mut length = 0;
+    // SAFETY: without a place to write to, this only fills in the length and returns an error.
+    let _ =
+        unsafe { GetLogicalProcessorInformationEx(RelationProcessorCore, None, &raw mut length) };
+    // Windows wants this at an address that can be divided by 8.
+    let mut buffer = vec![0_u64; (length as usize).div_ceil(8)];
+    // SAFETY: the buffer is at least `length` bytes long and outlives the call.
+    unsafe {
+        let place = Some(buffer.as_mut_ptr().cast());
+        GetLogicalProcessorInformationEx(RelationProcessorCore, place, &raw mut length)
+    }
+    .ok()?;
+    let bytes: Vec<u8> = buffer.iter().flat_map(|n| n.to_ne_bytes()).collect();
+    // One record for each core. Its second number is its size.
+    let mut at = 0;
+    let mut cores = 0;
+    while at < length as usize {
+        let size = *bytes.get(at + 4..)?.first_chunk()?;
+        at += (u32::from_ne_bytes(size) as usize).max(8);
+        cores += 1;
+    }
+    (cores > 0).then_some(cores)
 }
 
 /// Windows refuses paths over 260 characters unless they start with `\\?\`.

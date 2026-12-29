@@ -5,11 +5,10 @@ mod common;
 
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use common::{Workplace, ffmpeg, ffprobe, fixture};
+use common::{Workplace, each, ffmpeg, ffprobe, fixture};
 use quintray_core::convert::{Problem, Request, Stage, convert};
 use quintray_core::formats::Format::{self, Flac, Gif, M4a, Mkv, Mov, Mp3, Mp4, Ogg, Wav, Webm};
 use quintray_core::formats::Kind;
@@ -36,22 +35,6 @@ fn seconds(path: &Path) -> f64 {
 
 fn codecs(path: &Path) -> Vec<String> {
     ffprobe("stream=codec_name", path)
-}
-
-/// Runs a list of jobs, a few at a time.
-fn each<T: Sync>(jobs: &[T], work: impl Fn(&T) + Sync) {
-    let next = Mutex::new(jobs.iter());
-    thread::scope(|all| {
-        for _ in 0..4 {
-            all.spawn(|| {
-                loop {
-                    let job = next.lock().unwrap().next();
-                    let Some(job) = job else { return };
-                    work(job);
-                }
-            });
-        }
-    });
 }
 
 #[test]
