@@ -49,6 +49,13 @@ describe('the Ctrl K box', () => {
     expect(season?.does).toEqual({ is: 'season', season: 'winter' });
   });
 
+  it('leads to the past jobs and to the settings', () => {
+    expect(found('')).toContain('See past jobs');
+    expect(found('hist')[0]).toBe('See past jobs');
+    expect(found('folder')).toContain('Open the settings');
+    expect(found('licence')).toContain('Open the settings');
+  });
+
   it('is honest when nothing matches', () => {
     expect(found('bake a cake')).toEqual([]);
     expect(found('.*')).toEqual([]);

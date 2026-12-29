@@ -1,0 +1,75 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// Paths are relative to apps/desktop, where the tests run.
+const design = readFileSync('../../docs/DESIGN.md', 'utf8');
+const pictures = readdirSync('tests/screens/pictures');
+
+/** Which picture shows which state of docs/DESIGN.md. */
+const SHOWN: Record<string, Record<string, string>> = {
+  Convert: {
+    'Nothing yet': 'shell-convert',
+    'files ready': 'convert-ready',
+    converting: 'convert-converting',
+    checking: 'convert-checking',
+    'some failed with a next step': 'convert-some-failed',
+    'all ready': 'convert-all-ready',
+  },
+  'Do something (Ctrl K)': {
+    Suggestions: 'palette-suggestions',
+    filtered: 'palette-filtered',
+    'nothing matches': 'palette-nothing',
+  },
+  'First run': {
+    'One sentence, which engines were found, "Bring something in". No tour': 'first-run',
+  },
+  Settings: {
+    'Save location, sound volume, season, app limits, assignment name pattern, engines and licences':
+      'settings',
+  },
+  History: { 'Past jobs with result and "Open folder"': 'history-full', empty: 'history-empty' },
+  'Missing engine': {
+    'What it is needed for, how to get it, what still works without it': 'engine',
+  },
+};
+
+/** These rooms are dark in 0.1. */
+const LATER = ['Documents: To Word', 'Documents: Join', 'Documents: Read a scan'].concat([
+  'Share',
+  'Find',
+  'Study',
+]);
+
+const table = design
+  .split('## Every screen')[1]
+  ?.split('\n## ')[0]
+  ?.split('\n')
+  .filter((line) => line.startsWith('|'))
+  .slice(2)
+  .map((line) =>
+    line
+      .replaceAll('*new*', '')
+      .split('|')
+      .map((cell) => cell.trim().replaceAll(/\s+(?=,|$)/g, '')),
+  )
+  .map(([, screen = '', states = '']) => ({ screen, states }));
+
+describe('every state in docs/DESIGN.md', () => {
+  it('belongs to a screen that is shown here or comes later', () => {
+    expect(table?.length).toBeGreaterThan(10);
+    const known = [...Object.keys(SHOWN), ...LATER];
+    expect(table?.map(({ screen }) => screen).toSorted()).toEqual(known.toSorted());
+  });
+
+  for (const [screen, states] of Object.entries(SHOWN)) {
+    it(`has pictures: ${screen}`, () => {
+      const wanted = table?.find((row) => row.screen === screen)?.states;
+      expect(Object.keys(states).join(', ')).toBe(wanted);
+      for (const name of Object.values(states)) {
+        for (const season of ['winter', 'summer']) {
+          expect(pictures).toContain(`${name}-${season}.jpg`);
+        }
+      }
+    });
+  }
+});

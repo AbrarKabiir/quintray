@@ -1,5 +1,5 @@
 import type { Format, FoundFile, JobNews, JobState, Kind, Wish } from '../core/core';
-import { facts, nameOf } from '../core/formats';
+import { facts, formatOfName, nameOf } from '../core/formats';
 import type { BeltFile } from '../scene/belt';
 import type { Season } from '../scene/seasons';
 import { howManyReady, lastPart, size } from '../words';
@@ -119,7 +119,7 @@ export const canBeSmaller = (rows: readonly Row[]): boolean =>
 
 interface Started {
   rows: Row[];
-  wishes: Wish[];
+  wishes: Omit<Wish, 'folder'>[];
 }
 
 let lastJob = 0;
@@ -130,7 +130,7 @@ function startThose(
   wanted: (row: Row) => boolean,
   smallest: boolean,
 ): Started {
-  const wishes: Wish[] = [];
+  const wishes: Started['wishes'] = [];
   const next = rows.map((row): Row => {
     if (!wanted(row)) return row;
     const job = ++lastJob;
@@ -143,6 +143,19 @@ function startThose(
 
 export const start = (rows: readonly Row[], smallest: boolean): Started =>
   startThose(rows, waits, smallest);
+
+/** Another folder helps every file that could not be saved in this one. */
+export const elsewhere = (rows: readonly Row[], smallest: boolean): Started =>
+  startThose(rows, ({ state }) => state.is === 'failed' && state.next === 'other-folder', smallest);
+
+/** The engine is there again, so these files can be tried again. */
+export function engineIsBack(rows: readonly Row[]): Row[] {
+  return rows.map((row) =>
+    row.state.is === 'failed' && row.state.next === 'engine'
+      ? { ...row, state: { ...row.state, next: 'again' } }
+      : row,
+  );
+}
 
 export const again = (rows: readonly Row[], key: number, to: Format, smallest: boolean): Started =>
   startThose(choose(rows, key, to), (row) => row.key === key && !works(row), smallest);
@@ -220,8 +233,14 @@ const SAFE = 'Your original is safe.';
 /** What has happened to one file, in words. */
 export function rowText({ file, to, state }: Row): string {
   switch (state.is) {
-    case 'waiting':
-      return size(file.bytes);
+    case 'waiting': {
+      const named = formatOfName(file.name);
+      const odd =
+        named && named !== file.format
+          ? `. The name says ${nameOf(named)}, but it is really ${nameOf(file.format)}.`
+          : '';
+      return size(file.bytes) + odd;
+    }
     case 'queued':
       return 'Waiting for its turn';
     case 'running': {

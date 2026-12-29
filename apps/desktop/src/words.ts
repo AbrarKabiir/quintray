@@ -27,6 +27,17 @@ export function size(bytes: number): string {
 /** The last name in a path. */
 export const lastPart = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
+/** The programs that do the work. `without` is what still works when one is missing. */
+export const ENGINES = {
+  ffmpeg: { name: 'FFmpeg', makes: 'videos and sound', without: 'Pictures', licence: 'GPL 3.' },
+  imagemagick: {
+    name: 'ImageMagick',
+    makes: 'pictures',
+    without: 'Videos and sound',
+    licence: 'ImageMagick licence.',
+  },
+} as const;
+
 export const TOOL_NAMES = {
   convert: 'Convert',
   documents: 'Documents',

@@ -16,6 +16,7 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     browserName: 'chromium',
     channel: 'msedge',
+    actionTimeout: 5_000,
     viewport: { width: 1440, height: 860 },
   },
   webServer: {

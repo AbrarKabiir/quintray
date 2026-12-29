@@ -12,6 +12,8 @@ export const stats = {
     moving: false,
     slowest: 0,
   },
+  /** How many rows of the list have been drawn. */
+  rows: 0,
   air: { frames: 0, scriptMs: 0, count: 0, kind: '', moving: false },
 };
 

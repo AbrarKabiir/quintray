@@ -1,20 +1,25 @@
 import { memo } from 'react';
 import type { Format } from '../core/core';
-import { facts, nameOf } from '../core/formats';
+import { facts } from '../core/formats';
+import { stats } from '../stats';
 import { lastPart } from '../words';
 import { FileName } from './FileName';
 import { FormatSelect } from './FormatSelect';
 import { nextButton, type Row, rowText } from './files';
+import { Tile } from './Tile';
 import type { Does } from './useConvert';
 
 interface Props {
   row: Row;
   does: Does;
   onAgain: (key: number, to: Format) => void;
+  onElsewhere: () => void;
+  onEngine: () => void;
 }
 
-export const FileRow = memo(function FileRow({ row, does, onAgain }: Props) {
-  const { file, state } = row;
+export const FileRow = memo(function FileRow(props: Props) {
+  stats.rows++;
+  const { file, state, to } = props.row;
   const from = facts(file.format);
   const isDone = state.is === 'done';
   // The new file may have a number behind its name, so its own name is shown.
@@ -22,14 +27,12 @@ export const FileRow = memo(function FileRow({ row, does, onAgain }: Props) {
   const working = state.is === 'running' || state.is === 'checking';
   return (
     <li className={state.is}>
-      <i className={`tile ${facts(isDone ? row.to : file.format).kind}`} aria-hidden="true">
-        {nameOf(isDone ? row.to : file.format)}
-      </i>
+      <Tile format={isDone ? to : file.format} />
       <div>
         <FileName name={name} />
-        <small>{rowText(row)}</small>
+        <small>{rowText(props.row)}</small>
       </div>
-      <Actions row={row} name={name} does={does} onAgain={onAgain} />
+      <Actions {...props} name={name} />
       {/* Pictures are done before a bar would mean something, and their engine gives no number. */}
       {working && from.kind !== 'picture' && (
         <Bar name={name} share={state.is === 'running' ? state.share : 1} />
@@ -44,7 +47,7 @@ export const FileRow = memo(function FileRow({ row, does, onAgain }: Props) {
   );
 });
 
-function Actions({ row, name, does, onAgain }: Props & { name: string }) {
+function Actions({ row, name, does, onAgain, onElsewhere, onEngine }: Props & { name: string }) {
   const { key, job, state, to } = row;
   const next = nextButton(row);
   if (state.is === 'waiting') {
@@ -79,9 +82,14 @@ function Actions({ row, name, does, onAgain }: Props & { name: string }) {
       </button>
     );
   }
-  if (next?.does === 'again') {
+  if (next) {
+    const press = {
+      again: () => onAgain(key, next.to ?? to),
+      folder: onElsewhere,
+      engine: onEngine,
+    }[next.does];
     return (
-      <button type="button" className="link" onClick={() => onAgain(key, next.to ?? to)}>
+      <button type="button" className="link" onClick={press}>
         {next.label}
       </button>
     );

@@ -1,11 +1,12 @@
-import type { Core, Drag, FoundFile, JobNews, JobState, Wish } from './core';
+import type { Core, Drag, EngineId, FoundFile, JobNews, JobState, PastJob, Wish } from './core';
 import { formatOfName } from './formats';
 
 /**
  * Takes the place of the core while the page runs in a browser: for work on the look (`npm run dev`)
  * and for the screen tests. It is never part of the real app.
  *
- * `?season=summer` and `?folder=D:\New files` set what was chosen before. With `?by-hand` nothing
+ * `?season=summer` and `?folder=D:\New files` set what was chosen before. `?first-run`,
+ * `?missing=ffmpeg` and `?history=empty` show pages that are hard to reach. With `?by-hand` nothing
  * happens until a test says so through `window.standIn`.
  */
 const asked = new URLSearchParams(window.location.search);
@@ -22,7 +23,8 @@ const SIZES: Record<string, number> = {
 const calls: [string, ...unknown[]][] = [];
 const jobs = new Map<number, Wish>();
 const stopped = new Set<number>();
-let tellJobs: (news: JobNews[]) => void = () => {};
+const listeners = new Set<(news: JobNews[]) => void>();
+let gone = (asked.get('missing')?.split(',') ?? []) as EngineId[];
 let tellDrag: (drag: Drag) => void = () => {};
 
 function find(path: string): FoundFile {
@@ -39,7 +41,36 @@ function find(path: string): FoundFile {
   return file.format ? file : { ...file, trouble: 'unknown' };
 }
 
-const say = (job: number, state: JobState) => tellJobs([{ job, state }]);
+const ago = (days: number, hours = 0) =>
+  Math.floor((Date.now() - (days * 24 + hours) * 3_600_000) / 1000);
+const saved = (name: string, there = true): PastJob['end'] => ({
+  is: 'done',
+  path: HOME + name,
+  there,
+});
+const PAST: [string, number, PastJob['end']][] = [
+  ['IMG_2040.heic', ago(0, 1), saved('IMG_2040.jpg')],
+  ['old-camera.avi', ago(0, 2), { is: 'failed', reason: 'Only 12 s of 6 min 4 s would play.' }],
+  ['lecture-06.mkv', ago(1), saved('lecture-06.mp4')],
+  ['lecture-05.mkv', ago(1, 1), { is: 'cancelled' }],
+  ['talk.mp4', ago(17), saved('talk.mp3', false)],
+];
+let past: PastJob[] =
+  asked.get('history') === 'empty'
+    ? []
+    : PAST.map(([name, ended, end], id) => ({ id, input: HOME + name, ended, end }));
+
+function say(job: number, state: JobState): void {
+  const input = jobs.get(job)?.path ?? '';
+  const end: PastJob['end'] | null =
+    state.is === 'done'
+      ? { ...state, there: true }
+      : state.is === 'failed' || state.is === 'cancelled'
+        ? state
+        : null;
+  if (end) past = [{ id: 1000 + job, input, ended: ago(0), end }, ...past];
+  for (const listener of listeners) listener([{ job, state }]);
+}
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -80,6 +111,7 @@ export const standIn: Core = {
     settings: {
       season: asked.get('season') === 'summer' ? 'summer' : 'winter',
       folder: asked.get('folder'),
+      welcomed: !asked.has('first-run'),
     },
   }),
   look: async (paths) => paths.map(find),
@@ -107,11 +139,29 @@ export const standIn: Core = {
     }
   },
   show: (path) => calls.push(['show', path]),
+  chooseFolder: async () => (asked.has('no-folder') ? null : 'D:\\New files'),
+  save: async (settings) => {
+    calls.push(['save', settings]);
+    if (asked.has('broken')) throw new Error('the disk is full');
+  },
+  engines: async () => ({
+    list: (
+      [
+        ['ffmpeg', '9.1'],
+        ['imagemagick', '7.1.2-39'],
+      ] as const
+    ).map(([id, version]) => ({ id, version: gone.includes(id) ? null : version })),
+    chip: gone.includes('ffmpeg') ? null : 'Intel Quick Sync',
+  }),
+  showLicences: () => calls.push(['showLicences']),
+  history: async () => past,
+  forgetHistory: async () => {
+    calls.push(['forgetHistory']);
+    past = [];
+  },
   onJobs: (listener) => {
-    tellJobs = listener;
-    return () => {
-      tellJobs = () => {};
-    };
+    listeners.add(listener);
+    return () => listeners.delete(listener);
   },
   onDrag: (listener) => {
     tellDrag = listener;
@@ -128,6 +178,9 @@ const hand = {
   leave: () => tellDrag({ is: 'gone' }),
   drop: (...names: string[]) =>
     tellDrag({ is: 'dropped', paths: names.map((name) => HOME + name) }),
+  repair: () => {
+    gone = [];
+  },
   /** News about the newest job for the file with this name. */
   say: (name: string, state: JobState) => {
     const job = [...jobs.values()].findLast((wish) => wish.path.endsWith(`\\${name}`))?.job;

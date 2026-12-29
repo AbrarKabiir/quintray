@@ -8,6 +8,8 @@ import {
   canBecome,
   choose,
   chooseAll,
+  elsewhere,
+  engineIsBack,
   headline,
   hear,
   phase,
@@ -19,7 +21,12 @@ import {
 const NONE: readonly Row[] = [];
 
 /** Holds the person's files while the window is open, whichever room is shown. */
-export function useConvert(core: Core, onBring: () => void) {
+export function useConvert(
+  core: Core,
+  folder: string | null,
+  onBring: () => void,
+  onFolder: (folder: string) => void,
+) {
   const [rows, setRows] = useState(NONE);
   const [leftOut, setLeftOut] = useState('');
   const [said, setSaid] = useState('');
@@ -56,11 +63,11 @@ export function useConvert(core: Core, onBring: () => void) {
   );
 
   const begin = useCallback(
-    async ({ rows: next, wishes }: ReturnType<typeof start>) => {
+    async ({ rows: next, wishes }: ReturnType<typeof start>, into: string | null) => {
       setLeftOut('');
       change(next);
       try {
-        await core.convert(wishes);
+        await core.convert(wishes.map((wish) => ({ ...wish, folder: into })));
       } catch (error) {
         const state = {
           is: 'failed',
@@ -112,6 +119,8 @@ export function useConvert(core: Core, onBring: () => void) {
       remove: (key: number) => change(remove(now.current, key)),
       choose: (key: number, to: Format) => change(choose(now.current, key, to)),
       chooseAll: (kind: Kind, to: Format) => change(chooseAll(now.current, kind, to)),
+      /** After the engine was looked for and found. */
+      engineIsBack: () => change(engineIsBack(now.current)),
       show: core.show,
       stop: core.cancel,
       stopAll: core.cancelAll,
@@ -119,16 +128,22 @@ export function useConvert(core: Core, onBring: () => void) {
     }),
     [core, bring, change, onBring],
   );
-  const startAll = () => void begin(start(now.current, smallest));
+  const startAll = () => void begin(start(now.current, smallest), folder);
   const tryAgain = useCallback(
-    (key: number, to: Format) => void begin(again(now.current, key, to, smallest)),
-    [begin, smallest],
+    (key: number, to: Format) => void begin(again(now.current, key, to, smallest), folder),
+    [begin, smallest, folder],
   );
+  const saveElsewhere = useCallback(async () => {
+    const chosen = await core.chooseFolder();
+    if (!chosen) return;
+    onFolder(chosen);
+    void begin(elsewhere(now.current, smallest), chosen);
+  }, [core, begin, smallest, onFolder]);
 
   const busy = phase(rows) === 'busy';
   return {
     ...{ rows, leftOut, said, smallest, looking, over, busy },
-    ...{ does, startAll, tryAgain, setSmallest },
+    ...{ does, startAll, tryAgain, saveElsewhere, setSmallest },
   };
 }
 

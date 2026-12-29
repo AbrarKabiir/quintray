@@ -136,8 +136,21 @@
   overflow-wrap: anywhere;
 }
 
-.link.more {
-  margin-left: -8px;
+/* Before the list of past jobs is forgotten. */
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.ask p {
+  width: 100%;
+  margin: 0;
+}
+
+.ask .link {
+  margin: 0 8px 0 -8px;
 }
 
 /* While files are held over the window. */

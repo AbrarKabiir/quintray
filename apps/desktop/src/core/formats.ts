@@ -14,7 +14,7 @@ export function facts(format: Format): FormatFacts {
 
 export const nameOf = (format: Format): string => facts(format).name;
 
-/** Only a guess, for tests. Rust looks at the content instead. */
+/** What a name promises. What a file really is, Rust finds out from its content. */
 export function formatOfName(name: string): Format | null {
   const ending = name.split('.').pop()?.toLowerCase() as Format;
   return FACTS.has(ending) ? ending : null;

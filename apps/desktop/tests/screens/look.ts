@@ -20,6 +20,12 @@ export const test = base.extend<{ still: undefined }>({
   ],
 });
 
+/** Opens the page and waits until it listens. `query` is explained in `src/core/stand-in.ts`. */
+export async function open(page: Page, query = ''): Promise<void> {
+  await page.goto(`/?by-hand${query && `&${query}`}`);
+  await expect(page.locator('.panel')).toBeVisible();
+}
+
 /** Waits for fonts, sky and house, and compares the window with the picture kept in the repository. */
 export async function look(page: Page, name: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);

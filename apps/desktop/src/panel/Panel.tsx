@@ -13,18 +13,31 @@ interface Props {
   children?: React.ReactNode;
   /** Always in view, whatever is above it. One main button at most. */
   action?: React.ReactNode;
+  /** For Esc, on pages that lie over a tool. */
+  onClose?: () => void;
 }
 
 const RISE = { duration: 0.6, ease: [0.2, 0.8, 0.2, 1] } as const;
 
 /** The warm window beside the house. All work happens in it. */
-export function Panel({ view, title, aloud = title, intro, children, action }: Props) {
+export function Panel({ view, title, aloud = title, intro, children, action, onClose }: Props) {
   const panel = useRef<HTMLElement>(null);
   useKeepFocus(panel);
   const first = useRef(true);
   useEffect(() => {
     first.current = false;
   }, []);
+
+  useEffect(() => {
+    if (!onClose) return;
+    const press = (event: KeyboardEvent) => {
+      // The Ctrl K box closes first.
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      onClose();
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  }, [onClose]);
 
   // Enter does the main action, when nothing else has the focus. It never stops work by accident.
   // Held down, it counts once: the button may say something else by then.

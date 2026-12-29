@@ -185,3 +185,14 @@ Enter in the Ctrl K box chose "Convert videos to MP4", and the conversion starte
 - `<dialog>` with `showModal()` does what used to need a library: the rest of the page cannot be reached, Esc closes it, and `close()` gives the focus back to where it was.
 - Likely question: "What is event delegation?" One listener on a parent handles events from many children, because events bubble. React does this for the whole app with one listener on the root.
 - About tests: the picture tests passed although the header had a new button. I allowed 0.5% different pixels, and a button is less. A test that cannot fail tests nothing. With the limit at 100 pixels, one picture in three runs differed by a hair, and that was a real fault: the words in a select jumped by one pixel when the font arrived late. The app now waits for its fonts.
+
+## 17. React: state goes up, and what is saved comes after what is shown
+
+The season can be changed in the header, in the Settings and in the Ctrl K box. All three must agree, so none of them owns it. It lives in the closest parent they share (`App`, through `useSettings`), goes down as a value, and changes come up through one function. React calls this "lifting state up".
+
+- A change counts at once and is written to disk behind it. If writing fails, the choice stays and the panel says that it only counts until the window closes. This is an "optimistic update": show the likely result, then correct it if the likely thing did not happen.
+- Likely question: "Why not put everything into a global store?" Most state has one user. Then a store only makes it harder to see who changes what. Here two hooks in `App` are enough.
+- `now` in `useSettings` is a ref with the newest settings. Two changes in the same moment would otherwise both start from the old object, and the second would undo the first.
+- Dates: "Yesterday" is not "24 hours ago". The code compares midnights and rounds, because a day has 23 or 25 hours when the clocks change.
+- `memo` compares properties with `===`. I passed a new arrow function to each row on every render, so all 500 rows were drawn again for each piece of news. `useCallback` keeps the function the same. A test counts the rows now: before 1000, after 2 (React draws twice in development).
+- One test reads the table "Every screen" in `docs/DESIGN.md` and fails when a state in it has no picture in both seasons. Documents get old because nothing breaks when they are wrong. This one breaks.

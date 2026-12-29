@@ -7,12 +7,15 @@ export type Does =
   | { is: 'open'; tool: Tool }
   /** Files of this kind should become that. */
   | { is: 'convert'; kind: Kind; to: Format }
-  | { is: 'season'; season: Season };
+  | { is: 'season'; season: Season }
+  | { is: 'aside'; aside: 'history' | 'settings' };
 
 export interface Command {
   name: string;
   /** Small, on the right: where it happens, or when it comes. */
   side: string;
+  /** More words to find it by. */
+  also?: string;
   does: Does;
 }
 
@@ -67,6 +70,17 @@ export function commands(season: Season): Command[] {
   const other = season === 'winter' ? 'summer' : 'winter';
   return [
     ...LIKELY,
+    {
+      name: 'See past jobs',
+      side: 'History',
+      does: { is: 'aside', aside: 'history' },
+    },
+    {
+      name: 'Open the settings',
+      side: 'Settings',
+      also: 'choose save folder engines licences version',
+      does: { is: 'aside', aside: 'settings' },
+    },
     { name: `Switch to ${other}`, side: '', does: { is: 'season', season: other } },
     ...OTHERS,
     ...LATER,
@@ -85,8 +99,8 @@ function has(text: string, typed: string[]): boolean {
 /** "mkv to mp4" says from what and to what. Anything else is looked for in the names. */
 export function search(all: readonly Command[], typed: string): Command[] {
   const [before = '', after] = ` ${typed} `.toLowerCase().split(/\sto\s/);
-  return all.filter(({ name, side, does }) => {
-    if (does.is !== 'convert') return has(`${name} ${side}`, words(typed));
+  return all.filter(({ name, side, also = '', does }) => {
+    if (does.is !== 'convert') return has(`${name} ${side} ${also}`, words(typed));
     const from = `${KIND_WORDS[does.kind]} ${canBecome(does.kind, does.to).map(wordsOf).join(' ')}`;
     const to = `${wordsOf(does.to)} ${facts(does.to).kind === 'sound' ? KIND_WORDS.sound : ''}`;
     // Short words are left out here: they are the beginning of "to", or "a" and "of".

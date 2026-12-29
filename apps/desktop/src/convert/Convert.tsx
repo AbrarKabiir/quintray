@@ -12,9 +12,10 @@ interface Props {
   season: Season;
   /** Where new files go, or `null` for next to each original. */
   folder: string | null;
+  onEngine: () => void;
 }
 
-export function Convert({ convert, season, folder }: Props) {
+export function Convert({ convert, season, folder, onEngine }: Props) {
   const { rows, does, looking } = convert;
   const title = headline(rows);
   return (
@@ -49,7 +50,14 @@ export function Convert({ convert, season, folder }: Props) {
       {rows.length > 0 && (
         <ul className="rows">
           {rows.map((row) => (
-            <FileRow key={row.key} row={row} does={does} onAgain={convert.tryAgain} />
+            <FileRow
+              key={row.key}
+              row={row}
+              does={does}
+              onAgain={convert.tryAgain}
+              onElsewhere={convert.saveElsewhere}
+              onEngine={onEngine}
+            />
           ))}
         </ul>
       )}

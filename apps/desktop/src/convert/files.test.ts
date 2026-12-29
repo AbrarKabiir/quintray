@@ -178,6 +178,10 @@ describe('what a row says', () => {
 
   it('before and during the work', () => {
     expect(rowText(rows('a.heic')[0] as Row)).toBe('3.2 MB');
+    const [wrong] = add([], [file('b.jpg', { format: 'png' })]).rows;
+    expect(rowText(wrong as Row)).toBe('3.2 MB. The name says JPG, but it is really PNG.');
+    const [other] = add([], [file('c.jpeg', { format: 'jpg' })]).rows;
+    expect(rowText(other as Row)).toBe('3.2 MB');
     expect(says({ is: 'queued' })).toBe('Waiting for its turn');
     // No number from the engine, so none is made up.
     expect(says({ is: 'running', share: 0 })).toBe('Converting to JPG');

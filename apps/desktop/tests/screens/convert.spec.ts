@@ -412,23 +412,17 @@ test('photos from a phone can be told apart in the smallest window', async ({ pa
   }
 });
 
-// How fast the list appears is measured on a release build, in tests/measure.
-test('with five hundred files, news about one of them is shown at once', async ({ page }) => {
+// How fast it is is measured on a release build, in tests/measure. This counts instead.
+test('with five hundred files, news about one of them draws only that one again', async ({
+  page,
+}) => {
   await open(page);
-  const names = Array.from({ length: 500 }, (_, i) => `${i}.jpg`);
-  await begin(page, ...names);
+  await begin(page, ...Array.from({ length: 500 }, (_, i) => `${i}.jpg`));
   await expect(page.getByRole('listitem')).toHaveCount(500);
-  const took = await page.evaluate(async () => {
-    const times = [];
-    for (let i = 1; i <= 10; i++) {
-      const from = performance.now();
-      window.standIn.say('250.jpg', { is: 'running', share: i / 10 });
-      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-      times.push(performance.now() - from);
-    }
-    return Math.min(...times);
-  });
-  await expect(row(page, '250.jpg')).toContainText('100%');
-  // Three frames. The best of ten, because other tests may run on this PC at the same time.
-  expect(took).toBeLessThan(50);
+  const drawn = () => page.evaluate(() => Reflect.get(window, 'quintray').rows as number);
+  const before = await drawn();
+  await core(page).say('250.jpg', { is: 'running', share: 0.5 });
+  await expect(row(page, '250.jpg')).toContainText('50%');
+  // React draws twice in development, to find mistakes.
+  expect((await drawn()) - before).toBe(2);
 });

@@ -15,6 +15,15 @@ export interface Core {
   cancelAll(): void;
   /** Opens the folder and marks the file. The file itself is never opened. */
   show(path: string): void;
+  /** Windows' own dialog. `null` when it was closed without a choice. */
+  chooseFolder(): Promise<string | null>;
+  save(settings: Settings): Promise<void>;
+  /** Starts every engine once to see whether it is there. */
+  engines(): Promise<Engines>;
+  showLicences(): void;
+  /** The jobs that have ended, newest first. */
+  history(): Promise<PastJob[]>;
+  forgetHistory(): Promise<void>;
   onJobs(listener: (news: JobNews[]) => void): Unlisten;
   onDrag(listener: (drag: Drag) => void): Unlisten;
 }
@@ -45,6 +54,27 @@ export interface Settings {
   season: Season;
   /** Where new files go. `null` means next to each original. */
   folder: string | null;
+  /** The first page has been seen. */
+  welcomed: boolean;
+}
+
+export type EngineId = 'ffmpeg' | 'imagemagick';
+
+export interface Engines {
+  list: { id: EngineId; version: string | null }[];
+  /** The graphics chip that makes videos, if there is one. */
+  chip: string | null;
+}
+
+export interface PastJob {
+  id: number;
+  input: string;
+  /** Seconds since 1970. */
+  ended: number;
+  end: /** `there` is false when the new file has been moved or deleted. */
+    | { is: 'done'; path: string; there: boolean }
+    | { is: 'failed'; reason: string }
+    | { is: 'cancelled' };
 }
 
 export interface FoundFile {
@@ -62,6 +92,8 @@ export interface Wish {
   path: string;
   to: Format;
   smallest: boolean;
+  /** `null` means next to the original. */
+  folder: string | null;
 }
 
 /** What the person can do after a failure. */

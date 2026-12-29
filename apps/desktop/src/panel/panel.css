@@ -179,6 +179,99 @@
   transform: translateX(20px);
 }
 
+/* A group of settings. */
+.panel fieldset {
+  margin: 0;
+  padding: 0 0 12px;
+  border: 0;
+}
+
+.panel legend,
+.panel h3 {
+  margin: 0;
+  padding: 10px 0 2px;
+  color: var(--quiet);
+  font: 600 0.875rem / 1.45 var(--text);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choice input {
+  width: 20px;
+  height: 20px;
+  margin: 0 0 0 2px;
+  accent-color: var(--ink);
+  cursor: inherit;
+}
+
+.side-by-side {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.folder {
+  padding-left: 32px;
+}
+
+.folder .link {
+  margin-left: -8px;
+}
+
+.link.more {
+  margin-left: -8px;
+}
+
+.problem {
+  margin: 8px 0;
+  color: var(--failed);
+  font-size: 0.875rem;
+}
+
+.engines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.engines li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.engines strong {
+  font-weight: 600;
+}
+
+.works {
+  color: var(--passed);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.engines .failed small {
+  color: var(--failed);
+}
+
+.licence {
+  margin: 0;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
 .zone {
   padding: 34px 18px;
   border: 2px dashed #b9a47f;
