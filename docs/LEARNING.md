@@ -157,3 +157,13 @@ The command line is one enum, `Command`, with a variant for each command. `Conve
 - `#[derive(Clone, Copy)]` means the struct is copied like a number. Without it, passing it on would move it, and the next use would not compile.
 - Likely question: "When is a type `Copy`?" When a copy of its bytes is a complete and independent value. A `String` is not: two copies would own the same memory and free it twice. That is why `Copy` and `Drop` cannot be combined.
 - How the check was tested: a stand-in sits between Quintray and the real engine and spoils the new file, then reports success. It found three holes. A MOV named `.mp4` passed. A WAV with rubbish in the middle passed, because any number is a sound. A valid video that showed only green passed, and some graphics chips really make those.
+
+## 14. React: compare with what is shown, do not skip "the first time"
+
+The house fades from one light to the next when the tool changes. On the first render there is nothing to fade from, so the effect had a flag: `if (first.current) { first.current = false; return; }`. That is a common pattern, and it was wrong. The 3D canvas starts a moment after the component is created. A click in that moment was "the first time", so it was skipped, and the evening light stayed on in the wrong room.
+
+The effect now keeps the name of the light that is shown and returns only when the wanted light is the same. It does not matter any more how often it runs, or when.
+
+- React runs effects twice in development (`StrictMode`) to show exactly this kind of mistake: an effect must give the same result however often it runs.
+- Likely question: "What is the difference between a ref and state?" Changing state draws the component again. Changing a ref does not, so a ref suits things that the screen does not show, such as a DOM node or a timer.
+- How it was found: a test compares each screen with a picture in the repository, and one picture was different in one run out of four. A flaky test is a report about something. Here it was a bug in the app, not in the test.

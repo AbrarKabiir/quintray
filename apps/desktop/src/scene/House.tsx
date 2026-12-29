@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Color,
   type DirectionalLight,
@@ -115,7 +115,7 @@ function makeModel(season: Season, tool: Tool) {
     springs,
     /** Asks for a frame. The canvas fills it in as soon as it exists. */
     draw: () => {},
-    mood: { now, from: copyMood(now), to: copyMood(now) },
+    mood: { now, from: copyMood(now), to: copyMood(now), name: `${tool} in ${season}` },
     paint: {
       shell: new Paint(),
       winter: new Paint({ roughness: 0.95, emissive: '#9fb2dc', emissiveIntensity: 0.13 }),
@@ -163,7 +163,11 @@ function Valley({
   onSlow,
 }: HouseProps & { model: Model; onSlow: () => void }) {
   const { springs: s, paint, shapes, mood } = model;
-  const invalidate = useThree((state) => state.invalidate);
+  const nextFrame = useThree((state) => state.invalidate);
+  const invalidate = useCallback(() => {
+    stats.house.asked = true;
+    nextFrame();
+  }, [nextFrame]);
 
   const turning = useRef<Group>(null);
   const house = useRef<Group>(null);
@@ -202,12 +206,10 @@ function Valley({
     invalidate();
   }, [tool, built, s, invalidate]);
 
-  const firstLight = useRef(true);
   useEffect(() => {
-    if (firstLight.current) {
-      firstLight.current = false;
-      return;
-    }
+    const name = `${tool} in ${season}`;
+    if (mood.name === name) return;
+    mood.name = name;
     mood.from = copyMood(mood.now);
     mood.to = moodOf(tool, season);
     s.light.x = 0;
@@ -372,6 +374,8 @@ function Valley({
     }
 
     stats.house.frames++;
+    stats.house.asked = false;
+    stats.house.light = mood.name;
     stats.house.moving = moving;
     stats.house.calls = gl.info.render.calls;
     stats.house.triangles = gl.info.render.triangles;

@@ -6,6 +6,7 @@ const PORT = 1421;
 export default defineConfig({
   testDir: './tests/screens',
   outputDir: './test-results/screens',
+  snapshotPathTemplate: '{testDir}/pictures/{arg}{ext}',
   fullyParallel: true,
   // The house is drawn by the one graphics chip, so more workers only slow each other down.
   workers: 3,

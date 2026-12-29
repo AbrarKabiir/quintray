@@ -1,9 +1,12 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Air } from './air/Air';
+import { Convert } from './convert/Convert';
+import { DarkRoom } from './panel/DarkRoom';
 import { airOf, isBright, type Season, type Tool } from './scene/seasons';
+import { Header } from './shell/Header';
 import { Menu } from './shell/Menu';
-import { SeasonButtons } from './shell/SeasonButtons';
+
 import { Skies } from './shell/Skies';
 import { ToolName } from './shell/ToolName';
 import { usePanelWidth } from './shell/usePanelWidth';
@@ -28,10 +31,7 @@ export function App() {
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion={still ? 'always' : 'never'} skipAnimations={still}>
         <div className={look.filter(Boolean).join(' ')}>
-          <header className="header">
-            <span className="name">Quintray</span>
-            <SeasonButtons season={season} onChange={setSeason} />
-          </header>
+          <Header season={season} onSeason={setSeason} />
           <Skies tool={tool} season={season} />
           <ToolName name={TOOL_NAMES[tool]} panel={panel} />
           <Air kind={airOf(tool, season)} busy={false} still={still} chimney={chimney} />
@@ -52,6 +52,11 @@ export function App() {
           <div className="dock">
             <Menu tool={tool} onOpen={setTool} />
           </div>
+          {tool === 'convert' ? (
+            <Convert />
+          ) : (
+            <DarkRoom tool={tool} onBack={() => setTool('convert')} />
+          )}
         </div>
       </MotionConfig>
     </LazyMotion>

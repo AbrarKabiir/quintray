@@ -109,7 +109,7 @@ Every step starts with a failing test, ends with the five commands under "Verify
 
 Screens are tested in the installed Edge at 1000 x 640, 1366 x 720, 1440 x 860 and 1920 x 1080. I look at the pictures and compare them with the preview before ticking.
 
-- [ ] **14. The shell.** Header, menu, panel, fonts, colours, both seasons, keyboard. `npm test -- shell`
+- [x] **14. The shell.** Header, menu, panel, fonts, colours, both seasons, keyboard. `npm test -- shell`
 - [ ] **15. Convert.** Nothing yet, files ready, converting, checking, some failed, all ready. `npm test -- convert`
 - [ ] **16. The four dark rooms and the Ctrl K box.** Each dark room says what is coming. The box has suggestions, filtered results and nothing found. `npm test -- rooms palette`
 - [ ] **17. First run, Settings, History, missing engine.** `npm test -- first-run settings history engine`

@@ -1,6 +1,17 @@
 /** Counters for the measurements in SPEC section 6. Read-only for the rest of the app. */
 export const stats = {
-  house: { frames: 0, calls: 0, triangles: 0, sharpness: 0, moving: false, slowest: 0 },
+  house: {
+    frames: 0,
+    /** Something has changed, and the frame that shows it is not drawn yet. */
+    asked: false,
+    /** Which tool and season the light belongs to. */
+    light: '',
+    calls: 0,
+    triangles: 0,
+    sharpness: 0,
+    moving: false,
+    slowest: 0,
+  },
   air: { frames: 0, scriptMs: 0, count: 0, kind: '', moving: false },
 };
 
