@@ -2,6 +2,8 @@
 
 pub mod engines;
 pub mod formats;
+pub mod output;
+mod sys;
 
 /// The version shown in Settings and printed by `quintray --version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

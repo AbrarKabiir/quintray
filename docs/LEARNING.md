@@ -56,3 +56,13 @@ Two habits made these numbers worth something. The release build was measured, b
 - See: `crates/core/src/formats.rs`. `from_content` returns `Option<Format>`, because "I do not know this file" is a normal answer.
 - Likely question: "What is a slice?" `&[u8]` is a pointer and a length: a view into bytes owned by someone else. `start.get(8..12)` returns `None` when the file is too short, where `start[8..12]` would panic.
 - Follow-up: "What is a property test?" One that states a rule ("no bytes can make it crash") and lets `proptest` try hundreds of random inputs, then shrink a failing one to the smallest example.
+
+## 4. Ownership and `Drop`: cleaning up without being asked
+
+`Output` owns a half-made file. When it goes out of scope, Rust calls its `drop`, and the file is removed. That happens on every way out: an early `?`, a cancelled job, even a panic. Nobody has to remember it.
+
+`finish(mut self)` takes the value itself, not a reference to it. After that call the `Output` is gone, so "save the same file twice" does not compile.
+
+- See: `crates/core/src/output.rs`.
+- Likely question: "What is RAII?" A resource belongs to a value, and the end of that value frees it. A `File` closes the same way, and a `MutexGuard` unlocks.
+- Follow-up: "What does `unsafe` mean?" That the compiler cannot check a promise and the author makes it. `crates/core/src/sys.rs` calls Windows directly, and each block has a `SAFETY` comment with the promise. Everywhere else `unsafe` is an error.

@@ -2367,6 +2367,8 @@ dependencies = [
  "proptest",
  "serde",
  "tempfile",
+ "thiserror 2.0.27",
+ "windows",
 ]
 
 [[package]]
