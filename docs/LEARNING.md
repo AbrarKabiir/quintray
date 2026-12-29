@@ -31,3 +31,12 @@ Rust has no default arguments and no overloading, so this is how you make someth
 - See: `apps/desktop/src-tauri/src/lib.rs`.
 - Likely question: "Why do the methods take `self` and not `&mut self`?" Taking `self` moves the builder. After `build()` it is gone, and the compiler refuses to use it a second time.
 - Follow-up: "What does the `?` at the end do?" If `build()` returned an error, it returns that error from the current function. Otherwise it unwraps the value.
+
+## 1d. No Rust here: measuring a page
+
+`requestAnimationFrame` runs a function just before the next picture is shown, 60 times a second on this screen. The time between two calls is the real frame time. If a frame takes 38 ms, two pictures were missed.
+
+Two habits made these numbers worth something. The release build was measured, because a debug build is slower in ways nobody will see. And nothing else ran at the same time, because the house shares one graphics chip with everything on the screen.
+
+- See: `apps/desktop/tests/measure/scene.spec.ts` and `docs/MEASUREMENTS.md`.
+- Likely question: "How do you keep an app from using power when nothing happens?" Do not run a loop that checks whether to draw. Ask for one frame when something changes, and ask again only while it is still moving.

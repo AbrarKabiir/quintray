@@ -88,7 +88,7 @@ Every step starts with a failing test, ends with the five commands under "Verify
 - [x] **1a. Skeleton.** Cargo workspace (`core`, `cli`, `desktop`), React app, lint and test setup, one script that runs all five verify commands. `scripts/verify.ps1`
 - [x] **1b. The house as tested data.** Geometry, springs and both seasons. Tests: at most 100 draw calls and 100,000 triangles, and every spring comes to rest. `npm test -- scene`
 - [x] **1c. The house in a real Tauri window.** Ten skies, tool name, snow, seeds and fireflies, menu, season buttons. `npm run test:app -- scene`
-- [ ] **1d. Measure it on this PC.** Frame rate at 1920 x 1080 and 1366 x 720, cost of the air, frames drawn at rest. If it misses, make the scene lighter and write an ADR. `npm run measure -- scene`
+- [x] **1d. Measure it on this PC.** Frame rate at 1920 x 1080 and 1366 x 720, cost of the air, frames drawn at rest. If it misses, make the scene lighter and write an ADR. `npm run measure -- scene`
 
 ### Part B: the conversion core
 

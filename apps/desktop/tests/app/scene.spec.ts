@@ -1,12 +1,8 @@
 import { TOOLS } from '../../src/scene/seasons';
 import { TOOL_NAMES } from '../../src/words';
-import { expect, type Quintray, test } from './quintray';
+import { expect, test } from './quintray';
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-async function atRest(app: Quintray) {
-  await expect.poll(async () => (await app.stats()).house.moving, { timeout: 8000 }).toBe(false);
-}
 
 test('all ten skies, within the budget at every moment', async ({ app }) => {
   const { page } = app;
@@ -44,7 +40,7 @@ test('all ten skies, within the budget at every moment', async ({ app }) => {
 
 test('a room opens when it is clicked', async ({ app }) => {
   const { page } = app;
-  await atRest(app);
+  await app.houseAtRest();
   const box = await page.locator('.house canvas').boundingBox();
   if (!box) throw new Error('the house is not there');
   // The library is above the post room, on the right of the house.
@@ -68,7 +64,7 @@ test('the season changes by mouse and by keyboard', async ({ app }) => {
 });
 
 test('a still house is not drawn again, and snow never wakes it', async ({ app }) => {
-  await atRest(app);
+  await app.houseAtRest();
   const before = await app.stats();
   await pause(2000);
   const after = await app.stats();
@@ -78,7 +74,7 @@ test('a still house is not drawn again, and snow never wakes it', async ({ app }
 });
 
 test('nothing at all is drawn 5 seconds after the window loses focus', async ({ app }) => {
-  await atRest(app);
+  await app.houseAtRest();
   await app.pretendFocus(false);
   await app.page.evaluate(() => {
     Object.defineProperty(document, 'hasFocus', { value: () => false });

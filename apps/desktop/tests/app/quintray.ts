@@ -52,6 +52,17 @@ export class Quintray {
     return this.page.evaluate(() => structuredClone(Reflect.get(window, 'quintray')));
   }
 
+  /** Waits until the house has drawn nothing for a while, so every spring has ended. */
+  async houseAtRest(): Promise<void> {
+    let before = -1;
+    let now = (await this.stats()).house.frames;
+    while (now !== before) {
+      await new Promise((later) => setTimeout(later, 600));
+      before = now;
+      now = (await this.stats()).house.frames;
+    }
+  }
+
   get id(): number {
     return this.program.pid ?? 0;
   }
