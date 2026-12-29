@@ -13,11 +13,18 @@ export function Dialog({ className, label, children, onClose, box }: Props) {
   const own = useRef<HTMLDialogElement>(null);
   const dialog = box ?? own;
 
+  const focused = useRef<Element>(null);
+
   // Closing it, and not only taking it away, gives the focus back to where it was.
   useLayoutEffect(() => {
     const shown = dialog.current;
     shown?.showModal();
-    return () => shown?.close();
+    // During development React runs each effect twice, some time after the box has appeared.
+    if (focused.current instanceof HTMLElement) focused.current.focus();
+    return () => {
+      focused.current = document.activeElement;
+      shown?.close();
+    };
   }, [dialog]);
 
   return (

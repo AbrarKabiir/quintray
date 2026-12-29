@@ -33,6 +33,19 @@ test('the safe answer is the first one, and Esc means the same', async ({ page }
   await expect.poll(() => calls(page)).toEqual(['convert', 'stayOpen', 'close']);
 });
 
+// A page may refuse Esc only once until the next click. After that the browser closes the box itself.
+test('Esc is an answer every time, not only the first time', async ({ page }) => {
+  await askedDuringWork(page);
+  const question = page.getByRole('dialog');
+  for (const times of [1, 2, 3]) {
+    await page.keyboard.press('Escape');
+    await expect(question).toBeHidden();
+    await expect.poll(() => calls(page)).toEqual(['convert', ...Array(times).fill('stayOpen')]);
+    await page.evaluate(() => window.standIn.close());
+    await expect(question).toBeVisible();
+  }
+});
+
 test('when the work ends, there is nothing left to ask', async ({ page }) => {
   await askedDuringWork(page, '', ['a.heic']);
   await expect(page.getByRole('dialog')).toHaveAccessibleName(
