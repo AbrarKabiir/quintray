@@ -4,7 +4,7 @@ import path from 'node:path';
 import { type Desk, press, row, test, title } from './desk';
 import { family } from './processes';
 import { expect, PROGRAM, Quintray } from './quintray';
-import { closeWindow, drop } from './windows';
+import { closeWindow, drop, isMinimised, minimise } from './windows';
 
 test.use({ settings: { welcomed: true } });
 
@@ -62,6 +62,19 @@ test('a window that does not answer can still be closed', async ({ desk, app }) 
   closeWindow(app);
   expect(await app.ended()).toBe(0);
   expect(desk.made()).toEqual([]);
+});
+
+test('the question is seen when a minimised window is closed from the taskbar', async ({
+  desk,
+  app,
+}) => {
+  await startLongJob(app, desk);
+  minimise(app);
+  await expect.poll(() => isMinimised(app)).toBe(true);
+  closeWindow(app);
+  await expect.poll(() => isMinimised(app)).toBe(false);
+  await app.page.getByRole('button', { name: 'Stop and close' }).click();
+  expect(await app.ended()).toBe(0);
 });
 
 test('without a job it closes at once', async ({ app }) => {

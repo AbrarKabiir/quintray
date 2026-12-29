@@ -6,11 +6,12 @@ export interface Spring {
   v: number;
   readonly stiffness: number;
   readonly damping: number;
+  /** A distance that nobody can see. When less than this is left to go, the spring is done. */
+  readonly unseen: number;
 }
 
-// Below these a movement is smaller than a pixel, so the spring is done.
-const STILL_SPEED = 0.0025;
-const STILL_DISTANCE = 0.0012;
+// About 0.15 pixels of the house. Springs that turn or light something have their own.
+const UNSEEN = 0.0012;
 
 // After a pause (a hidden window, a busy moment) the house goes on where it was. It does not jump.
 const LONGEST_STEP = 0.034;
@@ -18,8 +19,8 @@ const LONGEST_STEP = 0.034;
 export class Springs {
   private readonly all: Spring[] = [];
 
-  add(x: number, stiffness = 30, damping = 9.5): Spring {
-    const spring: Spring = { x, target: x, v: 0, stiffness, damping };
+  add(x: number, stiffness = 30, damping = 9.5, unseen = UNSEEN): Spring {
+    const spring: Spring = { x, target: x, v: 0, stiffness, damping, unseen };
     this.all.push(spring);
     return spring;
   }
@@ -34,7 +35,9 @@ export class Springs {
         s.v += (-s.stiffness * (s.x - s.target) - s.damping * s.v) * half;
         s.x += s.v * half;
       }
-      if (Math.abs(s.v) > STILL_SPEED || Math.abs(s.x - s.target) > STILL_DISTANCE) {
+      // How far its speed alone would still carry it.
+      const coasting = Math.abs(s.v) / (s.damping / 2);
+      if (coasting > s.unseen || Math.abs(s.x - s.target) > s.unseen) {
         moving = true;
       } else {
         s.x = s.target;

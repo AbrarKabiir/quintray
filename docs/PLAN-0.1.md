@@ -121,7 +121,7 @@ Screens are tested in the installed Edge at 1000 x 640, 1366 x 720, 1440 x 860 a
 - [x] **20. Real files through the real window.** Choose, drop, paste, convert, cancel, retry, open folder. `npm run test:app -- convert`
 - [x] **21. The belt shows your real files.** In on the left, out on the right with a green label, back with a red one. Nothing moves in between. `npm run test:app -- belt`
 - [x] **22. Closing, a second copy, a crash.** The season survives a restart. `npm run test:app -- lifecycle`
-- [ ] **23. Rest, speed and memory.** Every number in section 6, on a release build. `npm run measure`
+- [x] **23. Rest, speed and memory.** Every number in section 6, on a release build. `npm run measure`. **One check fails:** a video takes 0.9 s longer with the scene, 9% of a 10-second job, and the target is 3%. It waits for a decision, see ADR 10
 - [ ] **24. Offline, and the admin script.** While the app suite runs, no Quintray process opens a connection to the outside. This needs no administrator rights. Also write `scripts/admin-checks.ps1` for the two checks that do. `npm run test:offline`
 
 ### Part E: check

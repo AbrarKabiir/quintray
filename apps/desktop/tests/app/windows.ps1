@@ -16,42 +16,94 @@ using System.Windows.Forms;
 public static class Hand {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageW(IntPtr w, uint message, IntPtr a, string b);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr w, uint message, IntPtr a, IntPtr b);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string kind, string title);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint id);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point at);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr w, uint which);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint what, IntPtr extra);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, int[] leftTopRightBottom);
     [DllImport("user32.dll")] static extern void mouse_event(uint what, int x, int y, uint data, IntPtr extra);
     const uint Move = 1, Down = 2, Up = 4, NoSize = 1, NoActivate = 16;
     static readonly IntPtr OnTop = (IntPtr)(-1), NotOnTop = (IntPtr)(-2);
 
+    // The program has more windows, small ones that nobody sees.
+    public static IntPtr WindowOf(uint id) {
+        for (var window = IntPtr.Zero; ;) {
+            window = FindWindowExW(IntPtr.Zero, window, "Tauri Window", null);
+            if (window == IntPtr.Zero) throw new Exception("the program has no window");
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner == id) return window;
+        }
+    }
+
+    // Windows lets only the program with the last input do this, so it presses a key without a name.
+    public static void Front(IntPtr target) {
+        const byte nameless = 0xE8;
+        for (var i = 0; i < 20 && GetForegroundWindow() != target; i++) {
+            keybd_event(nameless, 0, 0, IntPtr.Zero);
+            keybd_event(nameless, 0, 2, IntPtr.Zero);
+            SetForegroundWindow(target);
+            Thread.Sleep(50);
+        }
+        if (GetForegroundWindow() != target) throw new Exception("another window stays in front");
+    }
+
     // A real drag, in one second. The pointer stays where it is. The target comes under it, and on
-    // top of that a small window that starts the drag and then gets out of the way.
+    // top of that a small window that starts the drag and then gets out of the way. Both follow the
+    // pointer, because somebody may be using it.
     public static string Drop(IntPtr target, DataObject data) {
         var was = new int[4];
         GetWindowRect(target, was);
         var at = Cursor.Position;
         var answer = "no answer";
+        var missed = false;
         var start = new Form {
             FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false, TopMost = true,
             StartPosition = FormStartPosition.Manual, Opacity = 0.8,
         };
         start.SetBounds(at.X - 30, at.Y - 30, 60, 60);
-        SetWindowPos(target, OnTop, at.X - 300, at.Y - 300, 0, 0, NoSize | NoActivate);
         var hand = start.Handle;
+        Action<IntPtr, int> follow = (window, by) => {
+            var now = Cursor.Position;
+            SetWindowPos(window, OnTop, now.X - by, now.Y - by, 0, 0, NoSize | NoActivate);
+        };
+        follow(target, 300);
         var steps = new Thread(() => {
-            Thread.Sleep(200);
+            for (var i = 0; i < 20; i++) {
+                follow(hand, 30);
+                Thread.Sleep(10);
+            }
             mouse_event(Down, 0, 0, 0, IntPtr.Zero);
             Thread.Sleep(200);
             SetWindowPos(hand, OnTop, -900, -900, 0, 0, NoSize | NoActivate);
-            for (var i = 0; i < 4; i++) {
-                Thread.Sleep(100);
-                mouse_event(Move, i % 2 == 0 ? 1 : -1, 0, 0, IntPtr.Zero);
+            for (var i = 0; i < 40; i++) {
+                Thread.Sleep(10);
+                follow(target, 300);
+                if (i % 10 == 0) mouse_event(Move, i % 20 == 0 ? 1 : -1, 0, 0, IntPtr.Zero);
             }
-            Thread.Sleep(100);
+            Thread.Sleep(50);
             mouse_event(Up, 0, 0, 0, IntPtr.Zero);
             // If nothing has begun, nobody waits for ever.
             Thread.Sleep(3000);
             try { start.BeginInvoke((Action)start.Close); } catch (InvalidOperationException) { }
         }) { IsBackground = true };
+        // Somebody may have moved the pointer on. Then nothing is let go, least of all over a window
+        // of theirs, which would take the file.
+        start.QueryContinueDrag += (o, e) => {
+            const int leftButton = 1;
+            const uint root = 2;
+            if ((e.KeyState & leftButton) != 0) return;
+            var over = GetAncestor(WindowFromPoint(Cursor.Position), root);
+            e.Action = over == target ? DragAction.Drop : DragAction.Cancel;
+            missed = over != target;
+        };
         start.MouseDown += (o, e) => {
             answer = start.DoDragDrop(data, DragDropEffects.Copy).ToString();
             start.Close();
@@ -59,7 +111,7 @@ public static class Hand {
         start.Shown += (o, e) => steps.Start();
         start.ShowDialog();
         SetWindowPos(target, NotOnTop, was[0], was[1], 0, 0, NoSize | NoActivate);
-        return answer;
+        return missed ? "missed" : answer;
     }
 }
 '@
@@ -106,11 +158,30 @@ function Get-Part($Window, [string]$Id, [string]$Class) {
 if (-not $order.do) { throw "no order" }
 switch ($order.do) {
     'drop' {
-        $answer = [Hand]::Drop((Get-Process -Id $order.id).MainWindowHandle, (New-FileList $order.paths))
+        # Only a drag that never reached the window is tried again. A refusal is an answer.
+        for ($i = 0; $i -lt 8; $i++) {
+            $answer = [Hand]::Drop([Hand]::WindowOf($order.id), (New-FileList $order.paths))
+            if ($answer -notin 'missed', 'no answer') { break }
+        }
         if ($answer -ne 'Copy') { throw "the drop ended with: $answer" }
     }
     'close' {
-        if (-not (Get-Process -Id $order.id).CloseMainWindow()) { throw 'it has no window' }
+        $close = 0x10
+        [void][Hand]::PostMessageW([Hand]::WindowOf($order.id), $close, 0, 0)
+    }
+    'front' {
+        [Hand]::Front([Hand]::WindowOf($order.id))
+    }
+    'look' {
+        [Hand]::IsIconic([Hand]::WindowOf($order.id))
+    }
+    'restore' {
+        $restore = 9
+        [void][Hand]::ShowWindow([Hand]::WindowOf($order.id), $restore)
+    }
+    'minimise' {
+        $minimise = 6
+        [void][Hand]::ShowWindow([Hand]::WindowOf($order.id), $minimise)
     }
     'answer' {
         $dialog = Wait-For { Get-Dialog $order.id } 'the dialog'

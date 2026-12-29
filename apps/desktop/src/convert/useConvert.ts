@@ -17,6 +17,7 @@ import {
   remove,
   start,
 } from './files';
+import { looksTheSame, Pace } from './pace';
 
 const NONE: readonly Row[] = [];
 const NOTHING_COPIED = 'Nothing to paste. Copy a file or a picture first.';
@@ -155,14 +156,24 @@ export function useConvert(
 export type Converting = ReturnType<typeof useConvert>;
 export type Does = Converting['does'];
 
-/** The same list as long as the house would look the same, so progress does not wake it. */
-export function useBelt(rows: readonly Row[]) {
-  const last = useRef(belt(NONE));
-  const next = belt(rows);
-  const same = (a: (typeof next)[number], b: (typeof next)[number] | undefined) =>
-    a.id === b?.id && a.state === b.state && a.label === b.label;
-  if (next.length !== last.current.length || !next.every((f, i) => same(f, last.current[i]))) {
-    last.current = next;
-  }
-  return last.current;
+/** What the house shows of the list. It stays the same list for as long as possible. */
+export function useBelt(rows: readonly Row[], busy: boolean, still: boolean) {
+  const [shown, setShown] = useState(() => belt(rows));
+  const pace = useRef(new Pace());
+
+  useEffect(() => {
+    const next = belt(rows);
+    // Without motion a change is one frame, and there is nothing to wait for.
+    const wait = pace.current.wait(performance.now(), shown, next, busy && !still);
+    if (looksTheSame(shown, next)) return;
+    const show = () => {
+      pace.current.moved(performance.now());
+      setShown(next);
+    };
+    if (wait === 0) return show();
+    const later = setTimeout(show, wait);
+    return () => clearTimeout(later);
+  }, [rows, busy, still, shown]);
+
+  return shown;
 }

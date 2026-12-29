@@ -31,6 +31,8 @@ export class Quintray {
   private constructor(
     readonly page: Page,
     readonly data: string,
+    /** When the program was started, as in `Date.now()`. */
+    readonly started: number,
     private readonly program: ChildProcess,
     private readonly browser: Browser,
   ) {}
@@ -41,6 +43,7 @@ export class Quintray {
       writeFileSync(path.join(data, 'settings.json'), JSON.stringify(options.settings));
     }
     const port = options.port ?? 9222 + Math.floor(Math.random() * 500);
+    const started = Date.now();
     const program = spawn(PROGRAM, [], {
       stdio: 'inherit',
       env: {
@@ -56,7 +59,7 @@ export class Quintray {
     // The window shows an empty page for a moment before Quintray's own.
     await page.waitForURL(/tauri\.localhost/);
     await page.waitForFunction(() => (Reflect.get(window, 'quintray')?.house.frames ?? 0) > 0);
-    return new Quintray(page, data, program, browser);
+    return new Quintray(page, data, started, program, browser);
   }
 
   /** Lets a test go on while another window is in front, for example yours. */
@@ -77,6 +80,35 @@ export class Quintray {
       await new Promise((later) => setTimeout(later, 600));
       before = now;
       now = (await this.stats()).house.frames;
+    }
+  }
+
+  /** When the window was touched last, on the clock of the page. Your own pointer counts too. */
+  private lastInput(): Promise<number> {
+    return this.page.evaluate(() => {
+      if (!Reflect.has(window, 'lastInput')) {
+        const touched = () => Reflect.set(window, 'lastInput', performance.now());
+        for (const name of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus']) {
+          window.addEventListener(name, touched, { capture: true, passive: true });
+        }
+        touched();
+      }
+      return Reflect.get(window, 'lastInput');
+    });
+  }
+
+  /** Waits until nobody has touched the window for `ms`, then measures. Again, if somebody does. */
+  async untouched<T>(ms: number, measure: () => Promise<T>): Promise<T> {
+    for (;;) {
+      const last = await this.lastInput();
+      const now = await this.page.evaluate(() => performance.now());
+      if (now - last < ms) {
+        await new Promise((later) => setTimeout(later, ms - (now - last) + 20));
+        continue;
+      }
+      const result = await measure();
+      if ((await this.lastInput()) === last) return result;
+      console.log('  somebody touched the window, so it waits again');
     }
   }
 

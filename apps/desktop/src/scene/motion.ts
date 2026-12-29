@@ -45,12 +45,17 @@ export interface HouseSprings {
 
 export const LAMP_RESTING = 0.42;
 
+/** A third of a pixel at the edge of the largest gear. */
+const UNSEEN_TURN = 0.015;
+/** Less than one of the 255 steps of a colour. */
+const UNSEEN_LIGHT = 0.003;
+
 export function houseSprings(): HouseSprings {
   const springs = new Springs();
   const room = (): RoomSprings => ({
     out: springs.add(0, 26, 9),
     hover: springs.add(0, 70, 14),
-    glow: springs.add(LAMP_RESTING, 18, 7),
+    glow: springs.add(LAMP_RESTING, 18, 7, UNSEEN_LIGHT),
   });
   const house = {
     springs,
@@ -66,7 +71,7 @@ export function houseSprings(): HouseSprings {
       z: springs.add(0.35, 24, 8.6),
       size: springs.add(0, 30, 9),
     })),
-    turn: springs.add(0, 16, 7),
+    turn: springs.add(0, 16, 7, UNSEEN_TURN),
     angle: springs.add(0.3, 20, 8.5),
     pointerX: springs.add(0, 22, 9),
     pointerY: springs.add(0, 22, 9),

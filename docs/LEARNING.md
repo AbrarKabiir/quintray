@@ -255,3 +255,15 @@ It has one hole. When the program ends with `std::process::exit`, the operating 
 - The engines sit in a Windows job object with "kill on close". That is an RAII idea of the operating system: when the last handle goes, for any reason, so do the engines. The test kills Quintray in the middle of a video and looks.
 - A window that asks "Stop them?" must not depend on the page that asks. If the page is stuck, closing the window a second time ends the program.
 - A second copy finds a named mutex of the first one, sends it a message and ends. The name contains the data folder, because two copies that share no data do not disturb each other.
+
+## 23. Release builds, and measuring before changing
+
+`cargo build` and `cargo build --release` make two very different programs from the same code. The first one is quick to build, keeps every function call and checks each addition for overflow. The second one puts small functions into their callers, removes checks it can prove to be needless, and with `lto = "thin"` does so across crates too. "Zero-cost abstractions" is a promise about the second one: an iterator chain becomes the same machine code as a loop. So a number from a debug build says nothing about speed. `npm run measure` always builds a release.
+
+The measurements found two things that no test had seen. A minimised window went on snowing, because WebView2 does not notice that it is minimised. And a video of 10 seconds took longer with the house on.
+
+- Likely question: "How do you make something faster?" Measure, change one thing, measure again. My first explanation for the slow video was the shadow picture. Switching off one part after the other showed that a frame without any pixel already costs a quarter of the speed. What counts is how long the house moves, not how it looks.
+- Compare in turns. All runs with the scene and then all runs without it would also compare a cold PC with a warm one. The order is still, moving, still, still, moving, moving, still, the first run is not counted, and the middle value of each three is used. An average would let one bad run decide.
+- A spring never arrives. It gets closer by the same share in each moment, so somebody has to say when it is over. The old limit was a speed. The new one asks how far the speed would still carry it, and compares that with a third of a pixel.
+- `AsRef` in `let page: &Webview = page.as_ref()` is a cheap view of one type as another. The type on the left picks which view, because one type can offer several.
+- A test on a real PC shares it with a person. Some runs failed because somebody moved the mouse over the window. The test now watches for that and starts again, so a disturbance costs time but never changes a result.

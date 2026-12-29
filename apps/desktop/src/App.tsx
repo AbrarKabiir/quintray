@@ -59,7 +59,6 @@ export function App({ core, start }: { core: Core; start: Start }) {
     useCallback(() => open('convert'), [open]),
     useCallback((folder: string) => change({ folder }), [change]),
   );
-  const files = useBelt(convert.rows);
   const closing = useClosing(core, convert.rows);
   useSound(settings, convert.busy, convert.rows);
 
@@ -90,6 +89,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     requestAnimationFrame(focusMain);
   };
   const still = useStill();
+  const files = useBelt(convert.rows, convert.busy, still);
   // What is moving in this moment arrives at once.
   useEffect(() => {
     if (still) for (const animation of document.getAnimations()) animation.finish();

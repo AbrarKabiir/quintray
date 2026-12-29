@@ -316,6 +316,10 @@ function Valley({
   useFrame(({ gl, camera, size }, seconds) => {
     if (still) s.springs.jump();
     const moving = !still && s.springs.step(seconds);
+    // The shadows are a third of the work, and during a job the encoder needs the same chip. Two
+    // frames late is nothing that anybody sees.
+    gl.shadowMap.autoUpdate = !busy;
+    if (busy) gl.shadowMap.needsUpdate = !moving || stats.house.frames % 3 === 0;
 
     const t = Math.min(1, Math.max(0, s.light.x));
     const summerness = Math.min(1, Math.max(0, s.season.x));
@@ -405,7 +409,7 @@ function Valley({
       if (isNew || still) chimney.current.moved();
     }
 
-    stats.house.frames++;
+    if (stats.house.frames++ === 0) performance.mark('house');
     stats.house.asked = false;
     stats.house.light = mood.name;
     stats.house.moving = moving;

@@ -11,7 +11,7 @@ const command = (order: object) => [
 ];
 
 const run = (order: object): string[] =>
-  execFileSync('powershell', command(order), { encoding: 'utf8', timeout: 30_000 })
+  execFileSync('powershell', command(order), { encoding: 'utf8', timeout: 60_000 })
     .split(/\r?\n/)
     .filter(Boolean);
 
@@ -55,6 +55,16 @@ export async function whileCopied(
 
 /** The cross at the top right. */
 export const closeWindow = (app: Quintray) => void run({ do: 'close', id: app.id });
+
+/** In front of everything, with the focus of the keyboard. Yours goes to it for a moment. */
+export const bringToFront = (app: Quintray) => void run({ do: 'front', id: app.id });
+
+/** The small line at the top right. */
+export const minimise = (app: Quintray) => void run({ do: 'minimise', id: app.id });
+
+/** The button in the taskbar. */
+export const restore = (app: Quintray) => void run({ do: 'restore', id: app.id });
+export const isMinimised = (app: Quintray) => run({ do: 'look', id: app.id })[0] === 'True';
 
 /** The files that Explorer has marked in this folder. Closes that Explorer window again. */
 export const markedInExplorer = (folder: string): string[] => run({ do: 'explorer', folder });

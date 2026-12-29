@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: './tests/measure',
   outputDir: './test-results/measure',
   workers: 1,
-  timeout: 150_000,
+  // Long enough to wait for a moment without a real hand on the mouse.
+  timeout: 400_000,
   reporter: [['list']],
 });

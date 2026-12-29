@@ -116,10 +116,12 @@ test('the air is cheap in both seasons', async ({ app }) => {
 
 test('nothing is drawn 45 seconds after the last input', async ({ app }) => {
   await app.page.mouse.move(300, 300);
-  await pause(50_000);
-  const before = await app.stats();
-  const share = await processorShare(app.id, 5);
-  const after = await app.stats();
+  // 45 seconds, and the few in which the snow comes to rest.
+  const { before, share, after } = await app.untouched(50_000, async () => ({
+    before: await app.stats(),
+    share: await processorShare(app.id, 5),
+    after: await app.stats(),
+  }));
   console.log(`  at rest: ${share.toFixed(2)}% processor`);
   expect(after.air.frames).toBe(before.air.frames);
   expect(after.house.frames).toBe(before.house.frames);

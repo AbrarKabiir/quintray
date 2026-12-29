@@ -1,6 +1,7 @@
 import { TOOLS } from '../../src/scene/seasons';
 import { TOOL_NAMES } from '../../src/words';
-import { expect, test } from './quintray';
+import { expect, Quintray, test } from './quintray';
+import { bringToFront, minimise, restore } from './windows';
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -87,4 +88,26 @@ test('nothing at all is drawn 5 seconds after the window loses focus', async ({ 
   expect(after.air.moving).toBe(false);
   expect(after.air.frames).toBe(before.air.frames);
   expect(after.house.frames).toBe(before.house.frames);
+});
+
+test('a minimised window rests, and goes on when it is back', async () => {
+  // Without the pretended focus, because that also makes the page believe that it is seen.
+  const app = await Quintray.open({ settings: { welcomed: true } });
+  const { page } = app;
+  bringToFront(app);
+  await app.houseAtRest();
+  expect((await app.stats()).air.moving).toBe(true);
+  minimise(app);
+  await pause(5000);
+  const before = await app.stats();
+  await pause(3000);
+  const after = await app.stats();
+  expect(after.air.frames).toBe(before.air.frames);
+  expect(after.house.frames).toBe(before.house.frames);
+  restore(app);
+  bringToFront(app);
+  await expect.poll(async () => (await app.stats()).air.moving).toBe(true);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await app.close();
 });

@@ -54,6 +54,19 @@ describe('the house', () => {
     }
   });
 
+  // Each frame takes time away from the encoder, which shares the chip and the memory.
+  it('has a file in the machine and rests again within 1.8 seconds', () => {
+    const house = houseSprings();
+    const card = house.cards[0];
+    if (!card) throw new Error('the belt has no space');
+    Object.assign(card.x, { x: -0.4, target: 0 });
+    Object.assign(card.z, { x: 0.35, target: 0.1 });
+    house.turn.target += Math.PI * 2;
+    house.rooms.convert.glow.v = 4;
+    house.squash.v = 1.4;
+    expect(secondsToRest(house.springs)).toBeLessThan(1.8);
+  });
+
   it('comes to rest when everything is pushed at once', () => {
     const house = houseSprings();
     for (const [, spring] of house.named()) {

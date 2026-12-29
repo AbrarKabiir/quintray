@@ -6,8 +6,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use quintray_core::session::data_folder;
 use tauri::window::Color;
 use tauri::{
-    AppHandle, DragDropEvent, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
+    AppHandle, DragDropEvent, Manager, PhysicalSize, RunEvent, Webview, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, Window, WindowEvent,
 };
 use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::UISettings;
@@ -72,7 +72,10 @@ pub fn run() -> tauri::Result<()> {
             }
             WindowEvent::CloseRequested { api, .. } if !window.state::<Desk>().may_close() => {
                 api.prevent_close();
+                // The page has a question now. It can be closed from the taskbar too.
+                come_forward(window.app_handle());
             }
+            WindowEvent::Resized(size) => rest_while_minimised(window, *size),
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
@@ -110,6 +113,18 @@ fn come_forward(app: &AppHandle) {
         // If Windows refuses, the button in the taskbar still leads to it.
         let _ = window.unminimize();
         let _ = window.set_focus();
+    }
+}
+
+/// Windows gives a minimised window no size, and WebView2 does not notice by itself: the page would
+/// think that somebody looks at it, and let it snow.
+fn rest_while_minimised(window: &Window, size: PhysicalSize<u32>) {
+    if let Some(page) = window.app_handle().get_webview_window("main") {
+        let page: &Webview = page.as_ref();
+        let _ = match (size.width, size.height) {
+            (0, 0) => page.hide(),
+            _ => page.show(),
+        };
     }
 }
 

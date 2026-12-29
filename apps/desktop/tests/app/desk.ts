@@ -50,16 +50,22 @@ export class Desk {
     return this.keep(name);
   }
 
+  video = (name: string, seconds: number) =>
+    this.make(name, `s=1280x720:r=30:d=${seconds}`, ['-preset', 'ultrafast']);
+
+  /** As old cameras made them, but in Full HD. The pictures have to be packed again. */
+  old = (name: string, seconds: number) =>
+    this.make(name, `s=1920x1080:r=30:d=${seconds}`, ['-c:v', 'mpeg4', '-q:v', '4']);
+
   /** Made once and kept in `target`, because it takes longer than most tests. */
-  video(name: string, seconds: number): string {
-    const kept = path.join(MADE, `${seconds}-${name}`);
+  private make(name: string, size: string, pack: string[]): string {
+    const kept = path.join(MADE, `${size.replace(/\W/g, '-')}-${name}`);
     if (!existsSync(kept)) {
       mkdirSync(MADE, { recursive: true });
-      const source = `testsrc2=s=1280x720:r=30:d=${seconds}`;
-      const pack = ['-preset', 'ultrafast', '-pix_fmt', 'yuv420p'];
       const half = path.join(MADE, `half-${name}`);
       execFileSync(path.join(ENGINES, 'ffmpeg/ffmpeg.exe'), [
-        ...['-v', 'error', '-y', '-f', 'lavfi', '-i', source, ...pack, half],
+        ...['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=${size}`],
+        ...[...pack, '-pix_fmt', 'yuv420p', half],
       ]);
       renameSync(half, kept);
     }
