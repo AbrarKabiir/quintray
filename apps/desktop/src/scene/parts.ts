@@ -1,0 +1,57 @@
+import { type BufferGeometry, CircleGeometry, PlaneGeometry } from 'three';
+import { Kit, type Triple } from './kit';
+import { ground, summer, winter } from './outside';
+import { CARD, card, convertRoom, GEARS, gear } from './rooms/convert';
+import { documentsRoom } from './rooms/documents';
+import { findRoom } from './rooms/find';
+import { shareRoom } from './rooms/share';
+import { studyRoom } from './rooms/study';
+import type { Tool } from './seasons';
+import { shell } from './shell';
+
+/** How many files the belt can hold: three waiting, one in the machine and three finished. */
+export const BELT_SPACES = 7;
+
+export const ROOM_SHAPES: Record<Tool, () => BufferGeometry> = {
+  convert: convertRoom,
+  documents: documentsRoom,
+  share: shareRoom,
+  find: findRoom,
+  study: studyRoom,
+};
+
+/** The glowing face of the machine, with two arrows drawn on it. */
+export const DIAL: { radius: number; at: Triple } = { radius: 0.158, at: [0, 0.69, 0.352] };
+
+export const cardFace = () => new PlaneGeometry(CARD.width - 0.03, CARD.height - 0.03);
+export const dialFace = () => new CircleGeometry(DIAL.radius, 40);
+
+export interface Part {
+  name: string;
+  shape: BufferGeometry;
+  castsShadow: boolean;
+  /** How many of them can be on screen at once. Each one is a draw call. */
+  copies: number;
+}
+
+/** Everything the house can draw at the same moment. The tests hold this against the budget. */
+export function partsOfTheHouse(): Part[] {
+  const part = (name: string, shape: BufferGeometry, castsShadow = true, copies = 1): Part => ({
+    name,
+    shape,
+    castsShadow,
+    copies,
+  });
+  const plain = (shape: BufferGeometry) => new Kit(1).add(shape, '#ffffff').build();
+  return [
+    part('ground', plain(ground()), false),
+    part('shell', shell()),
+    part('winter', winter()),
+    part('summer', summer()),
+    ...Object.entries(ROOM_SHAPES).map(([tool, build]) => part(`${tool} room`, build())),
+    ...GEARS.map((g) => part(`gear with ${g.teeth} teeth`, gear(g))),
+    part('dial', plain(dialFace()), false),
+    part('card', card(), true, BELT_SPACES),
+    part('card face', plain(cardFace()), false, BELT_SPACES),
+  ];
+}

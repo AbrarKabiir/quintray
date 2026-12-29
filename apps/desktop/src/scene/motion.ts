@@ -1,0 +1,104 @@
+import { BELT_SPACES } from './parts';
+import { TOOLS, type Tool } from './seasons';
+import { type Spring, Springs } from './springs';
+
+/** Everything that can move in the house, and nothing else. The numbers come from the preview. */
+
+export interface RoomSprings {
+  /** 0 in the house, 1 slid out like a tray. */
+  out: Spring;
+  /** 1 while the pointer is over it. */
+  hover: Spring;
+  /** How bright its lamp is. */
+  glow: Spring;
+}
+
+export interface CardSprings {
+  x: Spring;
+  z: Spring;
+  /** 0 when the space on the belt is empty. */
+  size: Spring;
+}
+
+export interface HouseSprings {
+  springs: Springs;
+  rooms: Record<Tool, RoomSprings>;
+  cards: CardSprings[];
+  /** The gears and the arrows on the machine. */
+  turn: Spring;
+  /** The angle of the whole house. */
+  angle: Spring;
+  /** Where the pointer is, from -1 to 1. The house leans towards it a little. */
+  pointerX: Spring;
+  pointerY: Spring;
+  /** The house gives way a little when something lands in it. */
+  squash: Spring;
+  hop: Spring;
+  /** The camera comes in once at the start. */
+  arrive: Spring;
+  /** 0 is the last light, 1 is the new one. */
+  light: Spring;
+  /** 0 is winter, 1 is summer. */
+  season: Spring;
+  named(): Generator<[string, Spring]>;
+}
+
+export const LAMP_RESTING = 0.42;
+
+export function houseSprings(): HouseSprings {
+  const springs = new Springs();
+  const room = (): RoomSprings => ({
+    out: springs.add(0, 26, 9),
+    hover: springs.add(0, 70, 14),
+    glow: springs.add(LAMP_RESTING, 18, 7),
+  });
+  const house = {
+    springs,
+    rooms: {
+      convert: room(),
+      documents: room(),
+      share: room(),
+      find: room(),
+      study: room(),
+    },
+    cards: Array.from({ length: BELT_SPACES }, () => ({
+      x: springs.add(-1.1, 24, 8.6),
+      z: springs.add(0.35, 24, 8.6),
+      size: springs.add(0, 30, 9),
+    })),
+    turn: springs.add(0, 16, 7),
+    angle: springs.add(0.3, 20, 8.5),
+    pointerX: springs.add(0, 22, 9),
+    pointerY: springs.add(0, 22, 9),
+    squash: springs.add(0, 90, 12),
+    hop: springs.add(0, 60, 10),
+    arrive: springs.add(1, 3.2, 3.4),
+    light: springs.add(1, 9, 6),
+    season: springs.add(0, 7, 5.6),
+  };
+  return {
+    ...house,
+    *named() {
+      for (const tool of TOOLS) {
+        for (const [name, spring] of Object.entries(house.rooms[tool])) {
+          yield [`${tool} ${name}`, spring];
+        }
+      }
+      for (const [i, card] of house.cards.entries()) {
+        for (const [name, spring] of Object.entries(card)) yield [`card ${i} ${name}`, spring];
+      }
+      const { turn, angle, pointerX, pointerY, squash, hop, arrive, light, season } = house;
+      yield* Object.entries({
+        turn,
+        angle,
+        pointerX,
+        pointerY,
+        squash,
+        hop,
+        arrive,
+        light,
+        season,
+      });
+    },
+  };
+}

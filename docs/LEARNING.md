@@ -11,3 +11,13 @@ Quintray has three: `quintray-core` (a library), `quintray-cli` (a program) and 
 - See: `Cargo.toml` at the top, and the three `Cargo.toml` files it names.
 - Likely question: "Why split a project into crates?" Boundaries the compiler enforces, code shared by two programs, and faster rebuilds, because only the crates that changed are compiled again.
 - Follow-up: "What is the difference between a crate and a module?" Modules divide the inside of one crate. Crates are compiled and versioned separately.
+
+## 1b. No Rust here: a spring instead of a timer
+
+The house moves on springs. Each frame a spring gets a pull towards its target and a brake against its speed, and both are turned into a new speed and place. That is a small physics simulation, not an animation with a fixed length, so a new target in the middle of a movement never makes it jump.
+
+What matters for this app is that it ends. When speed and distance are both smaller than a pixel, the spring is set to its target and says it is done. When every spring is done, no frame is drawn.
+
+- See: `apps/desktop/src/scene/springs.ts`, and the test that pushes every spring and waits for it to rest.
+- Likely question: "Why cap the time step?" After a pause the next frame may be 30 s late. One huge step would throw the spring far past its target, and it could grow without end.
+- Follow-up: "Why build the shapes once and merge them?" Each mesh is one call to the graphics chip, and calls cost more than triangles. A room has over a hundred shapes and one call.
