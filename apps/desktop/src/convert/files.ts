@@ -304,6 +304,16 @@ export function nextButton(row: Row): NextButton | null {
   }
 }
 
+// ---- the notes ----
+
+/** Which sound the news deserves. A failure has none: the words say enough. */
+export function noteFor(before: readonly Row[], rows: readonly Row[]): 'one' | 'two' | null {
+  if (phase(before) !== 'busy' || !rows.some(passed)) return null;
+  if (phase(rows) !== 'busy') return 'two';
+  const had = new Set(before.filter(passed).map((row) => row.key));
+  return rows.some((row) => passed(row) && !had.has(row.key)) ? 'one' : null;
+}
+
 // ---- the house ----
 
 const ON_BELT: Record<Row['state']['is'], BeltFile['state']> = {

@@ -3,6 +3,7 @@ import type { Core } from '../core/core';
 import { EngineList } from '../engines/EngineList';
 import { useEngines } from '../engines/useEngines';
 import { Panel } from '../panel/Panel';
+import { Switch } from '../panel/Switch';
 import type { Season } from '../scene/seasons';
 import type { Choices } from './useSettings';
 
@@ -85,6 +86,25 @@ export function SettingsPanel({ core, choices, onSeason, onEngine, back, onBack 
           ))}
         </div>
       </fieldset>
+      <Switch
+        name="Sound"
+        about="Wind outside, and a soft note when a file is ready."
+        on={settings.sound}
+        onSwitch={(sound) => change({ sound })}
+      />
+      {settings.sound && (
+        <label className="volume">
+          Volume
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={settings.volume}
+            onChange={(event) => change({ volume: event.target.valueAsNumber })}
+          />
+        </label>
+      )}
       <h3>Engines and licences</h3>
       <EngineList engines={engines} licences onEngine={onEngine} />
       <p className="licence">

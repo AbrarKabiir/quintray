@@ -12,6 +12,7 @@ import {
   hear,
   mainAction,
   nextButton,
+  noteFor,
   phase,
   type Row,
   rowText,
@@ -241,6 +242,28 @@ describe('what is read aloud', () => {
   it('leaves progress and the last file to the title', () => {
     expect(aloud(busy, busy)).toBe('');
     expect(aloud([inState(a, { is: 'checking' })], [inState(a, done)])).toBe('');
+  });
+});
+
+describe('which note is heard', () => {
+  const [a, b] = rows('a.heic', 'b.mkv') as [Row, Row];
+  const works = (row: Row) => inState(row, { is: 'checking' });
+
+  it('is one for a file that passed, and two for the end', () => {
+    expect(noteFor([works(a), works(b)], [inState(a, done), works(b)])).toBe('one');
+    expect(noteFor([inState(a, done), works(b)], [inState(a, done), inState(b, done)])).toBe('two');
+    // One of them is ready, so the end is still good news.
+    expect(noteFor([inState(a, done), works(b)], [inState(a, done), inState(b, failed)])).toBe(
+      'two',
+    );
+  });
+
+  it('is none when there is nothing to be glad about', () => {
+    expect(noteFor([works(a), works(b)], [inState(a, failed), works(b)])).toBe(null);
+    expect(noteFor([works(a)], [inState(a, failed)])).toBe(null);
+    expect(noteFor([works(a)], [inState(a, { is: 'cancelled' })])).toBe(null);
+    expect(noteFor([inState(a, done)], [])).toBe(null);
+    expect(noteFor([], [a])).toBe(null);
   });
 });
 

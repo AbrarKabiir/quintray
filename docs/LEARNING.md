@@ -196,3 +196,13 @@ The season can be changed in the header, in the Settings and in the Ctrl K box. 
 - Dates: "Yesterday" is not "24 hours ago". The code compares midnights and rounds, because a day has 23 or 25 hours when the clocks change.
 - `memo` compares properties with `===`. I passed a new arrow function to each row on every render, so all 500 rows were drawn again for each piece of news. `useCallback` keeps the function the same. A test counts the rows now: before 1000, after 2 (React draws twice in development).
 - One test reads the table "Every screen" in `docs/DESIGN.md` and fails when a state in it has no picture in both seasons. Documents get old because nothing breaks when they are wrong. This one breaks.
+
+## 18. Sound as a graph, and testing something you cannot see
+
+The Web Audio API connects small parts: a source of noise, a filter that takes the high parts away, a gain that makes it louder or softer, the loudspeaker. The wind is 6 seconds of noise in a loop. Its strength changes on a second thread, which the browser runs for sound only, so a busy window never makes it stutter.
+
+- A sound that ends in the middle of a wave makes a click, and so does a loop whose end does not fit its start. The first samples are blended with what follows the end.
+- Quiet is not the same as off. A running audio context computes silence 48,000 times a second. When the wind has faded out, the context is suspended. A note wakes it for 2.5 seconds.
+- `OfflineAudioContext` renders the same graph into memory, faster than real time and without a loudspeaker. So a test can measure what nobody listens to: how loud it gets, whether it jumps from one sample to the next, whether summer is lighter than winter.
+- Likely question: "Why does my page not play sound at first?" Browsers start sound only after a click or a key. If sound was on last time, Quintray waits for the first touch.
+- Every screen test now also fails when the page writes an error to the console. That found a promise that nobody handled: the context was closed while it was still starting.

@@ -14,6 +14,8 @@ export const stats = {
   },
   /** How many rows of the list have been drawn. */
   rows: 0,
+  /** `wind` is where its strength is going. */
+  sound: { state: 'none', wind: 0, notes: [] as string[] },
   air: { frames: 0, scriptMs: 0, count: 0, kind: '', moving: false },
 };
 

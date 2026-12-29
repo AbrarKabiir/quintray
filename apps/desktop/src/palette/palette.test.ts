@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { commands, search } from './commands';
 
-const found = (typed: string) => search(commands('winter'), typed).map((c) => c.name);
+const found = (typed: string) => search(commands('winter', false), typed).map((c) => c.name);
 
 describe('the Ctrl K box', () => {
   it('suggests the most likely things first', () => {
@@ -37,7 +37,7 @@ describe('the Ctrl K box', () => {
   });
 
   it('knows what comes later, and says when', () => {
-    const [first] = search(commands('winter'), 'pdf');
+    const [first] = search(commands('winter', false), 'pdf');
     expect(first?.name).toBe('Join, split and shrink PDFs');
     expect(first?.side).toBe('Comes in 0.2');
     expect(first?.does).toEqual({ is: 'open', tool: 'documents' });
@@ -45,7 +45,7 @@ describe('the Ctrl K box', () => {
   });
 
   it('offers the other season', () => {
-    const [season] = search(commands('summer'), 'winter');
+    const [season] = search(commands('summer', false), 'winter');
     expect(season?.does).toEqual({ is: 'season', season: 'winter' });
   });
 
@@ -54,6 +54,12 @@ describe('the Ctrl K box', () => {
     expect(found('hist')[0]).toBe('See past jobs');
     expect(found('folder')).toContain('Open the settings');
     expect(found('licence')).toContain('Open the settings');
+  });
+
+  it('turns the sound on, or off when it is on', () => {
+    expect(found('sound on')).toContain('Turn the sound on');
+    const [off] = search(commands('winter', true), 'mute');
+    expect(off?.does).toEqual({ is: 'sound', on: false });
   });
 
   it('is honest when nothing matches', () => {

@@ -54,6 +54,10 @@ export interface Settings {
   season: Season;
   /** Where new files go. `null` means next to each original. */
   folder: string | null;
+  /** Off until asked for. */
+  sound: boolean;
+  /** From 0 to 1. */
+  volume: number;
   /** The first page has been seen. */
   welcomed: boolean;
 }

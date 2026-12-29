@@ -7,14 +7,22 @@ export const SIZES = {
   large: { width: 1920, height: 1080 },
 } as const;
 
-/** Opens the page with everything at rest, so that two pictures of it are equal. */
+/** Opens the page with everything at rest, so that two pictures of it are equal. No error is let pass. */
 export const test = base.extend<{ still: undefined }>({
   still: [
     async ({ page }, use) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       // Always the same evening.
       await page.clock.setFixedTime(new Date('2026-12-29T19:30:00'));
+      const wrong: string[] = [];
+      page.on('pageerror', (error) => wrong.push(String(error)));
+      page.on(
+        'console',
+        (message) =>
+          message.type() === 'error' && wrong.push(`${message.text()} ${message.location().url}`),
+      );
       await use(undefined);
+      expect(wrong, 'errors in the console').toEqual([]);
     },
     { auto: true },
   ],

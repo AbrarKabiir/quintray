@@ -21,6 +21,7 @@ import { Skies } from './shell/Skies';
 import { ToolName } from './shell/ToolName';
 import { usePanelWidth } from './shell/usePanelWidth';
 import { useStill } from './shell/useStill';
+import { useSound } from './sound/useSound';
 import { TOOL_NAMES } from './words';
 
 // The controls come first. The house may arrive after them, never before.
@@ -48,6 +49,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
   // Always the same function, or every row of the list would be drawn again at each piece of news.
   const toEngine = useCallback(() => setAside('engine'), []);
   const setSeason = (next: Season) => change({ season: next });
+  const setSound = (sound: boolean) => change({ sound });
 
   // Files can be dropped or pasted in every room. Their own room opens.
   const convert = useConvert(
@@ -57,6 +59,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     useCallback((folder: string) => change({ folder }), [change]),
   );
   const files = useBelt(convert.rows);
+  useSound(settings, convert.busy, convert.rows);
 
   useEffect(() => {
     if (aside !== 'first-run' && !settings.welcomed) change({ welcomed: true });
@@ -77,6 +80,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
   const carryOut = (does: Does) => {
     setAsking(false);
     if (does.is === 'season') return setSeason(does.season);
+    if (does.is === 'sound') return setSound(does.on);
     if (does.is === 'convert') convert.does.want(does.kind, does.to);
     else if (does.is === 'aside') setAside(does.aside);
     else open(does.tool);
@@ -128,7 +132,13 @@ export function App({ core, start }: { core: Core; start: Start }) {
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion={still ? 'always' : 'never'} skipAnimations={still}>
         <div className={look.filter(Boolean).join(' ')}>
-          <Header season={season} onSeason={setSeason} onAsk={() => setAsking(true)} />
+          <Header
+            season={season}
+            onSeason={setSeason}
+            onAsk={() => setAsking(true)}
+            sound={settings.sound}
+            onSound={setSound}
+          />
           <Skies tool={tool} season={season} />
           <ToolName name={TOOL_NAMES[tool]} panel={panel} />
           <Air kind={airOf(tool, season)} busy={convert.busy} still={still} chimney={chimney} />
@@ -151,7 +161,14 @@ export function App({ core, start }: { core: Core; start: Start }) {
             <Menu tool={tool} onOpen={open} />
           </div>
           {page()}
-          {asking && <Palette season={season} onDo={carryOut} onClose={() => setAsking(false)} />}
+          {asking && (
+            <Palette
+              season={season}
+              sound={settings.sound}
+              onDo={carryOut}
+              onClose={() => setAsking(false)}
+            />
+          )}
         </div>
       </MotionConfig>
     </LazyMotion>

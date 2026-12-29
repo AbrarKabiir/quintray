@@ -13,7 +13,7 @@ async function settings(page: Page, query = ''): Promise<void> {
 
 for (const season of ['winter', 'summer']) {
   test(`settings in ${season} look as they did`, async ({ page }) => {
-    await settings(page, `season=${season}`);
+    await settings(page, `sound&season=${season}`);
     await look(page, `settings-${season}`);
   });
 }

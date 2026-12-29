@@ -190,6 +190,11 @@ button {
   opacity: 0.85;
 }
 
+.pill[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--ink);
+}
+
 .seasons {
   display: flex;
   gap: 2px;
@@ -300,6 +305,7 @@ button {
   border-color: rgb(28 35 52 / 0.45);
 }
 
+.bright .pill[aria-pressed="true"],
 .bright .seasons button[aria-pressed="true"],
 .bright .menu button[aria-current="true"] {
   background: var(--ink);

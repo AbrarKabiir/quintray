@@ -216,6 +216,21 @@
   grid-template-columns: 1fr 1fr;
 }
 
+.volume {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding-bottom: 8px;
+  font-weight: 600;
+}
+
+.volume input {
+  height: 44px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
 .folder {
   padding-left: 32px;
 }

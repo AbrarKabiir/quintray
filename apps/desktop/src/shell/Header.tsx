@@ -6,15 +6,20 @@ interface Props {
   season: Season;
   onSeason: (season: Season) => void;
   onAsk: () => void;
+  sound: boolean;
+  onSound: (on: boolean) => void;
 }
 
-export function Header({ season, onSeason, onAsk }: Props) {
+export function Header({ season, onSeason, onAsk, sound, onSound }: Props) {
   return (
     <header className="header">
       <span className="name">Quintray</span>
       <span className="greeting">{greeting(new Date())}</span>
       <button type="button" className="pill" aria-haspopup="dialog" onClick={onAsk}>
         Do something <kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" className="pill" aria-pressed={sound} onClick={() => onSound(!sound)}>
+        Sound
       </button>
       <SeasonButtons season={season} onChange={onSeason} />
     </header>

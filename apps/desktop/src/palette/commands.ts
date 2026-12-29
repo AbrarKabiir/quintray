@@ -8,6 +8,7 @@ export type Does =
   /** Files of this kind should become that. */
   | { is: 'convert'; kind: Kind; to: Format }
   | { is: 'season'; season: Season }
+  | { is: 'sound'; on: boolean }
   | { is: 'aside'; aside: 'history' | 'settings' };
 
 export interface Command {
@@ -66,7 +67,7 @@ const LATER = (Object.keys(COMING) as (keyof typeof COMING)[]).flatMap((tool) =>
 );
 
 /** Everything the app can be asked for, the most likely first. */
-export function commands(season: Season): Command[] {
+export function commands(season: Season, sound: boolean): Command[] {
   const other = season === 'winter' ? 'summer' : 'winter';
   return [
     ...LIKELY,
@@ -78,10 +79,16 @@ export function commands(season: Season): Command[] {
     {
       name: 'Open the settings',
       side: 'Settings',
-      also: 'choose save folder engines licences version',
+      also: 'choose save folder engines licences version volume',
       does: { is: 'aside', aside: 'settings' },
     },
     { name: `Switch to ${other}`, side: '', does: { is: 'season', season: other } },
+    {
+      name: `Turn the sound ${sound ? 'off' : 'on'}`,
+      side: '',
+      also: 'wind notes volume mute quiet',
+      does: { is: 'sound', on: !sound },
+    },
     ...OTHERS,
     ...LATER,
   ];

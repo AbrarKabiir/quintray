@@ -4,6 +4,7 @@ import { type Command, commands, type Does, search } from './commands';
 
 interface Props {
   season: Season;
+  sound: boolean;
   onDo: (does: Does) => void;
   onClose: () => void;
 }
@@ -12,11 +13,11 @@ const SHOWN = 6;
 const id = (index: number) => `option-${index}`;
 
 /** "Do something": type what you want instead of looking for it. */
-export function Palette({ season, onDo, onClose }: Props) {
+export function Palette({ season, sound, onDo, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
-  const hits = search(commands(season), typed).slice(0, SHOWN);
+  const hits = search(commands(season, sound), typed).slice(0, SHOWN);
 
   // Closing it, and not only taking it away, gives the focus back to where it was.
   useLayoutEffect(() => {

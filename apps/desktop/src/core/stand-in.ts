@@ -111,6 +111,8 @@ export const standIn: Core = {
     settings: {
       season: asked.get('season') === 'summer' ? 'summer' : 'winter',
       folder: asked.get('folder'),
+      sound: asked.has('sound'),
+      volume: 0.6,
       welcomed: !asked.has('first-run'),
     },
   }),
