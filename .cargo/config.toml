@@ -1,0 +1,4 @@
+# Where `scripts/get-engines.ps1` puts the engines on the build PC. A finished program looks in the
+# `engines` folder next to itself instead.
+[env]
+QUINTRAY_ENGINES = { value = "../tools/engines", relative = true }

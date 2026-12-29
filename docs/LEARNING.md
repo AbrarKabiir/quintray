@@ -40,3 +40,11 @@ Two habits made these numbers worth something. The release build was measured, b
 
 - See: `apps/desktop/tests/measure/scene.spec.ts` and `docs/MEASUREMENTS.md`.
 - Likely question: "How do you keep an app from using power when nothing happens?" Do not run a loop that checks whether to draw. Ask for one frame when something changes, and ask again only while it is still moving.
+
+## 2. `Result`, and an error that is a value
+
+`Engines::version` returns `io::Result<String>`: either the version or the reason there is none. A missing `ffmpeg.exe` does not stop the program. It is a value that the caller has to look at, and later it becomes the "Missing engine" screen.
+
+- See: `crates/core/src/engines.rs`. The line with `.output()?` hands the error on, and `ok_or_else` turns "nothing found" into an error with a sentence.
+- Likely question: "When do you use `panic!` and when `Result`?" `Result` for anything that can go wrong in a correct program: a missing file, a full disk, bad input. `panic!` only for a bug in the program itself. This repository forbids `unwrap` and `expect` outside tests, and Clippy checks it.
+- Follow-up: "What is an enum with data?" `Result` is one: `Ok(T)` or `Err(E)`. You cannot read the value without saying what happens in the other case.

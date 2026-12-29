@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Placeholder: step 6 decides the rules together with their tests. -->
+<policymap>
+  <policy domain="delegate" rights="none" pattern="*"/>
+</policymap>

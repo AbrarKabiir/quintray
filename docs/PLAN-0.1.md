@@ -92,7 +92,7 @@ Every step starts with a failing test, ends with the five commands under "Verify
 
 ### Part B: the conversion core
 
-- [ ] **2. Engines and test files.** Fetch the engines and check their SHA-256. Generate every fixture by script, including a tiled HEIC and a locked video. `cargo test -p quintray-core --test fixtures`
+- [x] **2. Engines and test files.** Fetch the engines and check their SHA-256. Generate every fixture by script, including a tiled HEIC and a locked video. `cargo test -p quintray-core --test fixtures`
 - [ ] **3. Formats.** Recognise files by content. One table holds every pair the spec allows. `cargo test -p quintray-core formats`
 - [ ] **4. Safe saving.** `.partial` files, numbering, rename without replacing, long paths, read-only folders, too little space. `cargo test -p quintray-core output`
 - [ ] **5. Running an engine.** Arguments as a list, input opened read-only, progress, cancel, low priority, no engine left when Quintray is killed. `cargo test -p quintray-core process`
