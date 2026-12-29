@@ -102,12 +102,13 @@ export function groups(rows: readonly Row[]): Group[] {
     });
 }
 
+export function canBecome(row: Row, kind: Kind, to: Format): boolean {
+  const from = facts(row.file.format);
+  return from.kind === kind && from.targets.includes(to);
+}
+
 export function chooseAll(rows: readonly Row[], kind: Kind, to: Format): Row[] {
-  const can = (row: Row) => {
-    const from = facts(row.file.format);
-    return waits(row) && from.kind === kind && from.targets.includes(to);
-  };
-  return rows.map((row) => (can(row) ? { ...row, to } : row));
+  return rows.map((row) => (waits(row) && canBecome(row, kind, to) ? { ...row, to } : row));
 }
 
 /** "Smallest file" only changes how a video is packed. */

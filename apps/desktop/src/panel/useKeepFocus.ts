@@ -2,6 +2,12 @@ import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 const CONTROLS = 'button, select, input, summary';
 
+export const focusMain = () =>
+  document.querySelector<HTMLElement>('.panel .main')?.focus({ preventScroll: true });
+
+/** True when a panel went away with the focus in it. The next one takes it over. */
+let handedOver = false;
+
 /**
  * When the control with the focus disappears, the browser drops the focus and the next Tab starts
  * at the top of the window. Here it goes to what took the control's place instead.
@@ -23,12 +29,22 @@ export function useKeepFocus(area: RefObject<HTMLElement | null>): void {
   }, [area]);
 
   useLayoutEffect(() => {
+    const element = area.current;
+    if (handedOver) focusMain();
+    handedOver = false;
+    return () => {
+      handedOver = element?.contains(document.activeElement) ?? false;
+    };
+  }, [area]);
+
+  useLayoutEffect(() => {
     const was = last.current;
     if (!was || was.control.isConnected || document.activeElement !== document.body) return;
     const items = area.current?.querySelectorAll('li') ?? [];
     const item = was.item?.isConnected ? was.item : items[Math.min(was.row, items.length - 1)];
     const controls = (was.item && item?.querySelectorAll<HTMLElement>(CONTROLS)) || [];
     const next = controls[was.place] ?? controls[0];
-    (next ?? area.current?.querySelector<HTMLElement>('.main'))?.focus();
+    if (next) next.focus();
+    else focusMain();
   });
 }

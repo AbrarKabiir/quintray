@@ -176,3 +176,12 @@ A row in the list is never changed. `hear()` returns a new list in which only th
 - Likely question: "What is a race condition?" The result depends on which of two things comes first. My first plan was that Rust picks a number for each job and sends it back. Then "job 7 is done" could arrive before the window knew that 7 was its file. Now the window picks the number and sends it along, so there is no order that goes wrong. It is better to remove a race than to handle it.
 - Three small ones between a person and the screen: the second half of a double click on "Convert" must not hit "Stop", which appears in the same place. Enter held down must not either. And a click meant for "Stop" must not clear the list when the work ends in that moment. Each has a test.
 - The other side, in Rust: the list of formats exists once. `tests/same_formats.rs` compares the file the window uses with the enum in the core, and fails when they differ.
+
+## 16. Browser events travel, and a `<dialog>` that knows its job
+
+Enter in the Ctrl K box chose "Convert videos to MP4", and the conversion started at once, before anyone had looked at the list. One key press was used twice: a key event starts at the field and then travels up through its parents to `window` (it "bubbles"). The box handled it and closed. Then the panel's own listener on `window` saw the same event, found that nothing had the focus, and pressed the main button.
+
+- The box calls `event.preventDefault()`, which marks the event as used. The panel now looks at `event.defaultPrevented`. `stopPropagation()` would work too, but it hides the event from everybody, also from code that only wants to count key presses.
+- `<dialog>` with `showModal()` does what used to need a library: the rest of the page cannot be reached, Esc closes it, and `close()` gives the focus back to where it was.
+- Likely question: "What is event delegation?" One listener on a parent handles events from many children, because events bubble. React does this for the whole app with one listener on the root.
+- About tests: the picture tests passed although the header had a new button. I allowed 0.5% different pixels, and a button is less. A test that cannot fail tests nothing. With the limit at 100 pixels, one picture in three runs differed by a hair, and that was a real fault: the words in a select jumped by one pixel when the font arrived late. The app now waits for its fonts.

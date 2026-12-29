@@ -38,7 +38,7 @@ export async function look(page: Page, name: string): Promise<void> {
   );
   // JPEG, because the painted skies make a PNG ten times as large.
   const picture = await page.screenshot({ type: 'jpeg', quality: 72, animations: 'disabled' });
-  expect(picture).toMatchSnapshot(`${name}.jpg`, { threshold: 0.2, maxDiffPixelRatio: 0.005 });
+  expect(picture).toMatchSnapshot(`${name}.jpg`, { threshold: 0.2, maxDiffPixels: 100 });
 }
 
 export { expect };

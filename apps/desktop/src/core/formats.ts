@@ -4,6 +4,8 @@ import table from './formats.json';
 /** Written by `src-tauri/tests/same_formats.rs` from the list in Rust. Do not edit it here. */
 const FACTS = new Map(table.map((facts) => [facts.id as Format, facts as FormatFacts]));
 
+export const ALL: readonly Format[] = [...FACTS.keys()];
+
 export function facts(format: Format): FormatFacts {
   const found = FACTS.get(format);
   if (!found) throw new Error(`no such format: ${format}`);

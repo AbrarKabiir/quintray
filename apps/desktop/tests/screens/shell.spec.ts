@@ -131,3 +131,20 @@ test('a click while the house is being built is not forgotten', async ({ page })
     .poll(() => page.evaluate(() => Reflect.get(window, 'quintray').house.light))
     .toBe('find in winter');
 });
+
+test('nothing is drawn before our fonts are there, so no word jumps', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route('**/*.woff2', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/', { waitUntil: 'commit' });
+  await page.waitForFunction(() => document.fonts.size > 0);
+  await page.waitForTimeout(300);
+  await expect(page.locator('.panel')).toHaveCount(0);
+  release();
+  await expect(page.locator('.panel')).toBeVisible();
+});

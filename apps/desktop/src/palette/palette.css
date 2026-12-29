@@ -1,0 +1,73 @@
+.palette {
+  width: min(560px, calc(100vw - 32px));
+  margin-top: 16vh;
+  padding: 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 0 120px rgb(255 190 110 / 0.35);
+}
+
+.palette::backdrop {
+  background: rgb(7 13 30 / 0.6);
+}
+
+.palette input {
+  width: 100%;
+  min-height: 54px;
+  margin: 0 0 8px;
+  padding: 0 12px;
+  border: 1.5px solid #cdbb9c;
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 1.0625rem;
+}
+
+.palette input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.palette input::-webkit-search-cancel-button {
+  filter: grayscale(1) brightness(0.35);
+}
+
+.palette :focus-visible {
+  outline-color: var(--ink);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 4px 14px;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.option small {
+  flex: none;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.option:hover,
+.option[aria-selected="true"] {
+  background: var(--soft);
+}
+
+.palette .nothing {
+  margin: 0;
+  padding: 14px;
+}
+
+@media (max-height: 740px) {
+  .palette {
+    margin-top: 10vh;
+  }
+}

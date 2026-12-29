@@ -30,7 +30,8 @@ export function Panel({ view, title, aloud = title, intro, children, action }: P
   // Held down, it counts once: the button may say something else by then.
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter') return;
+      // The Ctrl K box may have used this key already.
+      if (event.key !== 'Enter' || event.defaultPrevented) return;
       if (event.repeat) event.preventDefault();
       else if (document.activeElement === document.body) {
         panel.current?.querySelector<HTMLElement>('.main:not(.stop)')?.click();

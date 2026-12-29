@@ -5,6 +5,7 @@ import {
   again,
   aloud,
   belt,
+  canBecome,
   choose,
   chooseAll,
   headline,
@@ -39,7 +40,7 @@ export function useConvert(core: Core, onBring: () => void) {
   }, []);
 
   const bring = useCallback(
-    async (paths: string[]) => {
+    async (paths: string[], wish?: { kind: Kind; to: Format }) => {
       if (paths.length === 0) return;
       onBring();
       // Only a slow drive takes long enough for a word about it.
@@ -49,7 +50,7 @@ export function useConvert(core: Core, onBring: () => void) {
       setLooking(0);
       const next = add(now.current, found);
       setLeftOut(next.leftOut);
-      change(next.rows, next.leftOut);
+      change(wish ? chooseAll(next.rows, wish.kind, wish.to) : next.rows, next.leftOut);
     },
     [core, change, onBring],
   );
@@ -92,7 +93,7 @@ export function useConvert(core: Core, onBring: () => void) {
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       if (event.target instanceof HTMLInputElement) return;
-      void core.paste().then(bring);
+      void core.paste().then((paths) => bring(paths));
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
@@ -100,7 +101,14 @@ export function useConvert(core: Core, onBring: () => void) {
 
   const does = useMemo(
     () => ({
-      chooseFiles: () => void core.chooseFiles().then(bring),
+      chooseFiles: () => void core.chooseFiles().then((paths) => bring(paths)),
+      /** Files that wait get this choice. If there are none, the person is asked for some. */
+      want: (kind: Kind, to: Format) => {
+        onBring();
+        const fits = (row: Row) => row.state.is === 'waiting' && canBecome(row, kind, to);
+        if (now.current.some(fits)) change(chooseAll(now.current, kind, to));
+        else void core.chooseFiles().then((paths) => bring(paths, { kind, to }));
+      },
       remove: (key: number) => change(remove(now.current, key)),
       choose: (key: number, to: Format) => change(choose(now.current, key, to)),
       chooseAll: (kind: Kind, to: Format) => change(chooseAll(now.current, kind, to)),
@@ -109,7 +117,7 @@ export function useConvert(core: Core, onBring: () => void) {
       stopAll: core.cancelAll,
       clear: () => change(NONE),
     }),
-    [core, bring, change],
+    [core, bring, change, onBring],
   );
   const startAll = () => void begin(start(now.current, smallest));
   const tryAgain = useCallback(
