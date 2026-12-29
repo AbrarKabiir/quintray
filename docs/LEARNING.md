@@ -66,3 +66,15 @@ Two habits made these numbers worth something. The release build was measured, b
 - See: `crates/core/src/output.rs`.
 - Likely question: "What is RAII?" A resource belongs to a value, and the end of that value frees it. A `File` closes the same way, and a `MutexGuard` unlocks.
 - Follow-up: "What does `unsafe` mean?" That the compiler cannot check a promise and the author makes it. `crates/core/src/sys.rs` calls Windows directly, and each block has a `SAFETY` comment with the promise. Everywhere else `unsafe` is an error.
+
+## 5. Threads, channels and `Arc`
+
+An engine writes to two pipes. If nobody empties one of them, it fills up and the engine waits for ever. So two threads read, and each sends what it reads through a channel to the one thread that decides.
+
+The threads share no data. Each piece of text is moved into the channel, and after `send` the sender cannot use it any more. That is how Rust rules out a data race: a value is either moved, or shared for reading only, or behind a lock.
+
+`Cancel` is the one shared thing. It is an `Arc<AtomicBool>`: `Arc` counts its owners across threads, and `AtomicBool` can be changed by several threads without a lock.
+
+- See: `listen`, `forward` and `Cancel` in `crates/core/src/process.rs`.
+- Likely question: "What are `Send` and `Sync`?" `Send` means a value may move to another thread. `Sync` means several threads may look at it at once. The compiler works both out by itself and refuses `thread::spawn` when they are missing.
+- Follow-up: "What does `move` do in `thread::spawn(move || ...)`?" The new thread can outlive this function, so it must own what it uses.

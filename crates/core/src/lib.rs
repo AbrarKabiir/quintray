@@ -3,6 +3,7 @@
 pub mod engines;
 pub mod formats;
 pub mod output;
+pub mod process;
 mod sys;
 
 /// The version shown in Settings and printed by `quintray --version`.

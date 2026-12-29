@@ -3,11 +3,20 @@
 
 use std::ffi::OsString;
 use std::io;
+use std::os::windows::io::{AsRawHandle, BorrowedHandle};
 use std::path::{Component, Path, Prefix};
+use std::time::Duration;
 
+use windows::Win32::Foundation::{FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, MOVEFILE_WRITE_THROUGH, MoveFileExW,
 };
+use windows::Win32::System::JobObjects::{
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject,
+};
+use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
 use windows::core::HSTRING;
 
 /// Renames a file inside its folder. If the new name is taken, this fails and changes nothing.
@@ -27,6 +36,47 @@ pub fn free_space(folder: &Path) -> io::Result<u64> {
     // SAFETY: the string ends with a zero, and `free` outlives the call.
     unsafe { GetDiskFreeSpaceExW(&folder, Some(&raw mut free), None, None) }?;
     Ok(free)
+}
+
+/// Puts this process into a job object that ends every process in it when its last handle closes.
+///
+/// The children of a process start in its job. The only handle is never closed by us, so Windows
+/// closes it when this process ends, for any reason.
+pub fn end_children_with_this_process() -> io::Result<()> {
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    let size = u32::try_from(size_of_val(&limits)).map_err(io::Error::other)?;
+    // SAFETY: `limits` has the type that this information class asks for, `size` is its length, and
+    // Windows copies it before the call returns.
+    unsafe {
+        let job = CreateJobObjectW(None, None)?;
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            (&raw const limits).cast(),
+            size,
+        )?;
+        AssignProcessToJobObject(job, GetCurrentProcess())?;
+    }
+    Ok(())
+}
+
+/// How long the processor has worked for a process so far.
+pub fn processor_time(process: BorrowedHandle<'_>) -> io::Result<Duration> {
+    let [mut created, mut ended, mut system, mut user] = [FILETIME::default(); 4];
+    // SAFETY: the handle is borrowed, so it is open, and the four places outlive the call.
+    unsafe {
+        GetProcessTimes(
+            HANDLE(process.as_raw_handle()),
+            &raw mut created,
+            &raw mut ended,
+            &raw mut system,
+            &raw mut user,
+        )
+    }?;
+    let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    // Windows counts in steps of 100 nanoseconds.
+    Ok(Duration::from_nanos((ticks(system) + ticks(user)) * 100))
 }
 
 /// Windows refuses paths over 260 characters unless they start with `\\?\`.

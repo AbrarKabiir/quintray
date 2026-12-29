@@ -9,6 +9,12 @@ license.workspace = true
 [lints]
 workspace = true
 
+# Only for tests. Cargo builds it with them and tells them where it is.
+[[bin]]
+name = "fake-engine"
+path = "fake-engine/main.rs"
+test = false
+
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true
@@ -16,7 +22,13 @@ thiserror.workspace = true
 # The version Tauri uses, so the Windows bindings are compiled once.
 [dependencies.windows]
 version = "0.62"
-features = ["Win32_Foundation", "Win32_Storage_FileSystem"]
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+]
 
 [dev-dependencies]
 proptest = "1.12"
