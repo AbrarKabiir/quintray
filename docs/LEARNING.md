@@ -108,3 +108,13 @@ So the messy names of another program stay in one file. The rest of the core see
 - See: the `probe` part of `crates/core/src/media.rs`.
 - Likely question: "Static or dynamic dispatch?" `impl FnMut(&str)` makes one copy of the function for each caller, which is fast. `&mut dyn FnMut(Stage)` is one function that looks up the right code at run time. Both are in this file.
 - Follow-up: "What does `?` do with the error type?" It calls `From::from` on the error. That is why an `io::Error` becomes a `Problem` without a word of code at the place where it happens.
+
+## 9. Changing something behind a shared reference
+
+Five jobs share one `Engines`. The test of the graphics chip takes half a second and must run once. `Arc<OnceLock<Option<Chip>>>` does that: the first caller of `get_or_init` runs the test, others wait for it, and everybody gets the same answer.
+
+`chip(&self)` takes a shared reference and still changes something. That is called interior mutability. The normal rule, "many readers or one writer", is not dropped. `OnceLock`, `Mutex` and `AtomicBool` keep it at run time.
+
+- See: `Engines::chip` in `crates/core/src/engines.rs`.
+- Likely question: "`Rc` or `Arc`?" Both count owners. `Arc` counts in a way that is safe across threads and costs a little more. The compiler refuses an `Rc` in another thread.
+- Follow-up: "What is the difference between `RefCell` and `Mutex`?" Both check the rule at run time. `RefCell` is for one thread and panics when the rule is broken. `Mutex` is for many and waits.

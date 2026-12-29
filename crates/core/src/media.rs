@@ -3,11 +3,12 @@
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
+use std::time::Duration;
 
 use serde::Deserialize;
 
 use crate::convert::{Job, Problem, Stage};
-use crate::engines::{Engine, Engines};
+use crate::engines::{Chip, Engine, Engines};
 use crate::formats::Format::{self, Avi, Flac, Gif, M4a, Mkv, Mov, Mp3, Mp4, Ogg, Wav, Webm};
 use crate::media_plan::{Codec, How, Media, Part, Plan, Stream, StreamKind, plans};
 use crate::output::check_space;
@@ -32,15 +33,31 @@ pub(crate) fn convert(job: &mut Job) -> Result<Vec<String>, Problem> {
         check_space(folder, if all { size } else { 1_000_000 })?;
     }
     let mut problem = Problem::NoPicture;
-    for plan in &plans {
-        match run(job, &media, plan).and_then(|faults| verify(job, &media, plan, faults)) {
+    for (plan, chip) in plans.iter().flat_map(|plan| makers(job.engines, plan)) {
+        let made = run(job, &media, plan, chip);
+        match made.and_then(|faults| verify(job, &media, plan, faults)) {
             Ok(notes) => return Ok(notes),
+            Err(e @ Problem::Stuck(_)) if chip.is_some() => {
+                job.engines.chip_hangs();
+                problem = e;
+            }
             // Another way to make the file may work. For all other problems it does not matter.
             Err(e @ (Problem::Refused(..) | Problem::CheckFailed(_))) => problem = e,
             Err(e) => return Err(e),
         }
     }
     Err(problem)
+}
+
+/// The graphics chip is fast, so it goes first. Software always works, and it packs better.
+fn makers<'a>(engines: &Engines, plan: &'a Plan) -> Vec<(&'a Plan, Option<Chip>)> {
+    let h264 = plan.parts.iter().any(|p| p.how == How::Encode(Codec::H264));
+    let chip = (h264 && !plan.smallest).then(|| engines.chip()).flatten();
+    let mut makers = vec![(plan, None)];
+    if chip.is_some() {
+        makers.insert(0, (plan, chip));
+    }
+    makers
 }
 
 /// AVI and WAV start with their size, and FFmpeg does not mind when it is wrong.
@@ -249,7 +266,8 @@ fn clock(text: &str) -> Option<f64> {
 /// What the engine complained about while it read the original.
 struct Faults(usize);
 
-fn run(job: &mut Job, media: &Media, plan: &Plan) -> Result<Faults, Problem> {
+fn run(job: &mut Job, media: &Media, plan: &Plan, chip: Option<Chip>) -> Result<Faults, Problem> {
+    let patience = Duration::from_secs(if chip.is_some() { 15 } else { 60 });
     let total = media.seconds.unwrap_or(0.0);
     let on_stage = &mut *job.on_stage;
     let mut before = 0.0;
@@ -259,9 +277,10 @@ fn run(job: &mut Job, media: &Media, plan: &Plan) -> Result<Faults, Problem> {
         .args(["-v", "repeat+level+warning", "-nostdin", "-y"])
         .args(["-progress", "pipe:1", "-stats_period", "0.25"])
         .args(open(job.from))
-        .args(arguments(media, plan, job.to))
+        .args(arguments(media, plan, job.to, chip))
         .args(["-f", muxer(job.to)])
         .args([file(job.output)])
+        .patience(patience)
         .input(job.input)
         .lines(job.cancel, |line| {
             let done = line
@@ -327,7 +346,7 @@ fn cannot_read(log: &str) -> bool {
     })
 }
 
-fn arguments(media: &Media, plan: &Plan, to: Format) -> Vec<String> {
+fn arguments(media: &Media, plan: &Plan, to: Format, chip: Option<Chip>) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     let mut add = |list: &[&str]| args.extend(list.iter().map(|a| (*a).to_owned()));
     if let Some(sound) = media.streams.iter().find(|s| s.kind == StreamKind::Sound)
@@ -365,16 +384,31 @@ fn arguments(media: &Media, plan: &Plan, to: Format) -> Vec<String> {
                 }
             }
             How::Encode(codec) => {
-                add(&[&option("c"), encoder(codec)]);
+                add(&[&option("c"), encoder(codec, chip)]);
                 if part.kind == StreamKind::Video {
                     add(&[&option("filter"), &picture_filter(stream, false)]);
                 }
                 let per_channel = |kbit: u32| format!("{}k", kbit * stream.channels.clamp(1, 6));
                 match codec {
-                    Codec::H264 => add(&[&option("crf"), "23", &option("preset"), "medium"]),
+                    Codec::H264 => match chip {
+                        Some(Chip::Intel) => add(&[&option("global_quality"), "23"]),
+                        Some(Chip::Nvidia) => add(&[&option("cq"), "23", &option("b"), "0"]),
+                        Some(Chip::Amd) => {
+                            add(&[&option("rc"), "cqp", &option("qp_i"), "22"]);
+                            add(&[&option("qp_p"), "24"]);
+                        }
+                        None if plan.smallest => {
+                            add(&[&option("crf"), "28", &option("preset"), "slow"]);
+                        }
+                        None => add(&[&option("crf"), "23", &option("preset"), "medium"]),
+                    },
                     Codec::Vp9 => {
-                        add(&[&option("crf"), "30", &option("b"), "0"]);
-                        add(&[&option("deadline"), "realtime", &option("cpu-used"), "5"]);
+                        let (crf, deadline, speed) = match plan.smallest {
+                            true => ("38", "good", "4"),
+                            false => ("30", "realtime", "5"),
+                        };
+                        add(&[&option("crf"), crf, &option("b"), "0"]);
+                        add(&[&option("deadline"), deadline, &option("cpu-used"), speed]);
                         add(&[&option("row-mt"), "1", &option("tile-columns"), "2"]);
                     }
                     Codec::Aac => add(&[&option("b"), &per_channel(96)]),
@@ -408,9 +442,9 @@ fn arguments(media: &Media, plan: &Plan, to: Format) -> Vec<String> {
     args
 }
 
-fn encoder(codec: Codec) -> &'static str {
+fn encoder(codec: Codec, chip: Option<Chip>) -> &'static str {
     match codec {
-        Codec::H264 => "libx264",
+        Codec::H264 => chip.map_or("libx264", Chip::encoder),
         Codec::Vp9 => "libvpx-vp9",
         Codec::Mp3 => "libmp3lame",
         Codec::Vorbis => "libvorbis",
@@ -491,6 +525,10 @@ fn verify(
         }
     }
     let mut notes = plan.notes.clone();
+    let size = |path| std::fs::metadata(path).map(|m| m.len());
+    if plan.smallest && size(job.output)? >= size(job.input).map_err(Problem::Input)? {
+        notes.push("This is not smaller than the original, which was already packed well.".into());
+    }
     if faults.0 > 0 {
         notes.push("A few moments of this file are damaged. The new file shows them too.".into());
     }

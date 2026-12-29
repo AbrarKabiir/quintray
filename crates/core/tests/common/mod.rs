@@ -95,19 +95,33 @@ impl Workplace {
         self.convert_until(input, to, &Cancel::default())
     }
 
-    /// Every conversion in every test passes here, so the two rules are checked each time: the
-    /// original has not changed, and the engine has left nothing behind.
+    pub fn convert_smallest(&self, input: &Path, to: Format) -> Result<Done, Problem> {
+        self.job(input, to, true, &Cancel::default())
+    }
+
     pub fn convert_until(
         &self,
         input: &Path,
         to: Format,
         cancel: &Cancel,
     ) -> Result<Done, Problem> {
+        self.job(input, to, false, cancel)
+    }
+
+    /// Every conversion in every test passes here, so the two rules are checked each time: the
+    /// original has not changed, and the engine has left nothing behind.
+    fn job(
+        &self,
+        input: &Path,
+        to: Format,
+        smallest: bool,
+        cancel: &Cancel,
+    ) -> Result<Done, Problem> {
         let request = Request {
             input: input.to_owned(),
             to,
             folder: self.folder().to_owned(),
-            smallest: false,
+            smallest,
         };
         let before = fs::read(input).ok();
         let result = convert(&self.engines, &request, cancel, &mut |_| {});

@@ -1,6 +1,9 @@
 //! Where the engines are. They are separate programs, so any of them can be missing.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 use std::{env, io};
 
 use crate::process::{Cancel, Run, RunError};
@@ -34,11 +37,43 @@ impl Engine {
     }
 }
 
+/// A graphics chip with a part that writes H.264.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chip {
+    Intel,
+    Nvidia,
+    Amd,
+}
+
+impl Chip {
+    /// Intel comes first, because in a laptop with two chips it is the one that saves power.
+    pub const ALL: [Chip; 3] = [Chip::Intel, Chip::Nvidia, Chip::Amd];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Chip::Intel => "Intel Quick Sync",
+            Chip::Nvidia => "NVIDIA NVENC",
+            Chip::Amd => "AMD AMF",
+        }
+    }
+
+    pub(crate) fn encoder(self) -> &'static str {
+        match self {
+            Chip::Intel => "h264_qsv",
+            Chip::Nvidia => "h264_nvenc",
+            Chip::Amd => "h264_amf",
+        }
+    }
+}
+
 /// The folder that holds the engines, and the one where they may leave things while they work.
+/// Every copy shares what was found out about the graphics chip.
 #[derive(Debug, Clone)]
 pub struct Engines {
     folder: PathBuf,
     scratch: PathBuf,
+    chip: Arc<OnceLock<Option<Chip>>>,
+    chip_hangs: Arc<AtomicBool>,
 }
 
 impl Engines {
@@ -56,7 +91,38 @@ impl Engines {
         Engines {
             folder: folder.into(),
             scratch: env::temp_dir(),
+            chip: Arc::default(),
+            chip_hangs: Arc::default(),
         }
+    }
+
+    /// Takes this chip without a test.
+    #[must_use]
+    pub fn with_chip(mut self, chip: Chip) -> Self {
+        self.chip = Arc::new(OnceLock::from(Some(chip)));
+        self
+    }
+
+    /// The chip that encodes on this PC. The first call lets each one encode a second of video.
+    pub fn chip(&self) -> Option<Chip> {
+        let passes = |chip: &Chip| {
+            self.run(Engine::Ffmpeg)
+                .args(["-v", "error", "-nostdin", "-f", "lavfi"])
+                .args(["-i", "testsrc2=s=1280x720:r=30:d=1,format=nv12"])
+                .args(["-c:v", chip.encoder(), "-f", "null", "-"])
+                .patience(Duration::from_secs(5))
+                .finish(&Cancel::default())
+                .is_ok()
+        };
+        if self.chip_hangs.load(Ordering::Relaxed) {
+            return None;
+        }
+        *self.chip.get_or_init(|| Chip::ALL.into_iter().find(passes))
+    }
+
+    /// The chip stopped in the middle of a job. It is not asked again until the next start.
+    pub(crate) fn chip_hangs(&self) {
+        self.chip_hangs.store(true, Ordering::Relaxed);
     }
 
     #[must_use]
