@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The house with one room open like a tray and its lamp lit. -->
+  <rect x="96" y="222" width="320" height="236" rx="14" fill="#a33d32"/>
+  <path d="M116 226 256 104l140 122v18H116z" fill="#a33d32"/>
+  <rect x="118" y="246" width="130" height="88" rx="6" fill="#46516e"/>
+  <rect x="264" y="246" width="130" height="88" rx="6" fill="#46516e"/>
+  <rect x="264" y="348" width="130" height="92" rx="6" fill="#46516e"/>
+  <rect x="330" y="96" width="42" height="92" fill="#8f4a3a"/>
+  <path d="M40 248 256 58l216 190" fill="none" stroke="#fbf3e4" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="62" y="342" width="204" height="122" rx="14" fill="#fff5e4"/>
+  <rect x="78" y="358" width="172" height="90" rx="8" fill="#ffb04d"/>
+  <circle cx="164" cy="403" r="25" fill="#fff5e4"/>
+</svg>

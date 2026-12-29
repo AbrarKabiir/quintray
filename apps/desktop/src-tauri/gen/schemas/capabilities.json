@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"The page may listen for events. It gets no file, shell or window permissions from Tauri.","local":true,"windows":["main"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}}

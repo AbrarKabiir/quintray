@@ -1,0 +1,10 @@
+[package]
+name = "quintray-core"
+description = "Quintray's job queue, engine adapters and verifiers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

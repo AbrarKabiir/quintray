@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/cli", "apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+quintray-core = { path = "crates/core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+# The version Tauri uses, so Windows bindings are compiled once.
+windows = "0.62"
+
+[workspace.lints.rust]
+# Calls into Windows live in one small module that opts out by name.
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+
+[profile.release]
+strip = true
+lto = "thin"
+
+# Line numbers in a backtrace are enough, and linking is much faster without the rest.
+[profile.dev]
+debug = "line-tables-only"
+
+# Decoders are far too slow without this, even in test builds.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
