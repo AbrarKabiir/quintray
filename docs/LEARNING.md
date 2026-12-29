@@ -88,3 +88,13 @@ The threads share no data. Each piece of text is moved into the channel, and aft
 - See: `Job` in `crates/core/src/convert.rs` and `Look` in `crates/core/src/look.rs`.
 - Likely question: "What does the borrow checker prevent?" Using memory after it is freed, and changing something while somebody else is reading it.
 - Follow-up: "Why does `bytes.get(4..8)?` appear everywhere?" The bytes come from a stranger's file. `get` returns `None` when the file is too short, and `?` passes that on. An index in brackets would stop the program.
+
+## 7. Iterators and closures
+
+`media.streams.iter().filter(|s| s.kind == Sound).find(|s| s.is_default)` reads like a sentence and makes no list on the way. An iterator does nothing until something asks for the next item, and the compiler turns the whole chain into one loop. That is what "zero-cost abstraction" means.
+
+The part between the bars is a closure: a function that can use the variables around it. `let mut add = |stream, how| parts.push(...)` borrows `parts`, so nobody else can touch `parts` while `add` is still in use.
+
+- See: `plan` in `crates/core/src/media_plan.rs`.
+- Likely question: "What is the difference between `iter`, `iter_mut` and `into_iter`?" They hand out shared references, changeable references, and the items themselves. The last one uses the collection up.
+- Follow-up: "Why is the decision apart from the work?" This file starts no program and reads no file, so its tests run in a hundredth of a second and can try every mix of streams.

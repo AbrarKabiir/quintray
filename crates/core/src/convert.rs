@@ -48,6 +48,12 @@ pub enum Problem {
     Input(io::Error),
     #[error("This file is damaged or cut off.")]
     Damaged(String),
+    #[error("This file is locked against copying, like a rented film.")]
+    Locked,
+    #[error("This video has no sound.")]
+    NoSound,
+    #[error("There is no moving picture in this file.")]
+    NoPicture,
     #[error("{0}")]
     Unsupported(&'static str),
     #[error("{} is missing or does not start.", .0.name())]

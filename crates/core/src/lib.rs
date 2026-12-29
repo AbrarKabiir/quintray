@@ -4,6 +4,7 @@ pub mod convert;
 pub mod engines;
 pub mod formats;
 mod look;
+pub mod media_plan;
 pub mod output;
 mod pictures;
 pub mod process;
