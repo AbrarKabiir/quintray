@@ -93,7 +93,7 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 - [x] **5. Join, split, order and turn.** Every page is compared with the page it came from. `cargo test -p quintray-core --test pages`
 - [x] **6. Shrink.** A result that is not smaller is not kept, and says so. `cargo test -p quintray-core --test shrink`
 - [x] **7. Pictures to PDF.** HEIC too. Colours, turn and order survive. `cargo test -p quintray-core --test picture_pdf`
-- [ ] **8. PDF to pictures.** PNG or JPG. `cargo test -p quintray-core --test pdf_pictures`
+- [x] **8. PDF to pictures.** PNG or JPG. `cargo test -p quintray-core --test pdf_pictures`
 
 ### Part C: scans
 

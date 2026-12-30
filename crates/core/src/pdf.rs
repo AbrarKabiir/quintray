@@ -124,13 +124,17 @@ impl Page {
         if self.letters() != hoped.letters() && sorted(self) != sorted(hoped) {
             return Err("has other words".into());
         }
-        let apart = self.sketch.iter().zip(&hoped.sketch);
-        let apart = apart.map(|(new, old)| new.abs_diff(*old)).max();
-        match apart {
-            Some(apart) if apart <= ALIKE && self.sketch.len() == hoped.sketch.len() => Ok(()),
-            Some(apart) => Err(format!("looks different, by {apart} of 255")),
-            None => Err("was not drawn".into()),
-        }
+        alike(&self.sketch, &hoped.sketch)
+    }
+}
+
+/// Compares two sketches. Says what is wrong, in words for the log.
+pub(crate) fn alike(new: &[u8], hoped: &[u8]) -> Result<(), String> {
+    let apart = new.iter().zip(hoped).map(|(new, old)| new.abs_diff(*old));
+    match apart.max() {
+        Some(apart) if apart <= ALIKE && new.len() == hoped.len() => Ok(()),
+        Some(apart) => Err(format!("looks different, by {apart} of 255")),
+        None => Err("was not drawn".into()),
     }
 }
 

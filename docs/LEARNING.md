@@ -378,3 +378,12 @@ The page numbers go to qpdf in a small file, because Windows limits a command li
 - A PDF is a list of numbered objects and, at the end, a table with the place of each one. That table has to be right to the byte. qpdf checks the finished file in the test, because my own code would believe my own table.
 - A JPG goes into the PDF byte for byte. Only the parts that talk *about* the photo stay out: camera, date and place. Unpacking and packing it again would lose quality each time.
 - The check compared the page with the photo and said "different, by 16 of 255". It was tempting to allow 20. A map of the differences showed the reason: only the edge of the photo was off, by half a pixel, because PDFium fills every pixel that a picture touches. Now the expected page is drawn by the same rule, and the limit is still 12.
+
+## 8. A closure that reports back
+
+`draw(.., &mut |n| { .. on_stage(..) })` gets a *closure*: a small function that may use the variables around it. PDFium draws one page after the other, and after each one the closure turns "3 pages are ready" into "the whole job is at 47 %". `draw` knows nothing about the job, and the job knows nothing about lines of JSON.
+
+- Likely question: "What are `Fn`, `FnMut` and `FnOnce`?" They say what a closure does with what it has captured. `Fn` only reads it, so it can run in several threads at once. `FnMut` changes it, so there may be only one caller at a time. `FnOnce` uses it up and runs once. The compiler finds out which one fits.
+- `&mut dyn FnMut(usize)` is a borrowed closure of unknown type. Every closure has its own type that cannot be written down. `dyn` hides it behind a pointer, and `draw` exists only once in the program.
+- `File::create_new` fails when the file is there already. "Look first, then create" has a gap in between in which another program can create the same name. Asking Windows to do both in one step has no gap.
+- A page of a poster can be two metres wide. At 300 dots for each inch that is hundreds of megabytes for one picture. The program limits a picture to 60 megapixels and draws coarser instead of failing.

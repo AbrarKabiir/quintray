@@ -13,6 +13,7 @@ pub mod media_plan;
 pub mod output;
 pub mod pages;
 pub mod pdf;
+pub mod pdf_pictures;
 mod pdf_writer;
 pub mod picture_pdf;
 mod pictures;
