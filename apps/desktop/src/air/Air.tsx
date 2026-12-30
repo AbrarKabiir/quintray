@@ -105,7 +105,8 @@ export function Air({ kind, busy, still, chimney }: Props) {
 
     const touched = () => {
       rest.touch(performance.now());
-      if (document.hasFocus()) start();
+      // During a job a movement of the mouse would draw the same picture once more.
+      if (document.hasFocus() && !latest.current.busy) start();
     };
     let pointer = 0;
     const blown = (event: PointerEvent) => {

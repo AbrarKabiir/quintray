@@ -40,6 +40,14 @@ Every screen and state of 0.1 was looked at on 30 December 2026, next to `docs/D
 | When the whole browser engine was gone, or WebView2 was missing, nothing was said | A message from Windows says what to do, and the program ends |
 | A double click on "Choose files" opened two dialogs | One dialog at a time |
 
+## What the last run of every check found
+
+| Finding | What was done |
+| --- | --- |
+| While a file was converted, each movement of the mouse drew the resting snow once more | It stays at rest until the work is over |
+| The watcher for the offline check remembered whose number a process had. Windows gives numbers out again, so it could have missed a connection. Its own control noticed | Each new connection is looked up again |
+| On a PC without the tools of a programmer, ImageMagick and the command line program would not have started | See ADR 12. The release check now looks for missing files |
+
 ## Known differences from the preview
 
 - The four rooms of later releases are dark, and say what they will do.

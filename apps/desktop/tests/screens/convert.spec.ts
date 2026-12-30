@@ -310,6 +310,25 @@ test('when the work cannot even start, that is said too', async ({ page }) => {
 
 // ---- by keyboard, and for ears ----
 
+test('the snow rests during the work, also when the mouse moves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  await page.bringToFront();
+  const air = () => page.evaluate(() => Reflect.get(window, 'quintray').air);
+  await expect.poll(async () => (await air()).moving).toBe(true);
+  await begin(page, LECTURE);
+  await expect.poll(async () => (await air()).moving, { timeout: 10_000 }).toBe(false);
+  const { frames } = await air();
+  for (let i = 0; i < 10; i++) {
+    await page.mouse.move(300 + 20 * i, 300);
+    await page.waitForTimeout(40);
+  }
+  expect((await air()).frames).toBe(frames);
+  // It falls again as soon as the work is over, without a touch.
+  await core(page).say(LECTURE, GOOD_PHOTO);
+  await expect.poll(async () => (await air()).moving).toBe(true);
+});
+
 test('everything works by keyboard and focus is never lost', async ({ page }) => {
   await open(page);
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));

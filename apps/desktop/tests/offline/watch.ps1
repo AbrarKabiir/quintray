@@ -101,18 +101,24 @@ public static class Watch {
     }
 
     public static void Run(string file, ref bool stop) {
-        // Whose connection it is does not change, so each process is looked up once.
-        var names = new Dictionary<uint, string>();
+        // Whose connection it is does not change while it is there. After that Windows may give the
+        // same process number to another program, so every new connection is looked up again.
+        var before = new Dictionary<string, string>();
         var known = new HashSet<string>();
         while (!stop) {
+            var now = new Dictionary<string, string>();
             foreach (var one in Connections()) {
                 string name;
-                if (!names.TryGetValue(one.Key, out name)) names[one.Key] = name = ChainOf(one.Key);
+                var which = one.Key + " " + one.Value;
+                if (now.ContainsKey(which)) continue;
+                if (!before.TryGetValue(which, out name)) name = ChainOf(one.Key);
+                now[which] = name;
                 if (name == null || !known.Add(name + " " + one.Value)) continue;
                 var words = one.Value.Split(' ');
                 var signIn = words[0] == "TCP" && name.StartsWith("msedgewebview2.exe of ") && IsSignIn(one.Key, words[1]);
                 File.AppendAllText(file, name + " " + one.Value + (signIn ? " for sign-in at substrate.office.com" : "") + "\r\n");
             }
+            before = now;
             Thread.Sleep(20);
         }
     }
