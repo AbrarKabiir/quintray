@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use super::driver::{self, Line};
 use super::file::{Contents, Found, check_size, read, safe_copy};
-use super::{App, Office};
+use super::{App, Office, notes};
+use tempfile::TempDir;
+
 use crate::convert::{Done, Problem, Stage};
 use crate::documents::{Document, recognise};
 use crate::engines::{Engine, Engines};
@@ -63,12 +65,10 @@ impl Task for OfficePdf {
 
         // Office cannot say how far it is.
         on_stage(Stage::Converting(0.1));
-        let work = tempfile::Builder::new()
-            .prefix("office")
-            .tempdir_in(engines.scratch())?;
-        let copy = work.path().join("document").with_extension(extension(app));
+        let work = work_folder(engines)?;
+        let copy = in_work(&work, extension(app));
         let cut = safe_copy(&self.input, &copy)?;
-        let new = work.path().join("document.pdf");
+        let new = in_work(&work, "pdf");
         let pages = match maker {
             Maker::Microsoft(app) => {
                 let order = ["to-pdf", order(app)];
@@ -133,6 +133,19 @@ fn extension(app: App) -> &'static str {
     }
 }
 
+/// A folder for one job of Office. Its name is not used twice, because Office remembers files that
+/// it had trouble with.
+pub(crate) fn work_folder(engines: &Engines) -> Result<TempDir, Problem> {
+    let mut folder = tempfile::Builder::new();
+    Ok(folder.prefix(notes::NAME).tempdir_in(engines.scratch())?)
+}
+
+/// A file in it with the same name, by which its traces are found (`notes.rs`).
+pub(crate) fn in_work(work: &TempDir, extension: &str) -> PathBuf {
+    let name = work.path().file_name().unwrap_or_default();
+    work.path().join(name).with_extension(extension)
+}
+
 /// Lets Office make `files[1]` out of `files[0]`, and perhaps more. Returns the number of pages, if
 /// Office says it.
 pub(crate) fn run_office(
@@ -148,6 +161,7 @@ pub(crate) fn run_office(
         .args(order)
         .args(files.iter().copied())
         .patience(LONGEST)
+        .ends_itself()
         .lines(cancel, |line| match serde_json::from_str(line) {
             Ok(Line::Pages(number)) => pages = Some(number),
             Ok(Line::Saved) => saved = true,

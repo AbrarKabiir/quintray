@@ -22,6 +22,8 @@ use windows::Win32::System::Variant::VARIANT;
 
 use super::App;
 use super::com::{self, Object, left_out, text};
+pub use super::ours::STOPPED;
+use super::ours::{Ours, log};
 use crate::sys::{self, Tie};
 
 /// PowerPoint runs only once. If the person has it open, it is not touched.
@@ -33,6 +35,8 @@ pub const NO_OFFICE: u8 = 6;
 
 /// How long Office may do nothing at all.
 const PATIENCE: Duration = Duration::from_secs(60);
+/// How long it may take to close.
+const QUIT: Duration = Duration::from_secs(3);
 const LOOK: Duration = Duration::from_millis(250);
 
 /// What this program tells Quintray, one line of JSON each.
@@ -70,23 +74,30 @@ pub fn main(args: &[OsString]) -> ExitCode {
             Box::new(|s| pdf_to_word(s, &file(1), &file(2), &file(3))),
         ),
         _ => {
-            eprintln!("unknown order");
+            log("unknown order");
             return ExitCode::FAILURE;
         }
     };
-    let done = Session::start(app).and_then(|session| {
+    let input = if words[0] == "to-word" {
+        file(1)
+    } else {
+        file(2)
+    };
+    let ours = Ours::new(app, input);
+    ours.listen();
+    let done = Session::start(app, &ours).and_then(|session| {
         job(&session)?;
         say(&Line::Saved)?;
         session.end();
         Ok(())
     });
-    match done {
-        Ok(()) => ExitCode::SUCCESS,
+    ours.leave(match done {
+        Ok(()) => 0,
         Err(trouble) => {
-            eprintln!("{}", trouble.words);
-            ExitCode::from(trouble.code)
+            log(&trouble.words);
+            trouble.code
         }
-    }
+    })
 }
 
 struct Trouble {
@@ -127,7 +138,7 @@ struct Session {
 }
 
 impl Session {
-    fn start(app: App) -> Result<Self, Trouble> {
+    fn start(app: App, ours: &Arc<Ours>) -> Result<Self, Trouble> {
         com::start()?;
         let in_use = || Trouble {
             code: IN_USE,
@@ -137,25 +148,30 @@ impl Session {
         if app == App::PowerPoint && !sys::processes(app.program())?.is_empty() {
             return Err(in_use());
         }
-        let office = Object::create(app.com_name()).map_err(|error| Trouble {
+        ours.starts();
+        let started = Object::create(app.com_name()).map_err(|error| Trouble {
             code: NO_OFFICE,
             words: error.to_string(),
-        })?;
-        let process = process_of(app, &office)?;
-        // Somebody was faster than we between the two lines above, or Windows gave us a program that
-        // was running already. It is not ours, so it is left as it is.
-        if sys::shows_window(process) {
-            return Err(in_use());
-        }
-        let tie = Arc::new(Tie::new(process)?);
-        say(&Line::Process(process))?;
-        watch(Arc::clone(&tie));
+        });
+        let tied = started.and_then(|office| {
+            let process = process_of(app, &office)?;
+            // Somebody was faster than we between the two lines above, or Windows gave us a program
+            // that was running already. It is not ours, so it is left as it is.
+            if sys::shows_window(process) {
+                return Err(in_use());
+            }
+            Ok((office, Arc::new(Tie::new(process)?)))
+        });
+        let (office, tie) = tied.inspect_err(|_| ours.does_not_start())?;
+        ours.runs(Arc::clone(&tie));
+        say(&Line::Process(tie.process()))?;
+        watch(Arc::clone(ours), Arc::clone(&tie));
         // 3: never run a macro, and do not ask.
         office.set("AutomationSecurity", 3)?;
         Ok(Session { app, office, tie })
     }
 
-    /// Closes Office. It takes its time, and nobody has to wait: what is left ends with the tie.
+    /// Closes Office. It takes its time, and nobody has to wait: `Ours::leave` ends what is left.
     fn end(self) {
         if self.tie.is_cut() {
             return;
@@ -185,7 +201,7 @@ impl Session {
         let _ = self.office.call("Quit", quit);
         drop(self.office);
         let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(5) && self.tie.is_running() {
+        while start.elapsed() < QUIT && self.tie.is_running() {
             thread::sleep(Duration::from_millis(50));
         }
     }
@@ -219,7 +235,7 @@ fn process_of(app: App, office: &Object) -> Result<u32, Trouble> {
 }
 
 /// Looks after Office from another thread, because the first one waits for its answers.
-fn watch(tie: Arc<Tie>) {
+fn watch(ours: Arc<Ours>, tie: Arc<Tie>) {
     thread::spawn(move || {
         let mut quiet = Duration::ZERO;
         let mut last = sys::Work::default();
@@ -241,9 +257,8 @@ fn watch(tie: Arc<Tie>) {
             quiet = if busy { Duration::ZERO } else { quiet + LOOK };
             last = work;
             if quiet >= PATIENCE {
-                eprintln!("nothing happens in Office");
-                // Ends this program at once, and with it the tie and Office.
-                process::exit(STUCK.into());
+                log("nothing happens in Office");
+                ours.leave(STUCK);
             }
         }
     });

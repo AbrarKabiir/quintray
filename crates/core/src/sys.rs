@@ -17,12 +17,9 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-    SetInformationJobObject,
-};
-use windows::Win32::System::Registry::{
-    HKEY_CLASSES_ROOT, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW,
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectExtendedLimitInformation, SetInformationJobObject,
 };
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
@@ -30,7 +27,7 @@ use windows::Win32::System::SystemInformation::{
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS, OpenProcess,
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
-    WaitForSingleObject,
+    TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_STYLE, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
@@ -108,7 +105,9 @@ pub fn file_version(path: &Path) -> io::Result<String> {
 /// closes it when this process ends, for any reason.
 pub fn end_children_with_this_process() -> io::Result<()> {
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    // Only a program that is started with a special flag may leave the job (ADR 16).
+    limits.BasicLimitInformation.LimitFlags =
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
     let size = u32::try_from(size_of_val(&limits)).map_err(io::Error::other)?;
     // SAFETY: `limits` has the type that this information class asks for, `size` is its length, and
     // Windows copies it before the call returns.
@@ -175,6 +174,16 @@ impl Tie {
         }
     }
 
+    /// Ends the process now, and waits until it is gone.
+    pub fn end(&self) {
+        let open = HANDLE(self.open.as_raw_handle());
+        // SAFETY: the handle is open and may end the process. It fails when that is gone already.
+        unsafe {
+            let _ = TerminateProcess(open, 1);
+            WaitForSingleObject(open, 5000);
+        }
+    }
+
     pub fn is_cut(&self) -> bool {
         self.cut.load(Ordering::SeqCst)
     }
@@ -207,6 +216,29 @@ fn ends_with_its_job(job: &OwnedHandle, ends: bool) -> io::Result<()> {
 
 /// The numbers of all running processes of a program, such as "WINWORD.EXE".
 pub fn processes(program: &str) -> io::Result<Vec<u32>> {
+    let all = all_processes()?;
+    let named = all
+        .iter()
+        .filter(|p| p.program.eq_ignore_ascii_case(program));
+    Ok(named.map(|p| p.id).collect())
+}
+
+/// Whether Windows has started this process because another program asked for it. What a person
+/// starts belongs to the desktop.
+pub fn was_asked_for(process: u32) -> io::Result<bool> {
+    let all = all_processes()?;
+    let parent = all.iter().find(|p| p.id == process).map(|p| p.parent);
+    let parent = all.iter().find(|p| Some(p.id) == parent);
+    Ok(parent.is_some_and(|p| p.program.eq_ignore_ascii_case("svchost.exe")))
+}
+
+struct Process {
+    id: u32,
+    parent: u32,
+    program: String,
+}
+
+fn all_processes() -> io::Result<Vec<Process>> {
     let mut entry = PROCESSENTRY32W {
         dwSize: u32::try_from(size_of::<PROCESSENTRY32W>()).map_err(io::Error::other)?,
         ..PROCESSENTRY32W::default()
@@ -220,9 +252,11 @@ pub fn processes(program: &str) -> io::Result<Vec<u32>> {
         while more.is_ok() {
             let name = &entry.szExeFile;
             let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
-            if String::from_utf16_lossy(&name[..end]).eq_ignore_ascii_case(program) {
-                found.push(entry.th32ProcessID);
-            }
+            found.push(Process {
+                id: entry.th32ProcessID,
+                parent: entry.th32ParentProcessID,
+                program: String::from_utf16_lossy(&name[..end]),
+            });
             more = Process32NextW(list, &raw mut entry);
         }
     }
@@ -355,43 +389,6 @@ pub fn physical_cores() -> Option<usize> {
         cores += 1;
     }
     (cores > 0).then_some(cores)
-}
-
-/// A part of the registry.
-#[derive(Debug, Clone, Copy)]
-pub enum Hive {
-    /// What programs have told Windows about themselves.
-    Classes,
-    /// What counts for everybody on this PC.
-    Machine,
-}
-
-/// The unnamed text of a key. `None` when there is none.
-pub fn registry_text(hive: Hive, key: &str) -> Option<String> {
-    let hive = match hive {
-        Hive::Classes => HKEY_CLASSES_ROOT,
-        Hive::Machine => HKEY_LOCAL_MACHINE,
-    };
-    let key = HSTRING::from(key);
-    let mut text = [0_u16; 1024];
-    let mut size = u32::try_from(size_of_val(&text)).ok()?;
-    // SAFETY: `size` says how many bytes there are, Windows writes no more, and all of them outlive
-    // the call.
-    let result = unsafe {
-        RegGetValueW(
-            hive,
-            &key,
-            None,
-            RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
-            None,
-            Some(text.as_mut_ptr().cast()),
-            Some(&raw mut size),
-        )
-    };
-    result.ok().ok()?;
-    // Windows puts a zero at the end.
-    let length = (size as usize / 2).checked_sub(1)?;
-    String::from_utf16(text.get(..length)?).ok()
 }
 
 /// Windows refuses paths over 260 characters unless they start with `\\?\`.

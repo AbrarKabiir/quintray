@@ -2928,6 +2928,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.27",
  "windows",
+ "winreg",
  "zip",
 ]
 

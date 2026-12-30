@@ -105,7 +105,7 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 
 - [x] **11. Which Office is here?** Found without starting it. The missing-engine message when there is none. `cargo test -p quintray-core --test office_found`
 - [x] **12. Office to PDF.** One at a time. The number of pages and the words are compared. `cargo test -p quintray-core --test office_pdf`
-- [ ] **13. Controlling Office safely.** Starts with the experiment. Quintray killed in the middle, a question nobody answers, macros, your own Word open. `cargo test -p quintray-core --test office_safe`
+- [x] **13. Controlling Office safely.** Starts with the experiment. Quintray killed in the middle, a question nobody answers, macros, your own Word open. `cargo test -p quintray-core --test office_safe`
 - [ ] **14. PDF to Word, with the report.** A scan is stopped and sent to "Read a scan". `cargo test -p quintray-core --test to_word`
 - [ ] **15. The command line learns all of it.** `cargo test -p quintray-cli`
 

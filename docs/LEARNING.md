@@ -428,3 +428,12 @@ Windows starts Word, not Quintray. So Word would go on when Quintray dies, and n
 - COM asks an object by name: "do you have `ExportAsFixedFormat`, and with which number?" The arguments go as a list of `VARIANT`, a box that can hold a number, a text or another object. All of this `unsafe` code is in one file, `com.rs`, behind a type with safe functions.
 - Office gets a copy of the file. In it, pictures that lie on a server point to nothing. Office would fetch them without asking, and the server would learn who opened the document and when.
 - Two findings of the first run. PowerPoint does not tell the number of its window, but there is only ever one PowerPoint, so its number is easy to find. And LibreOffice ends at once with code 81 on its first start. That means "start me again".
+
+## 13. A function that never returns
+
+`Ours::leave` ends the small program. Its type is `-> !`, "never". The compiler knows then that nothing comes after a call to it. So a thread can end in `ours.leave(STOPPED);` whatever type it should return, because `!` fits everywhere.
+
+- Likely question: "What does `Arc<(Mutex<T>, Condvar)>` do, and why not a loop that looks again and again?" The thread that listens for a cancel may have to wait until Office has a process. With a `Condvar` it sleeps, and the other thread wakes it when the state changes. `wait` stands inside a `while`, which checks the state again after each wake-up, because a thread can wake without a reason. While it sleeps, `wait` gives the lock back, or the other thread could never change the state.
+- `enum State { None, Starting, Runs(Arc<Tie>) }` has no value for "runs, but nobody knows which process". With an `Option` and a `bool`, one of the four combinations would make no sense.
+- `eprintln!` panics when nobody reads the other end. After Quintray was killed, the small program wrote its last message, panicked, and did not tidy up. Now the message is written with `writeln!`, and an error there is ignored on purpose.
+- The macro test first proves that its file is dangerous: opened in the normal way, the macro writes a file. Only then it converts the same file and looks that nothing was written. Without the first half the test would also pass with a broken macro. And it did find something: Quintray had renamed a `.docm` file to `.docx`, and Word refused it. Now the macros are left out of the copy, so there is nothing that could run.

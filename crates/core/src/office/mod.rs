@@ -3,11 +3,16 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
+use winreg::RegKey;
+use winreg::enums::{HKEY_CLASSES_ROOT, HKEY_LOCAL_MACHINE};
+
 use crate::sys;
 
 mod com;
 pub mod driver;
 pub mod file;
+pub mod notes;
+mod ours;
 pub mod to_pdf;
 
 /// A program of Microsoft Office.
@@ -87,15 +92,24 @@ impl Office {
 fn microsoft(app: App) -> Option<PathBuf> {
     // The version from the Microsoft Store is a different program with the same name, and it cannot
     // be used by others. It does not write this entry.
-    sys::registry_text(sys::Hive::Classes, &format!(r"{}\CLSID", app.com_name()))?;
+    text_of(HKEY_CLASSES_ROOT, &format!(r"{}\CLSID", app.com_name()))?;
     let program = app.program();
     let entry = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{program}");
-    program_in(&sys::registry_text(sys::Hive::Machine, &entry)?)
+    program_in(&text_of(HKEY_LOCAL_MACHINE, &entry)?)
 }
 
 fn libre() -> Option<PathBuf> {
-    let folder = sys::registry_text(sys::Hive::Machine, r"SOFTWARE\LibreOffice\UNO\InstallPath")?;
+    let folder = text_of(HKEY_LOCAL_MACHINE, r"SOFTWARE\LibreOffice\UNO\InstallPath")?;
     program_in(&PathBuf::from(folder).join("soffice.bin").to_string_lossy())
+}
+
+/// The unnamed text of a key. `None` when there is none.
+fn text_of(hive: winreg::HKEY, key: &str) -> Option<String> {
+    RegKey::predef(hive)
+        .open_subkey(key)
+        .ok()?
+        .get_value("")
+        .ok()
 }
 
 /// Some installers write quotes around the path.

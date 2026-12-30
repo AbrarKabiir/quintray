@@ -51,29 +51,61 @@ pub(crate) fn recognise(path: &Path, start: &[u8]) -> Result<Option<App>, Proble
     let Ok(types) = part(&mut archive, "[Content_Types].xml") else {
         return Ok(None);
     };
-    // Files with macros have other names in the middle, and templates in the end.
-    let has = |words: &[&str]| words.iter().any(|word| types.contains(word));
-    Ok(
-        if has(&[
-            "wordprocessingml.document.main+xml",
-            "ms-word.document.macroEnabled.main+xml",
-        ]) {
-            Some(App::Word)
-        } else if has(&[
-            "spreadsheetml.sheet.main+xml",
-            "ms-excel.sheet.macroEnabled.main+xml",
-        ]) {
-            Some(App::Excel)
-        } else if has(&[
-            "presentationml.presentation.main+xml",
-            "presentationml.slideshow.main+xml",
-            "ms-powerpoint.presentation.macroEnabled.main+xml",
-        ]) {
-            Some(App::PowerPoint)
-        } else {
-            None
-        },
-    )
+    Ok(KINDS
+        .iter()
+        .find(|(_, kinds)| kinds.iter().any(|kind| types.contains(kind)))
+        .map(|(app, _)| *app))
+}
+
+/// What the main part of a file is called in its list of types. The first of each program is the
+/// plain one, and the others are files with macros, templates, and shows that start by themselves.
+const KINDS: [(App, &[&str]); 3] = [
+    (
+        App::Word,
+        &[
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+            "application/vnd.ms-word.document.macroEnabled.main+xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
+            "application/vnd.ms-word.template.macroEnabledTemplate.main+xml",
+        ],
+    ),
+    (
+        App::Excel,
+        &[
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+            "application/vnd.ms-excel.sheet.macroEnabled.main+xml",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml",
+            "application/vnd.ms-excel.template.macroEnabled.main+xml",
+        ],
+    ),
+    (
+        App::PowerPoint,
+        &[
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+            "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml",
+            "application/vnd.openxmlformats-officedocument.presentationml.slideshow.main+xml",
+            "application/vnd.ms-powerpoint.slideshow.macroEnabled.main+xml",
+            "application/vnd.openxmlformats-officedocument.presentationml.template.main+xml",
+            "application/vnd.ms-powerpoint.template.macroEnabled.main+xml",
+        ],
+    ),
+];
+
+/// The list of types of the plain file. Office refuses a file whose name and type do not agree.
+fn plain(types: &str) -> String {
+    let mut types = types.to_owned();
+    for (_, kinds) in KINDS {
+        for other in &kinds[1..] {
+            types = types.replace(other, kinds[0]);
+        }
+    }
+    types
+}
+
+/// The parts that hold macros.
+fn is_macro(name: &str) -> bool {
+    let name = name.rsplit('/').next().unwrap_or(name);
+    name.starts_with("vba")
 }
 
 /// What a person would see in the file.
@@ -125,6 +157,8 @@ pub fn read(path: &Path, app: App) -> Result<Contents, Problem> {
 /// else, such as a linked picture or a template on a server, points to nothing in the copy. Returns
 /// how many such things there were. Links that a person can click stay as they are.
 ///
+/// Macros are left out, so the copy is always a plain file, such as `.docx` for a `.docm`.
+///
 /// The copy also loses the mark of files from the internet, which would make Office open it in a
 /// window with a question. Quintray opens it with macros switched off instead.
 pub fn safe_copy(from: &Path, to: &Path) -> Result<usize, Problem> {
@@ -134,6 +168,17 @@ pub fn safe_copy(from: &Path, to: &Path) -> Result<usize, Problem> {
     for i in 0..archive.len() {
         let file = archive.by_index_raw(i).map_err(damaged)?;
         let name = file.name().map_err(damaged)?.into_owned();
+        if is_macro(&name) {
+            continue;
+        }
+        if name == "[Content_Types].xml" {
+            drop(file);
+            let types = plain(&part(&mut archive, &name)?);
+            copy.start_file(name, SimpleFileOptions::default())
+                .map_err(saving)?;
+            copy.write_all(types.as_bytes())?;
+            continue;
+        }
         if !name.ends_with(".rels") {
             copy.raw_copy_file(file).map_err(saving)?;
             continue;
@@ -158,6 +203,7 @@ fn without_foreign(links: &str) -> Result<(String, usize), Problem> {
         let event = reader.read_event().map_err(damaged)?;
         let event = match event {
             Event::Eof => break,
+            Event::Empty(link) if leads_to_macros(&link)? => continue,
             Event::Empty(link) => Event::Empty(tamed(link, &mut cut)?),
             Event::Start(link) => Event::Start(tamed(link, &mut cut)?),
             other => other,
@@ -168,6 +214,10 @@ fn without_foreign(links: &str) -> Result<(String, usize), Problem> {
     }
     let text = String::from_utf8(writer.into_inner()).map_err(damaged)?;
     Ok((text, cut))
+}
+
+fn leads_to_macros(link: &BytesStart) -> Result<bool, Problem> {
+    Ok(attribute(link, "Type")?.is_some_and(|kind| kind.ends_with("/vbaProject")))
 }
 
 fn tamed<'a>(link: BytesStart<'a>, cut: &mut usize) -> Result<BytesStart<'a>, Problem> {
@@ -586,11 +636,13 @@ mod tests {
                 "attachedTemplate",
                 "Target=\"\\\\server\\t.dotm\" TargetMode=\"External\"",
             ),
+            link("e", "vbaProject", "Target=\"vbaProject.bin\""),
         ];
         let links = format!("<Relationships>{}</Relationships>", links.concat());
         let (new, cut) = without_foreign(&links).unwrap();
         assert_eq!(cut, 2);
         assert!(new.contains("media/a.png") && new.contains("https://example.org\""));
         assert!(!new.contains("p.png") && !new.contains("server"), "{new}");
+        assert!(!new.contains("vbaProject"), "{new}");
     }
 }

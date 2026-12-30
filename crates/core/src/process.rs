@@ -13,12 +13,16 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+use windows::Win32::System::Threading::{
+    BELOW_NORMAL_PRIORITY_CLASS, CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW,
+};
 
 use crate::sys::{self, Work};
 
 /// How often a silent engine is looked at, and so how long a cancel can take.
 const TICK: Duration = Duration::from_millis(50);
+/// How long a program may take to end itself. Office cannot be ended while it is starting.
+const TIDY: Duration = Duration::from_secs(20);
 /// The first messages name the cause. Later ones only repeat it.
 const LOG_LIMIT: usize = 64 * 1024;
 
@@ -75,6 +79,7 @@ pub struct Run {
     input: Option<PathBuf>,
     save_to: Option<PathBuf>,
     patience: Duration,
+    ends_itself: bool,
 }
 
 impl Run {
@@ -86,6 +91,7 @@ impl Run {
             input: None,
             save_to: None,
             patience: Duration::from_secs(60),
+            ends_itself: false,
         }
     }
 
@@ -113,6 +119,15 @@ impl Run {
     #[must_use]
     pub fn save_to(mut self, path: impl Into<PathBuf>) -> Self {
         self.save_to = Some(path.into());
+        self
+    }
+
+    /// For our own programs that have something to tidy up. They are not ended by force, but asked:
+    /// their standard input closes. Windows closes it too when this process dies, so they have to
+    /// outlive us for that moment.
+    #[must_use]
+    pub fn ends_itself(mut self) -> Self {
+        self.ends_itself = true;
         self
     }
 
@@ -194,6 +209,7 @@ impl Run {
         let program = std::path::absolute(&self.program)?;
         let input = match &self.input {
             Some(path) => File::open(path).map_err(RunError::Input)?.into(),
+            None if self.ends_itself => Stdio::piped(),
             None => Stdio::null(),
         };
         let output = match &self.save_to {
@@ -206,17 +222,23 @@ impl Run {
         };
         // Its own folder, so that it never loads a library that lies next to someone's photos.
         let folder = program.parent().unwrap_or(Path::new("/"));
-        Command::new(&program)
+        let mut command = Command::new(&program);
+        command
             .args(&self.args)
             .envs(self.env.iter().map(|(name, value)| (name, value)))
             .current_dir(folder)
             .stdin(input)
             .stdout(output)
-            .stderr(Stdio::piped())
-            .creation_flags(CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0)
-            .spawn()
-            .map(Engine)
-            .map_err(|_| RunError::Missing(program))
+            .stderr(Stdio::piped());
+        let flags = CREATE_NO_WINDOW.0 | BELOW_NORMAL_PRIORITY_CLASS.0;
+        let mut started = Err(io::ErrorKind::PermissionDenied.into());
+        if self.ends_itself {
+            // Refused when somebody has put Quintray into a job object of their own.
+            let alone = flags | CREATE_BREAKAWAY_FROM_JOB.0;
+            started = command.creation_flags(alone).spawn();
+        }
+        let started = started.or_else(|_| command.creation_flags(flags).spawn());
+        started.map(Engine).map_err(|_| RunError::Missing(program))
     }
 }
 
@@ -274,6 +296,13 @@ struct Engine(Child);
 
 impl Drop for Engine {
     fn drop(&mut self) {
+        // Only a program that ends itself has this.
+        if self.0.stdin.take().is_some() {
+            let start = Instant::now();
+            while start.elapsed() < TIDY && matches!(self.0.try_wait(), Ok(None)) {
+                thread::sleep(TICK / 5);
+            }
+        }
         // Both do nothing when the engine has ended by itself.
         let _ = self.0.kill();
         let _ = self.0.wait();

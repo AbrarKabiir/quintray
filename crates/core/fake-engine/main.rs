@@ -12,8 +12,9 @@ use std::{env, iter};
 use quintray_core::convert::Request;
 use quintray_core::engines::Engines;
 use quintray_core::formats::Format;
+use quintray_core::office::to_pdf::OfficePdf;
 use quintray_core::process::{Cancel, Run, stop_engines_with_us};
-use quintray_core::queue::{Limits, Queue, State};
+use quintray_core::queue::{Job, Limits, Queue, State};
 use quintray_core::session::Session;
 
 mod fill;
@@ -107,6 +108,24 @@ fn main() -> io::Result<ExitCode> {
                 smallest: false,
             };
             queue.add(vec![request; 2]);
+            queue.wait();
+        }
+        // A job for Microsoft Office: "use-office data input folder".
+        "use-office" => {
+            stop_engines_with_us()?;
+            let session = Session::start(args[1].as_ref())?;
+            let engines = Engines::find().with_scratch(session.scratch());
+            let say = |job: &Job| {
+                if matches!(job.state, State::Running(share) if share > 0.0) {
+                    println!("running");
+                }
+            };
+            let queue = Queue::new(engines, Limits::for_this_pc(), session.history(), say);
+            queue.add(vec![OfficePdf {
+                input: args[2].clone().into(),
+                microsoft: true,
+                folder: args[3].clone().into(),
+            }]);
             queue.wait();
         }
         // A job with many new files, stopped in the middle: "fill-a-folder data folder".
