@@ -1,0 +1,132 @@
+import { Panel } from '../panel/Panel';
+import { useSettling } from '../panel/useSettling';
+import type { Season } from '../scene/seasons';
+import { AskOffice } from './AskOffice';
+import { JobRow } from './JobRow';
+import { Offers } from './Offers';
+import { Options } from './Options';
+import { headline, lacks, mainAction, notYet, phase, promise, story } from './papers';
+import { SheetRow } from './SheetRow';
+import type { Papers } from './usePapers';
+
+interface Props {
+  papers: Papers;
+  looking: number;
+  season: Season;
+  folder: string | null;
+  onEngine: () => void;
+}
+
+/** The office. It shows only what fits the papers on the desk. */
+export function Documents({ papers, looking, season, folder, onEngine }: Props) {
+  const { sheets, jobs, wanted, does, office } = papers;
+  if (papers.asking) return <AskOffice names={papers.asking.names} papers={papers} />;
+
+  const now = phase(sheets, jobs);
+  const title = headline(sheets, jobs);
+  const missing = now === 'ready' ? lacks(wanted, sheets, office) : '';
+  const air = season === 'winter' ? 'the snow' : 'the breeze';
+  return (
+    <Panel
+      view="documents"
+      title={title}
+      aloud={papers.said || title}
+      intro={
+        looking > 0
+          ? `Looking at ${looking === 1 ? 'your file' : `${looking} files`}.`
+          : story(sheets, jobs, air, folder)
+      }
+      action={<Buttons papers={papers} missing={missing} />}
+    >
+      {now === 'empty' && (
+        <div className="zone">
+          <b>Drop papers here</b>
+          or press Ctrl V to paste
+        </div>
+      )}
+      {now === 'ready' && (
+        <>
+          <Offers offers={papers.offers} wanted={wanted} onWant={does.want} />
+          <p
+            className={missing ? 'promise problem' : 'promise'}
+            role={missing ? 'alert' : undefined}
+          >
+            {missing || promise(wanted)}
+          </p>
+          {!missing && <Options papers={papers} />}
+          <ul className="rows">
+            {sheets.map((sheet, i) => (
+              <SheetRow
+                key={sheet.key}
+                {...{ sheet, wanted, does }}
+                first={i === 0}
+                last={i === sheets.length - 1}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+      {(now === 'busy' || now === 'done') && (
+        <ul className="rows">
+          {jobs.map((job) => (
+            <JobRow key={job.key} job={job} papers={papers} onEngine={onEngine} />
+          ))}
+        </ul>
+      )}
+      {papers.note && <p className="left-out">{papers.note}</p>}
+      {now === 'ready' && (
+        <button type="button" className="link more" onClick={() => does.chooseFiles()}>
+          Add more files
+        </button>
+      )}
+      {now === 'done' && (
+        <button type="button" className="link more" onClick={does.clear}>
+          Clear the desk
+        </button>
+      )}
+    </Panel>
+  );
+}
+
+/** The main button names what will happen. It is one button all the time, so it keeps the focus. */
+function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
+  const { sheets, jobs, desk, does } = papers;
+  const now = phase(sheets, jobs);
+  const settling = useSettling(now === 'done');
+  const waits = now === 'ready' && !missing ? notYet(desk) : '';
+  const stopping = now === 'busy' && jobs.every(({ stopping }) => stopping);
+
+  const label = {
+    empty: 'Choose files',
+    ready: missing ? 'Look again' : mainAction(desk),
+    busy: stopping ? 'Stopping' : jobs.length === 1 ? 'Stop' : 'Stop all',
+    done: 'Do something else',
+  }[now];
+  const press = (event: React.MouseEvent) => {
+    // The second half of a double click was meant for what the button said before.
+    if (event.detail > 1 || settling || waits || stopping) return;
+    if (now === 'empty') does.chooseFiles();
+    else if (missing) papers.lookAround();
+    else if (now === 'ready') papers.start();
+    else if (now === 'busy') does.stopAll();
+    else does.back();
+  };
+  return (
+    <div className="stack">
+      {waits && (
+        <p className="waits" id="waits">
+          {waits}
+        </p>
+      )}
+      <button
+        type="button"
+        className={now === 'busy' ? 'main stop' : 'main'}
+        aria-disabled={settling || Boolean(waits) || stopping}
+        aria-describedby={waits ? 'waits' : undefined}
+        onClick={press}
+      >
+        {label}
+      </button>
+    </div>
+  );
+}

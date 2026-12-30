@@ -20,6 +20,7 @@ interface Props {
 export function SettingsPanel({ core, choices, onSeason, onEngine, back, onBack }: Props) {
   const { settings, unsaved, change } = choices;
   const { engines } = useEngines(core);
+  const office = engines?.office;
   // Kept when the person goes back to "Next to the original", to have it at hand again.
   const [folder, setFolder] = useState(settings.folder);
 
@@ -104,6 +105,14 @@ export function SettingsPanel({ core, choices, onSeason, onEngine, back, onBack 
             onChange={(event) => change({ volume: event.target.valueAsNumber })}
           />
         </label>
+      )}
+      {office && (office.word || office.excel || office.powerpoint) && (
+        <Switch
+          name="Use Microsoft Office"
+          about="For Word files and their PDFs. Office may connect to Microsoft by itself."
+          on={settings.microsoft === true}
+          onSwitch={(microsoft) => change({ microsoft })}
+        />
       )}
       <h3>Engines and licences</h3>
       <EngineList engines={engines} licences onEngine={onEngine} />

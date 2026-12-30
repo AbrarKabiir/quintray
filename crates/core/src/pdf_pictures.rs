@@ -176,6 +176,29 @@ impl PagePictures {
     }
 }
 
+/// Small pictures of some pages, to look at. `first` counts from 0. Each one is a JPG.
+pub fn small(
+    engines: &Engines,
+    pdf: &Path,
+    first: usize,
+    count: usize,
+    dpi: u32,
+) -> Result<Vec<Vec<u8>>, Problem> {
+    let work = tempfile::Builder::new()
+        .prefix("small")
+        .tempdir_in(engines.scratch())?;
+    let order = Order {
+        pages: (first, count),
+        to: Jpg,
+        dpi,
+        prefix: String::new(),
+    };
+    let cancel = Cancel::default();
+    let drawn = draw(engines, pdf, &order, work.path(), &cancel, &mut |_| {})?;
+    let read = |page: &Drawn| Ok(fs::read(work.path().join(&page.name))?);
+    drawn.iter().map(read).collect()
+}
+
 /// What `quintray-pages` shall draw.
 pub(crate) struct Order {
     /// The first page from 0, and how many.

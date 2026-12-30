@@ -3,7 +3,7 @@ import { expect, test } from './look';
 
 // Their pictures, in both seasons, are part of shell.spec.ts.
 
-const NAMES = { documents: 'Documents', share: 'Share', find: 'Find', study: 'Study' } as const;
+const NAMES = { share: 'Share', find: 'Find', study: 'Study' } as const;
 
 for (const [tool, name] of Object.entries(NAMES)) {
   const { room, version, plans } = COMING[tool as keyof typeof COMING];

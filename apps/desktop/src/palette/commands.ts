@@ -1,5 +1,6 @@
 import type { Format, Kind } from '../core/core';
 import { ALL, facts, nameOf } from '../core/formats';
+import type { Wanted } from '../papers/papers';
 import type { Season, Tool } from '../scene/seasons';
 import { COMING, TOOL_NAMES } from '../words';
 
@@ -7,6 +8,8 @@ export type Does =
   | { is: 'open'; tool: Tool }
   /** Files of this kind should become that. */
   | { is: 'convert'; kind: Kind; to: Format }
+  /** Papers that are there, or that are brought now, are for this. */
+  | { is: 'papers'; wanted: Wanted }
   | { is: 'season'; season: Season }
   | { is: 'sound'; on: boolean }
   | { is: 'aside'; aside: 'history' | 'settings' };
@@ -17,6 +20,8 @@ export interface Command {
   side: string;
   /** More words to find it by. */
   also?: string;
+  /** From what to what, for who types "pdf to word". */
+  turns?: [string, string];
   does: Does;
 }
 
@@ -59,6 +64,38 @@ const OTHERS = (['picture', 'video', 'sound'] as const)
   )
   .filter(({ name }) => !LIKELY.some((likely) => likely.name === name));
 
+const paper = (wanted: Wanted, name: string, also: string, turns?: [string, string]): Command => ({
+  name,
+  side: TOOL_NAMES.documents,
+  also,
+  ...(turns && { turns }),
+  does: { is: 'papers', wanted },
+});
+
+const PAPERS = [
+  paper('to-word', 'Turn a PDF into Word', 'docx edit convert', ['pdf', 'word docx']),
+  paper('join', 'Join PDFs', 'merge combine together'),
+  paper('pages', 'Move, turn or leave out pages of a PDF', 'order rotate delete remove edit'),
+  paper('split', 'Split a PDF', 'cut separate extract'),
+  paper('shrink', 'Make a PDF smaller', 'shrink compress size'),
+  paper('pictures', 'Turn PDF pages into pictures', 'images', [
+    'pdf',
+    'jpg jpeg png pictures images photos',
+  ]),
+  paper('album', 'Make a PDF from photos', 'pictures images', [
+    'jpg jpeg png heic photos pictures images',
+    'pdf',
+  ]),
+  paper('to-pdf', 'Make a PDF from Word, PowerPoint or Excel', 'docx pptx xlsx office', [
+    'word docx powerpoint pptx excel xlsx office',
+    'pdf',
+  ]),
+  paper('read', 'Read the text of a scan', 'ocr words recognise photo copy', [
+    'scan photo picture image pdf',
+    'text txt',
+  ]),
+];
+
 const LATER = (Object.keys(COMING) as (keyof typeof COMING)[]).flatMap((tool) =>
   COMING[tool].plans.map((plan): Command => {
     const name = plan.charAt(0).toUpperCase() + plan.slice(1);
@@ -71,6 +108,7 @@ export function commands(season: Season, sound: boolean): Command[] {
   const other = season === 'winter' ? 'summer' : 'winter';
   return [
     ...LIKELY,
+    ...PAPERS.slice(0, 2),
     {
       name: 'See past jobs',
       side: 'History',
@@ -89,6 +127,7 @@ export function commands(season: Season, sound: boolean): Command[] {
       also: 'wind notes volume mute quiet',
       does: { is: 'sound', on: !sound },
     },
+    ...PAPERS.slice(2),
     ...OTHERS,
     ...LATER,
   ];
@@ -106,12 +145,14 @@ function has(text: string, typed: string[]): boolean {
 /** "mkv to mp4" says from what and to what. Anything else is looked for in the names. */
 export function search(all: readonly Command[], typed: string): Command[] {
   const [before = '', after] = ` ${typed} `.toLowerCase().split(/\sto\s/);
-  return all.filter(({ name, side, also = '', does }) => {
+  // Short words are left out here: they are the beginning of "to", or "a" and "of".
+  const given = words(before).filter((word) => word.length > 2);
+  return all.filter(({ name, side, also = '', turns, does }) => {
+    if (turns && after !== undefined)
+      return has(`convert make turn ${turns[0]}`, given) && has(turns[1], words(after));
     if (does.is !== 'convert') return has(`${name} ${side} ${also}`, words(typed));
     const from = `${KIND_WORDS[does.kind]} ${canBecome(does.kind, does.to).map(wordsOf).join(' ')}`;
     const to = `${wordsOf(does.to)} ${facts(does.to).kind === 'sound' ? KIND_WORDS.sound : ''}`;
-    // Short words are left out here: they are the beginning of "to", or "a" and "of".
-    const given = words(before).filter((word) => word.length > 2);
     return after === undefined
       ? has(`${name} ${from} ${to}`, words(typed).length > 1 ? given : words(typed))
       : has(`convert ${from}`, given) && has(to, words(after));

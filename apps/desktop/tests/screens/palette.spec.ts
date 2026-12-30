@@ -90,9 +90,9 @@ test('files that wait already get the choice, and no dialog comes', async ({ pag
 });
 
 test('what comes later leads to its room', async ({ page }) => {
-  await ask(page, 'pdf');
+  await ask(page, 'deadlines');
   await options(page).first().click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Documents');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Study');
   await expect(page.getByRole('button', { name: 'Go to Convert' })).toBeFocused();
 });
 

@@ -113,3 +113,18 @@ test('a folder that is gone can be replaced right in the row', async ({ page }) 
   const last = await page.evaluate(() => window.standIn.calls.at(-1));
   expect(last).toMatchObject(['convert', [{ folder: 'D:\\New files' }]]);
 });
+
+test('a yes to Microsoft Office can be taken back', async ({ page }) => {
+  await settings(page, 'microsoft=yes');
+  const office = page.getByRole('switch', { name: /Use Microsoft Office/ });
+  await expect(office).toBeChecked();
+  await office.click();
+  await expect(office).not.toBeChecked();
+  expect(await saved(page)).toMatchObject({ microsoft: false });
+});
+
+test('without Microsoft Office there is nothing to switch', async ({ page }) => {
+  await settings(page, 'office=libre');
+  await expect(page.locator('.engines')).toContainText('LibreOffice');
+  await expect(page.getByRole('switch')).toHaveCount(1);
+});

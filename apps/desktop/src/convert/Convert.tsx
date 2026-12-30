@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { Panel } from '../panel/Panel';
 import { Switch } from '../panel/Switch';
+import { useSettling } from '../panel/useSettling';
 import type { Season } from '../scene/seasons';
 import { FileRow } from './FileRow';
 import { FormatSelect } from './FormatSelect';
@@ -9,14 +9,16 @@ import type { Converting } from './useConvert';
 
 interface Props {
   convert: Converting;
+  /** So many files are being looked at, and it takes a while. */
+  looking: number;
   season: Season;
   /** Where new files go, or `null` for next to each original. */
   folder: string | null;
   onEngine: () => void;
 }
 
-export function Convert({ convert, season, folder, onEngine }: Props) {
-  const { rows, does, looking } = convert;
+export function Convert({ convert, looking, season, folder, onEngine }: Props) {
+  const { rows, does } = convert;
   const title = headline(rows);
   return (
     <Panel
@@ -113,15 +115,4 @@ function Buttons({ convert }: { convert: Converting }) {
       </button>
     </>
   );
-}
-
-/** For a moment after the work has ended, a click was still meant for "Stop". */
-function useSettling(done: boolean): boolean {
-  const [settled, setSettled] = useState(done);
-  useEffect(() => {
-    if (!done) return setSettled(false);
-    const timer = setTimeout(() => setSettled(true), 400);
-    return () => clearTimeout(timer);
-  }, [done]);
-  return done && !settled;
 }

@@ -1,25 +1,20 @@
-import type { Format, FoundFile, JobNews, JobState, Kind, Wish } from '../core/core';
+import { leftOut } from '../bring/route';
+import type { Format, FoundFile, Kind, Wish } from '../core/core';
 import { facts, formatOfName, nameOf } from '../core/formats';
+import { hasEnded, nextJob, passed, type Works, works } from '../jobs';
 import type { BeltFile } from '../scene/belt';
 import type { Season } from '../scene/seasons';
 import { howManyReady, lastPart, size } from '../words';
 
 /** One file in the panel. Rows are never changed, only replaced, so React sees what is new. */
-export interface Row {
-  key: number;
+export interface Row extends Works {
   file: FoundFile & { format: Format };
   to: Format;
-  /** The number the core gave to the job, once there is one. */
-  job: number | null;
-  state: { is: 'waiting' } | JobState;
 }
 
 export type Phase = 'empty' | 'ready' | 'busy' | 'done';
 
-const WORKING = ['queued', 'running', 'checking'];
-export const works = (row: Row) => WORKING.includes(row.state.is);
 const waits = (row: Row) => row.state.is === 'waiting';
-export const passed = (row: Row) => row.state.is === 'done';
 
 export function phase(rows: readonly Row[]): Phase {
   if (rows.length === 0) return 'empty';
@@ -45,26 +40,7 @@ export function add(rows: readonly Row[], found: readonly FoundFile[]) {
       kept.push({ key: ++lastKey, file: row, to, job: null, state: { is: 'waiting' } });
     }
   }
-  return { rows: kept, leftOut: leftOut(refused) };
-}
-
-/** For one file, and for more. */
-const WHY: Record<NonNullable<FoundFile['trouble']>, [string, string]> = {
-  unknown: Array(2).fill('this room only knows photos, videos and sound') as [string, string],
-  folder: ['it is a folder', 'they are folders'],
-  empty: ['it is empty', 'they are empty'],
-  gone: ['it cannot be opened', 'they cannot be opened'],
-  'too-many': Array(2).fill('500 files from folders are the most at once') as [string, string],
-};
-
-function leftOut(files: readonly FoundFile[]): string {
-  const reasons = Map.groupBy(files, (file) => file.trouble ?? 'unknown');
-  const parts = [...reasons].map(([trouble, those]) => {
-    const names =
-      those.length > 2 ? `${those.length} files` : those.map((file) => file.name).join(' and ');
-    return `${names}, because ${WHY[trouble][those.length > 1 ? 1 : 0]}.`;
-  });
-  return parts.length > 0 ? `Left out: ${parts.join(' ')}` : '';
+  return { rows: kept, leftOut: leftOut(refused, 'convert') };
 }
 
 export function remove(rows: readonly Row[], key: number): Row[] {
@@ -123,8 +99,6 @@ interface Started {
   wishes: Omit<Wish, 'folder'>[];
 }
 
-let lastJob = 0;
-
 /** Gives every row that `wanted` picks a job of its own. A second try is a new job. */
 function startThose(
   rows: readonly Row[],
@@ -134,7 +108,7 @@ function startThose(
   const wishes: Started['wishes'] = [];
   const next = rows.map((row): Row => {
     if (!wanted(row)) return row;
-    const job = ++lastJob;
+    const job = nextJob();
     const packs = facts(row.to).kind === 'video';
     wishes.push({ job, path: row.file.path, to: row.to, smallest: smallest && packs });
     return { ...row, job, state: { is: 'queued' } };
@@ -160,16 +134,6 @@ export function engineIsBack(rows: readonly Row[]): Row[] {
 
 export const again = (rows: readonly Row[], key: number, to: Format, smallest: boolean): Started =>
   startThose(choose(rows, key, to), (row) => row.key === key && !works(row), smallest);
-
-const hasEnded = (row: Row) => ['done', 'failed', 'cancelled'].includes(row.state.is);
-
-export function hear(rows: readonly Row[], news: readonly JobNews[]): Row[] {
-  const latest = new Map(news.map(({ job, state }) => [job, state]));
-  return rows.map((row) => {
-    const state = row.job === null ? undefined : latest.get(row.job);
-    return state && !hasEnded(row) ? { ...row, state } : row;
-  });
-}
 
 // ---- words ----
 
@@ -318,16 +282,6 @@ export function nextButton(row: Row): NextButton | null {
     default:
       return null;
   }
-}
-
-// ---- the notes ----
-
-/** Which sound the news deserves. A failure has none: the words say enough. */
-export function noteFor(before: readonly Row[], rows: readonly Row[]): 'one' | 'two' | null {
-  if (phase(before) !== 'busy' || !rows.some(passed)) return null;
-  if (phase(rows) !== 'busy') return 'two';
-  const had = new Set(before.filter(passed).map((row) => row.key));
-  return rows.some((row) => passed(row) && !had.has(row.key)) ? 'one' : null;
 }
 
 // ---- the house ----

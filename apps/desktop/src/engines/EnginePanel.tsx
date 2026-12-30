@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Core } from '../core/core';
+import type { Core, EngineId } from '../core/core';
 import { Panel } from '../panel/Panel';
-import { ENGINES } from '../words';
+import { ENGINES, list } from '../words';
 import { missing, useEngines } from './useEngines';
 
 interface Props {
@@ -9,6 +9,21 @@ interface Props {
   onBack: () => void;
   /** Everything is there again. */
   onFound: () => void;
+}
+
+/** What a person can still do, if there is anything. */
+function stillWorks(gone: readonly EngineId[]): string {
+  const has = (...ids: EngineId[]) => !gone.some((id) => ids.includes(id));
+  const papers = has('pdfium', 'qpdf');
+  const [video, pictures] = [has('ffmpeg'), has('imagemagick')];
+  if (video && pictures && papers) return 'Everything else still works.';
+  if (!video && !pictures) {
+    const nothing = 'Nothing can be converted until then.';
+    return papers ? `${nothing} Most things with PDFs still work.` : nothing;
+  }
+  const those =
+    video && pictures ? 'Photos, videos and sound' : video ? 'Videos and sound' : 'Pictures';
+  return `${those} still work.${papers ? ' So do most things with PDFs.' : ''}`;
 }
 
 /** What to do when an engine is gone: what it is for, how to get it, and what works without it. */
@@ -19,7 +34,7 @@ export function EnginePanel({ core, onBack, onFound }: Props) {
   if (!engines) return <Panel view="engine" title="Looking for the engines" onClose={onBack} />;
 
   const gone = missing(engines);
-  const names = gone.map((id) => ENGINES[id].name).join(' and ');
+  const names = list(gone.map((id) => ENGINES[id].name));
   const [first] = gone;
   const again = async () => {
     const found = await look();
@@ -32,7 +47,7 @@ export function EnginePanel({ core, onBack, onFound }: Props) {
       <Panel
         view="engine"
         title="Everything is there"
-        intro="Both engines start. Try your file again."
+        intro="All engines start. Try your file again."
         onClose={onFound}
         action={
           <button type="button" className="main" onClick={onFound}>
@@ -51,7 +66,7 @@ export function EnginePanel({ core, onBack, onFound }: Props) {
       aloud={tries > 0 ? `Still not there. ${title}` : title}
       intro={
         `${tries > 0 ? 'Still not there. ' : ''}Quintray needs ${one ? 'it' : 'them'} for ` +
-        `${gone.map((id) => ENGINES[id].makes).join(' and ')}. A virus scanner may have taken ` +
+        `${list(gone.map((id) => ENGINES[id].makes))}. A virus scanner may have taken ` +
         `${one ? 'it' : 'them'} away.`
       }
       onClose={onBack}
@@ -71,9 +86,7 @@ export function EnginePanel({ core, onBack, onFound }: Props) {
           To get {one ? 'it' : 'them'} back, install Quintray again. Your settings and your past
           jobs stay.
         </li>
-        <li>
-          {one ? `${ENGINES[first].without} still work.` : 'Nothing can be converted until then.'}
-        </li>
+        <li>{stillWorks(gone)}</li>
       </ul>
     </Panel>
   );

@@ -1,6 +1,8 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Air } from './air/Air';
+import { useBring } from './bring/useBring';
+import { useLook } from './bring/useLook';
 import { Convert } from './convert/Convert';
 import { useBelt, useConvert } from './convert/useConvert';
 import type { Core, Start } from './core/core';
@@ -12,6 +14,8 @@ import { Palette } from './palette/Palette';
 import { DarkRoom } from './panel/DarkRoom';
 import { Frame } from './panel/Frame';
 import { focusMain } from './panel/useKeepFocus';
+import { Documents } from './papers/Documents';
+import { usePapers } from './papers/usePapers';
 import type { Chimney } from './scene/House';
 import { SafeHouse } from './scene/SafeHouse';
 import { airOf, isBright, lookOf, type Season, type Tool } from './scene/seasons';
@@ -28,7 +32,7 @@ import { useOneColumn, usePanelWidth, useStill } from './shell/useMedia';
 import { useSound } from './sound/useSound';
 import { TOOL_NAMES } from './words';
 
-const BUILT = ['convert'] as const;
+const BUILT = ['convert', 'documents'] as const;
 
 /** A page in the panel that belongs to no room. */
 export type Aside = 'first-run' | 'history' | 'settings' | 'engine' | null;
@@ -53,15 +57,30 @@ export function App({ core, start }: { core: Core; start: Start }) {
   const setSound = (sound: boolean) => change({ sound });
 
   // Files can be dropped or pasted in every room. Their own room opens.
+  const { looking, look } = useLook(core);
+  const setFolder = useCallback((folder: string) => change({ folder }), [change]);
   const convert = useConvert(
     core,
+    look,
     settings.folder,
     useCallback(() => open('convert'), [open]),
-    useCallback((folder: string) => change({ folder }), [change]),
+    setFolder,
     start.crashed,
   );
-  const closing = useClosing(core, convert.rows);
-  useSound(settings, convert.busy, convert.rows);
+  const papers = usePapers({
+    core,
+    look,
+    folder: settings.folder,
+    microsoft: settings.microsoft,
+    onOpen: useCallback(() => open('documents'), [open]),
+    onFolder: setFolder,
+    onMicrosoft: useCallback((microsoft: boolean) => change({ microsoft }), [change]),
+  });
+  const rooms = { convert, documents: papers };
+  const over = useBring(core, look, tool === 'documents', rooms);
+  const busy = convert.busy || papers.busy;
+  const closing = useClosing(core, convert.rows, papers.jobs);
+  useSound(settings, busy, convert.rows, papers.jobs);
 
   useEffect(() => {
     if (aside !== 'first-run' && !settings.welcomed) change({ welcomed: true });
@@ -84,6 +103,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     if (does.is === 'season') return setSeason(does.season);
     if (does.is === 'sound') return setSound(does.on);
     if (does.is === 'convert') convert.does.want(does.kind, does.to);
+    else if (does.is === 'papers') papers.does.want(does.wanted);
     else if (does.is === 'aside') setAside(does.aside);
     else open(does.tool);
     // The panel has something new, so the person goes on there.
@@ -118,28 +138,29 @@ export function App({ core, start }: { core: Core; start: Start }) {
       case 'engine': {
         const found = () => {
           convert.does.engineIsBack();
+          papers.does.engineIsBack();
           close();
         };
         return <EnginePanel core={core} onBack={close} onFound={found} />;
       }
     }
-    if (tool !== 'convert') return <DarkRoom tool={tool} onBack={() => open('convert')} />;
-    return (
-      <Convert convert={convert} season={season} folder={settings.folder} onEngine={toEngine} />
-    );
+    const shared = { looking, season, folder: settings.folder, onEngine: toEngine };
+    if (tool === 'convert') return <Convert convert={convert} {...shared} />;
+    if (tool === 'documents') return <Documents papers={papers} {...shared} />;
+    return <DarkRoom tool={tool} onBack={() => open('convert')} />;
   };
 
-  const look = [
+  const classes = [
     isBright(tool, season) && 'bright',
     still && 'still',
-    convert.over && 'over',
+    over && 'over',
     season,
     'app',
   ];
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion={still ? 'always' : 'never'} skipAnimations={still}>
-        <div className={look.filter(Boolean).join(' ')}>
+        <div className={classes.filter(Boolean).join(' ')}>
           <Header
             season={season}
             onSeason={setSeason}
@@ -149,14 +170,14 @@ export function App({ core, start }: { core: Core; start: Start }) {
           />
           <Skies tool={tool} season={season} />
           <ToolName name={TOOL_NAMES[tool]} panel={panel} shade={lookOf(tool, season).shade} />
-          <Air kind={airOf(tool, season)} busy={convert.busy} still={still} chimney={chimney} />
+          <Air kind={airOf(tool, season)} busy={busy} still={still} chimney={chimney} />
           {!oneColumn && (
             <SafeHouse
               tool={tool}
               season={season}
               built={BUILT}
               files={files}
-              busy={convert.busy}
+              busy={busy}
               still={still}
               panel={panel}
               chimney={chimney}

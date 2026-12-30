@@ -27,16 +27,36 @@ export function size(bytes: number): string {
 /** The last name in a path. */
 export const lastPart = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
-/** The programs that do the work. `without` is what still works when one is missing. */
+/** The programs that do the work. */
 export const ENGINES = {
-  ffmpeg: { name: 'FFmpeg', makes: 'videos and sound', without: 'Pictures', licence: 'GPL 3.' },
+  ffmpeg: { name: 'FFmpeg', makes: 'videos and sound', licence: 'GPL 3.' },
   imagemagick: {
     name: 'ImageMagick',
     makes: 'pictures',
-    without: 'Videos and sound',
     licence: 'ImageMagick licence.',
   },
+  qpdf: {
+    name: 'qpdf',
+    makes: 'joining and cutting PDFs',
+    licence: 'Apache 2.0.',
+  },
+  pdfium: {
+    name: 'PDFium',
+    makes: 'reading and drawing PDFs',
+    licence: 'BSD, 3 clauses.',
+  },
+  tesseract: {
+    name: 'Tesseract',
+    makes: 'reading scans',
+    licence: 'Apache 2.0.',
+  },
 } as const;
+
+/** "Word", "Word and Excel", "Word, Excel and PowerPoint". */
+export const list = (words: readonly string[]): string =>
+  words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 
 export const TOOL_NAMES = {
   convert: 'Convert',
@@ -48,16 +68,6 @@ export const TOOL_NAMES = {
 
 /** What the dark rooms promise. It follows SPEC section 4. */
 export const COMING = {
-  documents: {
-    room: 'office',
-    version: '0.2',
-    plans: [
-      'join, split and shrink PDFs',
-      'make PDFs from Word, PowerPoint and Excel',
-      'turn a PDF into Word and show what was kept',
-      'read the text from a scan',
-    ],
-  },
   share: {
     room: 'post room',
     version: '0.3',

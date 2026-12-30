@@ -136,7 +136,7 @@ test('files come from the dialog, a drop or Ctrl V', async ({ page }) => {
   await core(page).drop('a.wav', 'b.docx', 'holiday');
   await expect(title(page)).toHaveText('5 files to convert');
   await expect(page.locator('.left-out')).toHaveText(
-    'Left out: b.docx, because this room only knows photos, videos and sound. holiday, because it is a folder.',
+    'Left out: b.docx, because it belongs in Documents. holiday, because it is a folder.',
   );
   await page.getByRole('button', { name: 'Add more files' }).click();
   await expect(page.getByRole('listitem')).toHaveCount(5);

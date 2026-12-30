@@ -456,3 +456,13 @@ The command line now has ten commands that make files. Each one builds its own t
 - `impl Task for Arc<dyn Task>` passes every call on. In it, `self.run(..)` would call itself for ever. `(**self).run(..)` goes through the reference and through the `Arc` to the real thing.
 - `each(files, |files| ...)` and `together(files, |files| ...)` take a closure. The type `impl FnOnce(..)` says that it is called at most once, so the closure may give its captured values away.
 - "1-999999999999" is a valid range for the parser. A list of all these pages would fill the memory, so the number has a limit before the list is made. What comes from outside is checked at the door.
+
+## 16. A question with three answers
+
+The settings remember whether Microsoft Office may be used. The type is `Option<bool>`: `Some(true)` is a yes, `Some(false)` is a no, and `None` means that nobody has been asked. With a plain `bool`, "not asked" and "no" would look the same, and Quintray would either ask for ever or never.
+
+- Likely question: "Why does Rust have `Option` and no null?" The type says where something can be missing, and the compiler makes me handle it. A `bool` is always there. An `Option<bool>` has to be opened first, with `match`, `?` or `is_none()`.
+- `#[serde(tag = "does", rename_all = "kebab-case")]` on `enum Work` turns `Work::SplitEvery { pages: 3 }` into `{ "does": "split-every", "pages": 3 }`. In TypeScript that is a union type, and `switch (work.does)` checks there too that no case is forgotten. The TypeScript is written from the Rust types, and a test fails when the two differ.
+- `#[serde(default)]` on the settings lets a file from version 0.1 be read, though it knows nothing about Office.
+- What is on the PC can change while Quintray is open. So `office()` returns a new `Office` each time and not a reference into a cache. It costs a few milliseconds, and "Look again" tells the truth.
+- A test that presses Tab through the whole page found a real mistake: passing through a field changed what was chosen. Focus must never do something by itself.

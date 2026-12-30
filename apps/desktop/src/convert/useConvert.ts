@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Core, Format, Kind } from '../core/core';
+import type { Look } from '../bring/useLook';
+import type { Core, Format, FoundFile, Kind } from '../core/core';
+import { hear } from '../jobs';
 import {
   add,
   again,
@@ -11,7 +13,6 @@ import {
   elsewhere,
   engineIsBack,
   headline,
-  hear,
   phase,
   type Row,
   remove,
@@ -22,11 +23,11 @@ import { looksTheSame, Pace } from './pace';
 const NONE: readonly Row[] = [];
 const CRASHED =
   'The window stopped working and was opened again. Files that were being converted were stopped. History shows them.';
-const NOTHING_COPIED = 'Nothing to paste. Copy a file or a picture first.';
 
 /** Holds the person's files while the window is open, whichever room is shown. */
 export function useConvert(
   core: Core,
+  look: Look,
   folder: string | null,
   onBring: () => void,
   onFolder: (folder: string) => void,
@@ -36,8 +37,6 @@ export function useConvert(
   const [leftOut, setLeftOut] = useState(crashed ? CRASHED : '');
   const [said, setSaid] = useState(crashed ? CRASHED : '');
   const [smallest, setSmallest] = useState(false);
-  const [looking, setLooking] = useState(0);
-  const [over, setOver] = useState(false);
   // News can come faster than React draws, so the newest rows are kept here too.
   const now = useRef(rows);
 
@@ -51,21 +50,20 @@ export function useConvert(
     else if (news) setSaid(news);
   }, []);
 
-  const bring = useCallback(
-    async (paths: string[], wish?: { kind: Kind; to: Format }) => {
-      if (paths.length === 0) return;
+  const take = useCallback(
+    (found: FoundFile[], wish?: { kind: Kind; to: Format }) => {
+      if (found.length === 0) return;
       onBring();
-      // Only a slow drive takes long enough for a word about it.
-      const slow = setTimeout(() => setLooking(paths.length), 150);
-      const found = await core.look(paths);
-      clearTimeout(slow);
-      setLooking(0);
       const next = add(now.current, found);
       setLeftOut(next.leftOut);
       change(wish ? chooseAll(next.rows, wish.kind, wish.to) : next.rows, next.leftOut);
     },
-    [core, change, onBring],
+    [change, onBring],
   );
+  const tell = useCallback((words: string) => {
+    setLeftOut(words);
+    setSaid(words);
+  }, []);
 
   const begin = useCallback(
     async ({ rows: next, wishes }: ReturnType<typeof start>, into: string | null) => {
@@ -91,39 +89,32 @@ export function useConvert(
     [core, change],
   );
 
-  useEffect(() => core.onJobs((news) => change(hear(now.current, news))), [core, change]);
-
   useEffect(
     () =>
-      core.onDrag((drag) => {
-        setOver(drag.is === 'over');
-        if (drag.is === 'dropped') void bring(drag.paths);
+      core.onJobs((news) => {
+        const next = hear(now.current, news);
+        if (next !== now.current) change(next);
       }),
-    [core, bring],
+    [core, change],
   );
-
-  useEffect(() => {
-    const paste = (event: ClipboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return;
-      void core.paste().then((paths) => {
-        if (paths.length > 0) return bring(paths);
-        setLeftOut(NOTHING_COPIED);
-        setSaid(NOTHING_COPIED);
-      });
-    };
-    document.addEventListener('paste', paste);
-    return () => document.removeEventListener('paste', paste);
-  }, [core, bring]);
 
   const does = useMemo(
     () => ({
-      chooseFiles: () => void core.chooseFiles().then((paths) => bring(paths)),
+      chooseFiles: () =>
+        void core
+          .chooseFiles(false)
+          .then(look)
+          .then((found) => take(found)),
       /** Files that wait get this choice. If there are none, the person is asked for some. */
       want: (kind: Kind, to: Format) => {
         onBring();
         const fits = (row: Row) => row.state.is === 'waiting' && canBecome(row, kind, to);
         if (now.current.some(fits)) change(chooseAll(now.current, kind, to));
-        else void core.chooseFiles().then((paths) => bring(paths, { kind, to }));
+        else
+          void core
+            .chooseFiles(false)
+            .then(look)
+            .then((found) => take(found, { kind, to }));
       },
       remove: (key: number) => change(remove(now.current, key)),
       choose: (key: number, to: Format) => change(choose(now.current, key, to)),
@@ -135,7 +126,7 @@ export function useConvert(
       stopAll: core.cancelAll,
       clear: () => change(NONE),
     }),
-    [core, bring, change, onBring],
+    [core, look, take, change, onBring],
   );
   const startAll = () => void begin(start(now.current, smallest), folder);
   const tryAgain = useCallback(
@@ -151,7 +142,7 @@ export function useConvert(
 
   const busy = phase(rows) === 'busy';
   return {
-    ...{ rows, leftOut, said, smallest, looking, over, busy },
+    ...{ rows, leftOut, said, smallest, busy, take, tell },
     ...{ does, startAll, tryAgain, saveElsewhere, setSmallest },
   };
 }

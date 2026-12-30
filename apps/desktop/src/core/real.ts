@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { keepBrowserOut } from './browser';
-import type { Core, Drag, JobNews, Start, Wish } from './core';
+import type { Core, Drag, JobNews, Start } from './core';
 
 /**
  * Commands run side by side in Rust, so one that was sent later can be done first. In here each one
@@ -36,7 +36,7 @@ const jobs = listeners<JobNews[]>();
 const drags = listeners<Drag>();
 const closing = listeners<null>();
 
-const numbered = (wish: Wish): Wish => ({ ...wish, job: BASE + wish.job });
+const numbered = <T extends { job: number }>(wish: T): T => ({ ...wish, job: BASE + wish.job });
 
 /** The program behind the window. Each name is a command in `src-tauri/src/commands.rs`. */
 export const core: Core = {
@@ -51,9 +51,16 @@ export const core: Core = {
     });
   },
   look: (paths) => invoke('look', { paths }),
-  chooseFiles: () => invoke('choose_files'),
+  chooseFiles: (papers) => invoke('choose_files', { papers }),
   paste: () => invoke('paste'),
   convert: (wishes) => forJobs(() => invoke('convert', { wishes: wishes.map(numbered) })),
+  work: (wishes) => forJobs(() => invoke('work', { wishes: wishes.map(numbered) })),
+  glance: (path) => invoke('glance', { path }),
+  drawPages: (path, first, count, dpi) => invoke('draw_pages', { path, first, count, dpi }),
+  office: () => invoke('office'),
+  languages: () => invoke('languages'),
+  showLanguages: () => void invoke('show_languages'),
+  copyText: (text) => invoke('copy_text', { text }),
   cancel: (job) => void forJobs(() => invoke('cancel', { job: BASE + job })),
   cancelAll: () => void forJobs(() => invoke('cancel_all')),
   show: (path) => void invoke('show', { path }),

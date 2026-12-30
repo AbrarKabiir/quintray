@@ -59,6 +59,26 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     });
     await expect(page.locator('.rows .failed')).toBeVisible();
   },
+  papers: async (page) => {
+    await open(page);
+    await page.evaluate(() => window.standIn.dropPapers('cover.pdf', 'lab-report.pdf'));
+    await expect(page.locator('.offers')).toBeVisible();
+  },
+  'a scan': async (page) => {
+    await open(page);
+    await page.evaluate(() => window.standIn.dropPapers('scan-03.pdf'));
+    await expect(page.locator('.options')).toBeVisible();
+  },
+  'a PDF to cut': async (page) => {
+    await open(page);
+    await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
+    await page.getByRole('radio', { name: 'Split' }).click();
+  },
+  'a question about Word': async (page) => {
+    await open(page);
+    await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
+    await page.getByRole('button', { name: 'Turn it into Word' }).click();
+  },
   'dark room': async (page) => {
     await open(page);
     await go(page, 'Study');
@@ -194,7 +214,9 @@ const focused = (page: Page) =>
     const element = document.activeElement;
     if (!element || element === document.body) return null;
     const style = getComputedStyle(element);
-    const target = element.type === 'radio' ? element.closest('label') : element;
+    // The words beside a round or square mark belong to it, and can be clicked too.
+    const isMark = ['radio', 'checkbox'].includes(element.type);
+    const target = isMark ? element.closest('label') : element;
     const box = target.getBoundingClientRect();
     const points = [[0.5, 4], [0.5, box.height - 4]];
     const on = points.map(([x, y]) => document.elementFromPoint(box.x + box.width * x, box.y + y));
@@ -275,6 +297,8 @@ test('a contrast theme of Windows keeps everything visible', async ({ page }) =>
   await page.evaluate(() => window.standIn.say('lecture.mkv', { is: 'running', share: 0.43 }));
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '43');
   await look(page, 'contrast-theme-converting');
+  await SCREENS['a scan']?.(page);
+  await look(page, 'contrast-theme-papers');
 });
 
 test.describe('without 3D', () => {

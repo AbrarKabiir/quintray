@@ -1,5 +1,18 @@
-import type { Core, Drag, EngineId, FoundFile, JobNews, JobState, PastJob, Wish } from './core';
+import type {
+  Core,
+  Drag,
+  EngineId,
+  FoundFile,
+  Glance,
+  JobNews,
+  JobState,
+  Paper,
+  PaperWish,
+  PastJob,
+  Wish,
+} from './core';
 import { formatOfName } from './formats';
+import { drawnPage, pretended } from './stand-in-papers';
 
 /**
  * Takes the place of the core while the page runs in a browser: for work on the look (`npm run dev`)
@@ -8,20 +21,39 @@ import { formatOfName } from './formats';
  * `?season=summer` and `?folder=D:\New files` set what was chosen before. `?first-run`,
  * `?missing=ffmpeg` and `?history=empty` show pages that are hard to reach. With `?by-hand` nothing
  * happens until a test says so through `window.standIn`. `?clipboard=empty` has nothing to paste.
+ * `?office=none` or `?office=libre` takes Microsoft Office away, and `?microsoft=yes` or `no` is the
+ * answer that was given before.
  */
 const asked = new URLSearchParams(window.location.search);
 const byHand = asked.has('by-hand');
 
 const HOME = 'C:\\Users\\Sam\\Pictures\\';
+const DESK = 'C:\\Users\\Sam\\Documents\\';
 const SAMPLES = ['IMG_2041.heic', 'lecture-07.mkv', 'old-camera.avi'].map((name) => HOME + name);
 const SIZES: Record<string, number> = {
   'IMG_2041.heic': 3_100_000,
   'lecture-07.mkv': 812_000_000,
   'old-camera.avi': 96_000_000,
+  'lab-report.pdf': 2_400_000,
+  'cover.pdf': 84_000,
+  'appendix.pdf': 7_900_000,
+  'scan-03.pdf': 5_100_000,
+  'letter.docx': 48_000,
+  'marks.xlsx': 22_000,
+  'slides.pptx': 3_700_000,
+};
+/** Everything else has 12 pages. */
+const PAGES: Record<string, number> = { 'cover.pdf': 1, 'appendix.pdf': 28, 'scan-03.pdf': 2 };
+const PAPERS: Record<string, Paper> = {
+  pdf: 'pdf',
+  docx: 'word',
+  xlsx: 'excel',
+  pptx: 'powerpoint',
 };
 
 const calls: [string, ...unknown[]][] = [];
-const jobs = new Map<number, Wish>();
+/** The path of the first file of each job. */
+const jobs = new Map<number, string>();
 const stopped = new Set<number>();
 const listeners = new Set<(news: JobNews[]) => void>();
 let gone = (asked.get('missing')?.split(',') ?? []) as EngineId[];
@@ -35,11 +67,30 @@ function find(path: string): FoundFile {
     name,
     bytes: SIZES[name] ?? 2_400_000,
     format: formatOfName(name),
+    paper: PAPERS[name.split('.').pop() ?? ''] ?? null,
     trouble: null,
   };
   if (!name.includes('.')) return { ...file, format: null, trouble: 'folder' };
   if (name.startsWith('empty')) return { ...file, bytes: 0, format: null, trouble: 'empty' };
-  return file.format ? file : { ...file, trouble: 'unknown' };
+  if (name.endsWith('.doc')) return { ...file, trouble: 'old-office' };
+  return file.format || file.paper ? file : { ...file, trouble: 'unknown' };
+}
+
+/** What a PDF is, its name says. */
+function glance(path: string): Glance {
+  const name = path.split('\\').pop() ?? '';
+  if (name.startsWith('locked')) {
+    const reason = 'This PDF needs a password. Save a copy without one, and bring that.';
+    return { is: 'refused', reason };
+  }
+  return {
+    is: 'opens',
+    pages: PAGES[name] ?? 12,
+    scan: name.startsWith('scan'),
+    signed: name.startsWith('signed'),
+    mayChange: !name.startsWith('guarded'),
+    mayCopy: !name.startsWith('guarded'),
+  };
 }
 
 const ago = (days: number, hours = 0) =>
@@ -62,7 +113,7 @@ let past: PastJob[] =
     : PAST.map(([name, ended, end], id) => ({ id, input: HOME + name, ended, end }));
 
 function say(job: number, state: JobState): void {
-  const input = jobs.get(job)?.path ?? '';
+  const input = jobs.get(job) ?? '';
   const end: PastJob['end'] | null =
     state.is === 'done'
       ? { ...state, there: true }
@@ -90,6 +141,20 @@ async function pretend(wishes: Wish[]): Promise<void> {
   }
 }
 
+async function pretendPapers(wishes: PaperWish[]): Promise<void> {
+  for (const wish of wishes) {
+    const { job } = wish;
+    for (let share = 0; share <= 1 && !stopped.has(job); share += 0.05) {
+      say(job, { is: 'running', share });
+      await wait(90);
+    }
+    if (stopped.has(job)) continue;
+    say(job, { is: 'checking' });
+    await wait(900);
+    if (!stopped.has(job)) say(job, pretended(wish));
+  }
+}
+
 const CUT_OFF: JobState = {
   is: 'failed',
   reason: 'Only 12 s of 6 min 4 s would play.',
@@ -107,6 +172,15 @@ const good = (path: string, to: string): JobState => ({
   notes: [],
 });
 
+let installed = asked.get('office') ?? 'microsoft';
+const office = () => {
+  const microsoft = installed === 'microsoft';
+  return {
+    ...{ word: microsoft, excel: microsoft, powerpoint: microsoft },
+    libre: installed === 'libre',
+  };
+};
+
 export const core: Core = {
   start: async () => ({
     crashed: asked.has('crashed'),
@@ -116,22 +190,44 @@ export const core: Core = {
       sound: asked.has('sound'),
       volume: 0.6,
       welcomed: !asked.has('first-run'),
+      microsoft: { yes: true, no: false }[asked.get('microsoft') ?? ''] ?? null,
     },
   }),
   look: async (paths) => paths.map(find),
-  chooseFiles: async () => {
+  chooseFiles: async (papers) => {
     calls.push(['chooseFiles']);
-    return SAMPLES;
+    return papers ? [`${DESK}lab-report.pdf`] : SAMPLES;
   },
   paste: async () => (asked.get('clipboard') === 'empty' ? [] : [`${HOME}Screenshot 41.png`]),
   convert: async (wishes) => {
     calls.push(['convert', wishes]);
     if (asked.has('broken')) throw new Error('the core is not there');
-    for (const wish of wishes) jobs.set(wish.job, wish);
+    for (const { job, path } of wishes) jobs.set(job, path);
     if (!byHand) void pretend(wishes);
+  },
+  work: async (wishes) => {
+    calls.push(['work', wishes]);
+    if (asked.has('broken')) throw new Error('the core is not there');
+    for (const { job, paths } of wishes) jobs.set(job, paths[0] ?? '');
+    if (!byHand) void pretendPapers(wishes);
+  },
+  glance: async (path) => glance(path),
+  drawPages: async (path, first, count) =>
+    Array.from({ length: count }, (_, i) => drawnPage(path, first + i)),
+  office: async () => office(),
+  languages: async () => [
+    { code: 'ben', name: 'Bangla' },
+    { code: 'eng', name: 'English' },
+  ],
+  showLanguages: () => calls.push(['showLanguages']),
+  copyText: async (text) => {
+    calls.push(['copyText', text]);
+    return !asked.has('broken');
   },
   cancel: (job) => {
     calls.push(['cancel', job]);
+    // Office takes a moment to leave, and a test wants to see that.
+    if (asked.has('slow-stop')) return;
     stopped.add(job);
     say(job, { is: 'cancelled' });
   },
@@ -153,9 +249,13 @@ export const core: Core = {
       [
         ['ffmpeg', '9.1'],
         ['imagemagick', '7.1.2-39'],
+        ['qpdf', '12.4.4'],
+        ['pdfium', '162.0.8244'],
+        ['tesseract', '5.5.6'],
       ] as const
     ).map(([id, version]) => ({ id, version: gone.includes(id) ? null : version })),
     chip: gone.includes('ffmpeg') ? null : 'Intel Quick Sync',
+    office: office(),
   }),
   showLicences: () => calls.push(['showLicences']),
   history: async () => past,
@@ -194,10 +294,14 @@ const hand = {
   close: () => tellClosing(),
   repair: () => {
     gone = [];
+    installed = 'microsoft';
   },
+  /** The same as `drop`, from the folder for documents. */
+  dropPapers: (...names: string[]) =>
+    tellDrag({ is: 'dropped', paths: names.map((name) => DESK + name) }),
   /** News about the newest job for the file with this name. */
   say: (name: string, state: JobState) => {
-    const job = [...jobs.values()].findLast((wish) => wish.path.endsWith(`\\${name}`))?.job;
+    const job = [...jobs].findLast(([, path]) => path.endsWith(`\\${name}`))?.[0];
     if (job === undefined) throw new Error(`no job for ${name}`);
     say(job, state);
   },

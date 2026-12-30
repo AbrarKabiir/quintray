@@ -270,6 +270,7 @@
 }
 
 .works {
+  flex: none;
   color: var(--passed);
   font-size: 0.875rem;
   font-weight: 600;

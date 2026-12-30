@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FoundFile, JobState } from '../core/core';
 import { formatOfName } from '../core/formats';
+import { hear } from '../jobs';
 import {
   add,
   again,
@@ -9,10 +10,8 @@ import {
   chooseAll,
   groups,
   headline,
-  hear,
   mainAction,
   nextButton,
-  noteFor,
   phase,
   type Row,
   rowText,
@@ -25,6 +24,7 @@ const file = (name: string, over: Partial<FoundFile> = {}): FoundFile => ({
   name,
   bytes: 3_250_000,
   format: formatOfName(name),
+  paper: null,
   trouble: null,
   ...over,
 });
@@ -256,28 +256,6 @@ describe('what is read aloud', () => {
   });
 });
 
-describe('which note is heard', () => {
-  const [a, b] = rows('a.heic', 'b.mkv') as [Row, Row];
-  const works = (row: Row) => inState(row, { is: 'checking' });
-
-  it('is one for a file that passed, and two for the end', () => {
-    expect(noteFor([works(a), works(b)], [inState(a, done), works(b)])).toBe('one');
-    expect(noteFor([inState(a, done), works(b)], [inState(a, done), inState(b, done)])).toBe('two');
-    // One of them is ready, so the end is still good news.
-    expect(noteFor([inState(a, done), works(b)], [inState(a, done), inState(b, failed)])).toBe(
-      'two',
-    );
-  });
-
-  it('is none when there is nothing to be glad about', () => {
-    expect(noteFor([works(a), works(b)], [inState(a, failed), works(b)])).toBe(null);
-    expect(noteFor([works(a)], [inState(a, failed)])).toBe(null);
-    expect(noteFor([works(a)], [inState(a, { is: 'cancelled' })])).toBe(null);
-    expect(noteFor([inState(a, done)], [])).toBe(null);
-    expect(noteFor([], [a])).toBe(null);
-  });
-});
-
 describe('many files at once', () => {
   it('offers one choice for four or more of a kind', () => {
     expect(groups(rows('a.jpg', 'b.jpg', 'c.jpg', 'd.mkv'))).toEqual([]);
@@ -293,23 +271,6 @@ describe('many files at once', () => {
     const list = chooseAll(rows('a.heic', 'b.jpg', 'c.png', 'd.mkv'), 'picture', 'jpg');
     // A JPG cannot become a JPG, so it keeps its own choice.
     expect(list.map((r) => r.to)).toEqual(['jpg', 'png', 'jpg', 'mp4']);
-  });
-});
-
-describe('news from the core', () => {
-  it('reaches the right row and leaves the others as they are', () => {
-    const list = rows('a.jpg', 'b.jpg').map((r) => ({ ...r, job: r.key + 70 }));
-    const first = list[0];
-    const next = hear(list, [{ job: (list[1]?.key ?? 0) + 70, state: done }]);
-    expect(next[1]?.state).toEqual(done);
-    // The same object, so React does not draw it again.
-    expect(next[0]).toBe(first);
-  });
-
-  it('does not bring back a job that has ended', () => {
-    const [a] = rows('a.jpg');
-    const ended = [inState(a, done)];
-    expect(hear(ended, [{ job: ended[0]?.job ?? 0, state: { is: 'checking' } }])).toEqual(ended);
   });
 });
 

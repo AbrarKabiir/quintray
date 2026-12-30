@@ -1,22 +1,35 @@
 //! Everything that lives as long as the window: the queue, the engines and the history.
 
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+use std::{fs, io};
 
 use quintray_core::arrivals::keep_picture;
 use quintray_core::convert::Request;
 use quintray_core::engines::Engines;
+use quintray_core::office::to_pdf::OfficePdf;
+use quintray_core::office::to_word::ToWord;
+use quintray_core::pages::{Arrange, Leaf, Parts, Split};
+use quintray_core::pdf_pictures::PagePictures;
+use quintray_core::picture_pdf::Album;
 use quintray_core::process::stop_engines_with_us;
-use quintray_core::queue::{JobId, Limits, Queue};
+use quintray_core::queue::{JobId, Limits, Queue, Task};
+use quintray_core::scan::{Scan, ScanTo};
 use quintray_core::session::Session;
+use quintray_core::shrink::{Photos, Shrink};
 
 use crate::news::Page;
-use crate::wire::{JobNews, Wish};
+use crate::wire::{JobNews, PaperWish, Wish, Work};
 
 /// Closing the window again after this long means "yes, stop them". A double click does not.
 const INSISTS: Duration = Duration::from_secs(1);
+
+/// Lies in the folder for more languages.
+const HOW_TO: &str = "Quintray can read English and Bangla. To add another language, put its file into \
+this folder, such as deu.traineddata for German.\r\n\r\nThe files come from the makers of Tesseract: \
+github.com/tesseract-ocr/tessdata_best\r\n\r\nThen choose \"Read\" in Quintray once more, and the \
+language is there.\r\n";
 
 pub struct Desk {
     pub queue: Queue,
@@ -89,6 +102,37 @@ impl Desk {
         self.queue.add_as(wishes.into_iter().map(request).collect());
     }
 
+    /// The same for the office.
+    pub fn work(&self, wishes: Vec<PaperWish>) {
+        self.queue.forget_finished();
+        let scratch = self.session.scratch();
+        let task = |wish: PaperWish| {
+            // A job without files is a mistake of the page.
+            let first = wish.paths.first()?;
+            let folder = wish
+                .folder
+                .clone()
+                .unwrap_or_else(|| beside(first, scratch, &self.pictures));
+            Some((wish.job, task(wish, folder, self.languages())?))
+        };
+        self.queue
+            .add_as(wishes.into_iter().filter_map(task).collect());
+    }
+
+    /// Where a person puts more languages.
+    pub fn languages(&self) -> PathBuf {
+        self.data.join("languages")
+    }
+
+    /// Makes that folder and the note in it.
+    pub fn explain_languages(&self) -> io::Result<PathBuf> {
+        let folder = self.languages();
+        fs::create_dir_all(&folder)?;
+        let note = folder.join("How to add a language.txt");
+        fs::write(&note, HOW_TO)?;
+        Ok(note)
+    }
+
     /// Copied files, or a copied picture that is saved as a file first.
     pub fn paste(&self) -> Vec<PathBuf> {
         let Ok(mut clipboard) = arboard::Clipboard::new() else {
@@ -111,15 +155,96 @@ impl Desk {
     }
 }
 
-fn request(wish: Wish, scratch: &Path, pictures: &Path) -> (JobId, Request) {
-    let beside = || match wish.path.parent() {
+/// The folder of a file, where the new one goes too.
+fn beside(path: &Path, scratch: &Path, pictures: &Path) -> PathBuf {
+    match path.parent() {
         // This folder is emptied when Quintray is closed.
-        _ if wish.path.starts_with(scratch) => pictures.to_owned(),
+        _ if path.starts_with(scratch) => pictures.to_owned(),
         Some(folder) => folder.to_owned(),
-        None => wish.path.clone(),
-    };
+        None => path.to_owned(),
+    }
+}
+
+fn task(wish: PaperWish, folder: PathBuf, languages: PathBuf) -> Option<Arc<dyn Task>> {
+    let mut inputs = wish.paths;
+    // Most take one file. The page sends exactly one then.
+    let input = inputs.first()?.clone();
+    Some(match wish.work {
+        Work::Join => Arc::new(Arrange {
+            inputs,
+            leaves: None,
+            folder,
+        }),
+        Work::Arrange { leaves } => {
+            let leaf = |leaf: crate::wire::Leaf| Leaf {
+                file: 0,
+                page: leaf.page as usize,
+                turn: leaf.turn,
+            };
+            inputs.truncate(1);
+            Arc::new(Arrange {
+                inputs,
+                leaves: Some(leaves.into_iter().map(leaf).collect()),
+                folder,
+            })
+        }
+        Work::SplitEvery { pages } => Arc::new(Split {
+            input,
+            parts: Parts::Every(pages.max(1) as usize),
+            folder,
+        }),
+        Work::SplitAt { parts } => {
+            let part = |[first, last]: [u32; 2]| (first as usize, last as usize);
+            Arc::new(Split {
+                input,
+                parts: Parts::Ranges(parts.into_iter().map(part).collect()),
+                folder,
+            })
+        }
+        Work::Shrink { smallest } => Arc::new(Shrink {
+            input,
+            photos: if smallest {
+                Photos::Small
+            } else {
+                Photos::Good
+            },
+            folder,
+        }),
+        Work::Pictures { to, dpi } => Arc::new(PagePictures {
+            input,
+            pages: None,
+            to,
+            dpi: dpi.clamp(36, 600),
+            folder,
+        }),
+        Work::Album => Arc::new(Album { inputs, folder }),
+        Work::ToPdf { microsoft } => Arc::new(OfficePdf {
+            input,
+            microsoft,
+            folder,
+        }),
+        Work::ToWord { microsoft } => Arc::new(ToWord {
+            input,
+            microsoft,
+            folder,
+        }),
+        Work::Read {
+            languages: codes,
+            pdf,
+        } => Arc::new(Scan {
+            inputs,
+            languages: codes,
+            own_languages: Some(languages),
+            to: if pdf { ScanTo::Pdf } else { ScanTo::Text },
+            folder,
+        }),
+    })
+}
+
+fn request(wish: Wish, scratch: &Path, pictures: &Path) -> (JobId, Request) {
+    let folder = wish.folder.clone();
     let request = Request {
-        folder: wish.folder.clone().unwrap_or_else(beside),
+        folder: folder.unwrap_or_else(|| beside(&wish.path, scratch, pictures)),
         input: wish.path,
         to: wish.to,
         smallest: wish.smallest,
@@ -128,6 +253,7 @@ fn request(wish: Wish, scratch: &Path, pictures: &Path) -> (JobId, Request) {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use quintray_core::formats::Format;
@@ -155,5 +281,44 @@ mod tests {
         );
         assert_eq!(folder_of(pasted, None), pictures);
         assert_eq!(folder_of(pasted, Some(r"E:\new")), Path::new(r"E:\new"));
+    }
+
+    #[test]
+    fn every_wish_of_the_office_becomes_its_own_work() {
+        let works = [
+            (Work::Join, "Arrange"),
+            (Work::Arrange { leaves: vec![] }, "Arrange"),
+            (Work::SplitEvery { pages: 0 }, "Split"),
+            (
+                Work::SplitAt {
+                    parts: vec![[0, 1]],
+                },
+                "Split",
+            ),
+            (Work::Shrink { smallest: true }, "Shrink"),
+            (Work::Album, "Album"),
+            (Work::ToPdf { microsoft: false }, "OfficePdf"),
+            (Work::ToWord { microsoft: true }, "ToWord"),
+        ];
+        for (work, name) in works {
+            let wish = PaperWish {
+                job: 1,
+                paths: vec![r"D:\a.pdf".into()],
+                work,
+                folder: None,
+            };
+            let task = task(wish, r"D:\new".into(), PathBuf::new()).unwrap();
+            let words = format!("{task:?}");
+            assert!(words.starts_with(name), "{words}");
+            assert!(words.contains("new"), "{words}");
+            assert_eq!(task.inputs(), [PathBuf::from(r"D:\a.pdf")]);
+        }
+        let empty = PaperWish {
+            job: 1,
+            paths: vec![],
+            work: Work::Join,
+            folder: None,
+        };
+        assert!(task(empty, PathBuf::new(), PathBuf::new()).is_none());
     }
 }

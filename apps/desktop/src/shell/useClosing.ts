@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { passed, type Row, works } from '../convert/files';
 import type { Core } from '../core/core';
+import { passed, type Works, works } from '../jobs';
 
 /** The question that is open while the window waits for an answer, or `null`. */
-export function useClosing(core: Core, rows: readonly Row[]) {
+export function useClosing(core: Core, files: readonly Works[], papers: readonly Works[]) {
   const [open, setOpen] = useState(false);
-  const files = rows.filter(works).length;
+  const all = [...files, ...papers];
+  const jobs = all.filter(works).length;
+  const onlyFiles = !papers.some(works);
   const busy = useRef(false);
   useEffect(() => {
-    busy.current = files > 0;
-  }, [files]);
+    busy.current = jobs > 0;
+  }, [jobs]);
 
   useEffect(() => core.onClosing(() => (busy.current ? setOpen(true) : core.close())), [core]);
 
@@ -20,11 +22,11 @@ export function useClosing(core: Core, rows: readonly Row[]) {
 
   // The work can end while the question is there. Then there is nothing left to stop.
   useEffect(() => {
-    if (open && files === 0) keep();
-  }, [open, files, keep]);
+    if (open && jobs === 0) keep();
+  }, [open, jobs, keep]);
 
-  if (!open || files === 0) return null;
-  return { files, ready: rows.some(passed), keep, stop: core.close };
+  if (!open || jobs === 0) return null;
+  return { jobs, onlyFiles, ready: all.some(passed), keep, stop: core.close };
 }
 
 export type Asked = NonNullable<ReturnType<typeof useClosing>>;

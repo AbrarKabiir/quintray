@@ -1,0 +1,180 @@
+/* The office: what to do with the papers, and the papers. */
+
+/* One tray for all of them. The one that counts lies on top. */
+.panel .offers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+}
+
+.offers label {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+}
+
+/* It lies over its word without a look of its own, so its ring is the ring of the chip. */
+.offers input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 10px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.offers span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.offers label:hover span {
+  background: color-mix(in srgb, var(--field) 55%, transparent);
+}
+
+.offers :checked + span {
+  background: var(--field);
+  box-shadow: 0 1px 4px rgb(28 35 52 / 0.2);
+}
+
+.promise {
+  margin: 10px 0 12px;
+  font-size: 0.9375rem;
+}
+
+.promise.problem {
+  font-size: 0.9375rem;
+}
+
+/* ---- options ---- */
+
+.panel .options {
+  padding: 0 0 8px;
+}
+
+.options > label:not(.choice) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.panel .options select.wide {
+  width: 138px;
+}
+
+.options .link {
+  margin-left: -8px;
+}
+
+.options input:is([type="number"], [type="text"]) {
+  height: 44px;
+  padding: 0 10px;
+  border: 1.5px solid #98835d;
+  border-radius: 10px;
+  background: var(--field);
+  cursor: text;
+  user-select: text;
+}
+
+.options input[type="number"] {
+  width: 76px;
+  accent-color: auto;
+}
+
+.options input[type="text"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.options .choice input:is([type="number"], [type="text"]) {
+  /* Room for the ring around it. */
+  margin: 0 5px 0 0;
+}
+
+/* ---- rows ---- */
+
+.rows .aside {
+  opacity: 0.72;
+}
+
+.tile.pdf {
+  background: #f0a0a6;
+}
+
+.tile.excel {
+  background: #a6dccd;
+}
+
+.tile.powerpoint {
+  background: #f3b98a;
+}
+
+.tile.text {
+  background: #d9d3c4;
+}
+
+.tile:is(.word, .excel, .powerpoint) {
+  font-size: 0.6875rem;
+}
+
+.does:has(.arrow) {
+  gap: 0;
+  margin-right: -8px;
+}
+
+.arrow {
+  font-size: 1.0625rem;
+}
+
+.arrow[aria-disabled="true"] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.arrow[aria-disabled="true"]:hover {
+  background: none;
+}
+
+/* ---- the button at the bottom ---- */
+
+.stack {
+  flex: 1;
+}
+
+.waits {
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.main[aria-disabled="true"] {
+  cursor: default;
+}
+
+.waits + .main {
+  background: var(--soft);
+  color: var(--quiet);
+}
+
+@media (forced-colors: active) {
+  .offers :checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -114,7 +114,7 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 
 Same four sizes as before, both seasons, by keyboard, without motion. I look at every picture.
 
-- [ ] **16. The office opens its door.** Bring something in, and choose what it becomes. `npm test -- documents`
+- [x] **16. The office opens its door.** Bring something in, and choose what it becomes. `npm test -- documents`
 - [ ] **17. Pages.** Join, order, turn, leave out, split, shrink. Order by keyboard too. `npm test -- pages`
 - [ ] **18. To Word.** Pick, working, report, pages to check. `npm test -- to-word`
 - [ ] **19. Read a scan.** Pick, working, text with unclear words, copied, languages. `npm test -- scan`

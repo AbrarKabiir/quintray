@@ -52,7 +52,7 @@ impl Task for OfficePdf {
         let Document::Office(app) = recognise(&self.input)? else {
             return Err(Problem::Unknown);
         };
-        let maker = Maker::choose(engines.office(), app, self.microsoft)?;
+        let maker = Maker::choose(&engines.office(), app, self.microsoft)?;
         check_size(&self.input)?;
         let original = read(&self.input, app)?;
         let folder = &std::path::absolute(&self.folder)?;

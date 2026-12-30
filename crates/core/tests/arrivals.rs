@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use common::fixture;
-use quintray_core::arrivals::{Arrival, MOST_FROM_FOLDERS, Trouble, keep_picture, look};
+use quintray_core::arrivals::{Arrival, MOST_FROM_FOLDERS, Paper, Trouble, keep_picture, look};
 use quintray_core::formats::{Format, Recognised, recognise};
+use quintray_core::office::App;
 
 fn names(arrivals: &[Arrival]) -> Vec<&str> {
     arrivals.iter().map(|a| a.name.as_str()).collect()
@@ -61,6 +62,39 @@ fn what_cannot_be_converted_says_why() {
         Trouble::Gone,
     ];
     assert_eq!(troubles, hoped.map(Some));
+}
+
+#[test]
+fn papers_are_known_too() {
+    let folder = tempfile::tempdir().unwrap();
+    let old = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+    let locked: Vec<u8> = "EncryptedPackage"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let paths = [
+        fixture("notes.pdf"),
+        fixture("letter.docx"),
+        fixture("marks.xlsx"),
+        fixture("slides.pptx"),
+        write(folder.path(), "old.doc", &old),
+        write(folder.path(), "locked.docx", &[&old[..], &locked].concat()),
+        fixture("scan.txt"),
+    ];
+    let found = look(&paths);
+    let papers: Vec<_> = found.iter().map(|f| (f.paper, f.trouble)).collect();
+    let paper = |paper| (Some(paper), None);
+    let hoped = [
+        paper(Paper::Pdf),
+        paper(Paper::Office(App::Word)),
+        paper(Paper::Office(App::Excel)),
+        paper(Paper::Office(App::PowerPoint)),
+        (None, Some(Trouble::OldOffice)),
+        (None, Some(Trouble::Password)),
+        (None, Some(Trouble::Unknown)),
+    ];
+    assert_eq!(papers, hoped);
+    assert!(found.iter().all(|f| f.format.is_none()));
 }
 
 #[test]

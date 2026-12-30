@@ -15,6 +15,10 @@ const SHOWN: Record<string, Record<string, string>> = {
     'some failed with a next step': 'convert-some-failed',
     'all ready': 'convert-all-ready',
   },
+  'Documents: Join': {
+    'Order the files': 'papers-order',
+    'joined and checked': 'papers-joined',
+  },
   'Do something (Ctrl K)': {
     Suggestions: 'palette-suggestions',
     filtered: 'palette-filtered',
@@ -33,12 +37,8 @@ const SHOWN: Record<string, Record<string, string>> = {
   },
 };
 
-/** These rooms are dark in 0.1. */
-const LATER = ['Documents: To Word', 'Documents: Join', 'Documents: Read a scan'].concat([
-  'Share',
-  'Find',
-  'Study',
-]);
+/** These come later. */
+const LATER = ['Documents: To Word', 'Documents: Read a scan', 'Share', 'Find', 'Study'];
 
 const table = design
   .split('## Every screen')[1]

@@ -49,7 +49,7 @@ export function Panel({ view, title, aloud = title, intro, children, action, onC
       // The Ctrl K box may have used this key already.
       if (event.key !== 'Enter' || event.defaultPrevented) return;
       if (event.repeat) event.preventDefault();
-      else if (document.activeElement === document.body) {
+      else if (document.activeElement?.matches('body, .offers input, .options input')) {
         section.current?.querySelector<HTMLElement>('.main:not(.stop)')?.click();
       }
     };

@@ -5,18 +5,29 @@
 
 use std::path::{Path, PathBuf};
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use quintray_core::arrivals;
-use quintray_core::formats::Format;
+use quintray_core::formats::{Format, Kind};
+use quintray_core::languages;
+use quintray_core::pdf::{self, Depth};
+use quintray_core::pdf_pictures;
+use quintray_core::process::Cancel;
 use tauri::ipc::Channel;
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
 use crate::desk::Desk;
 use crate::settings::{self, Settings};
-use crate::wire::{Drag, Engines, FoundFile, JobNews, PastJob, Start, Wish, text};
+use crate::wire::{
+    Drag, Engines, FoundFile, Glance, JobNews, Language, OfficeFound, PaperWish, PastJob, Start,
+    Wish, text,
+};
 
 /// How many jobs the page shows from the history.
 const PAST: u32 = 500;
+/// The page asks for small pictures a few at a time, as the person scrolls.
+const MOST_SMALL: usize = 24;
 
 /// The page has loaded and wants to hear of everything from now on.
 #[tauri::command]
@@ -53,18 +64,30 @@ pub fn look(paths: Vec<PathBuf>) -> Vec<FoundFile> {
     found.into_iter().map(FoundFile::from).collect()
 }
 
+const PAPERS: [&str; 15] = [
+    "pdf", "docx", "docm", "dotx", "dotm", "xlsx", "xlsm", "xltx", "xltm", "pptx", "pptm", "ppsx",
+    "ppsm", "potx", "potm",
+];
+
 #[tauri::command(async)]
-pub fn choose_files(desk: State<Desk>, window: WebviewWindow) -> Vec<String> {
+pub fn choose_files(desk: State<Desk>, window: WebviewWindow, papers: bool) -> Vec<String> {
     let Ok(_only_one) = desk.dialog.try_lock() else {
         return Vec::new();
     };
-    let known: Vec<_> = Format::ALL
+    let known = Format::ALL
         .into_iter()
         .filter(|format| !format.targets().is_empty())
-        .flat_map(Format::extensions)
-        .collect();
-    let chosen = dialog(&window, "Choose files to convert")
-        .add_filter("Photos, videos and sound", &known)
+        .filter(|format| !papers || format.kind() == Kind::Picture)
+        .flat_map(Format::extensions);
+    let (title, name, known): (_, _, Vec<_>) = if papers {
+        let known = PAPERS.into_iter().chain(known).collect();
+        ("Choose documents", "Documents and photos of pages", known)
+    } else {
+        let name = "Photos, videos and sound";
+        ("Choose files to convert", name, known.collect())
+    };
+    let chosen = dialog(&window, title)
+        .add_filter(name, &known)
         // For a file with a wrong name. Its content decides.
         .add_filter("All files", &["*"])
         .blocking_pick_files();
@@ -96,6 +119,62 @@ pub fn paste(desk: State<Desk>) -> Vec<String> {
 #[tauri::command(async)]
 pub fn convert(desk: State<Desk>, wishes: Vec<Wish>) {
     desk.convert(wishes);
+}
+
+/// Everything that the office does.
+#[tauri::command(async)]
+pub fn work(desk: State<Desk>, wishes: Vec<PaperWish>) {
+    desk.work(wishes);
+}
+
+/// A quick look at a PDF, before the person decides.
+#[tauri::command(async)]
+pub fn glance(desk: State<Desk>, path: PathBuf) -> Glance {
+    let cancel = Cancel::default();
+    pdf::look(&desk.engines, &path, Depth::Glance, &cancel, &mut |_| {}).into()
+}
+
+/// Small pictures of some pages, for the page to show. Empty when they cannot be drawn: then it shows
+/// their numbers only.
+#[tauri::command(async)]
+pub fn draw_pages(
+    desk: State<Desk>,
+    path: PathBuf,
+    first: usize,
+    count: usize,
+    dpi: u32,
+) -> Vec<String> {
+    let (count, dpi) = (count.min(MOST_SMALL), dpi.clamp(10, 150));
+    let drawn = pdf_pictures::small(&desk.engines, &path, first, count, dpi).unwrap_or_default();
+    let picture = |jpg: &Vec<u8>| format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(jpg));
+    drawn.iter().map(picture).collect()
+}
+
+#[tauri::command(async)]
+pub fn office(desk: State<Desk>) -> OfficeFound {
+    desk.engines.office().into()
+}
+
+#[tauri::command(async)]
+pub fn languages(desk: State<Desk>) -> Vec<Language> {
+    let all = languages::languages(&desk.engines, Some(&desk.languages()));
+    all.into_iter().map(Language::from).collect()
+}
+
+/// Opens the folder where a person puts more languages. A note in it says how.
+#[tauri::command(async)]
+pub fn show_languages(desk: State<Desk>) {
+    if let Ok(note) = desk.explain_languages() {
+        let _ = tauri_plugin_opener::reveal_item_in_dir(note);
+    }
+}
+
+/// False when another program holds the clipboard.
+#[tauri::command(async)]
+pub fn copy_text(text: String) -> bool {
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.set_text(text))
+        .is_ok()
 }
 
 #[tauri::command(async)]

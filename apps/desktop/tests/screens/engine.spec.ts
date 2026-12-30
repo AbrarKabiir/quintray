@@ -60,3 +60,16 @@ test('Esc and "Back" lead back to the files', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(title(page)).toHaveText('Your file is not ready');
 });
+
+const LEFT = {
+  imagemagick: 'Videos and sound still work. So do most things with PDFs.',
+  tesseract: 'Everything else still works.',
+  'pdfium,qpdf': 'Photos, videos and sound still work.',
+  'ffmpeg,imagemagick': 'Nothing can be converted until then. Most things with PDFs still work.',
+};
+for (const [ids, words] of Object.entries(LEFT)) {
+  test(`without ${ids} it says what is left`, async ({ page }) => {
+    await fail(page, `missing=${ids}`);
+    await expect(page.locator('.panel')).toContainText(words);
+  });
+}

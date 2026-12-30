@@ -83,7 +83,7 @@ impl Task for ToWord {
         if original.is_scan() {
             return Err(Problem::IsScan);
         }
-        allowed(engines.office(), self.microsoft)?;
+        allowed(&engines.office(), self.microsoft)?;
 
         let folder = &std::path::absolute(&self.folder)?;
         let size = fs::metadata(&self.input).map_err(Problem::Input)?.len();

@@ -65,3 +65,17 @@ test('without work the window may close at once', async ({ page }) => {
   await expect.poll(() => calls(page)).toEqual(['close']);
   await expect(page.getByRole('dialog')).toBeHidden();
 });
+
+test('work in the office is asked about too', async ({ page }) => {
+  await askedDuringWork(page, '', ['a.heic']);
+  await page.getByRole('button', { name: 'Keep converting' }).click();
+  await page.evaluate(() => window.standIn.dropPapers('a.pdf', 'b.pdf'));
+  await page.getByRole('navigation').getByRole('button', { name: 'Documents' }).click();
+  await page.evaluate(() => window.standIn.dropPapers('a.pdf', 'b.pdf'));
+  await page.getByRole('button', { name: /^Join/ }).click();
+  await page.evaluate(() => window.standIn.close());
+  await expect(page.getByRole('dialog')).toHaveAccessibleName(
+    '2 jobs are still running. Stop them?',
+  );
+  await expect(page.getByRole('button', { name: 'Keep working' })).toBeFocused();
+});

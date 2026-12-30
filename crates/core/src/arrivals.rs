@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 use image::ExtendedColorType::Rgba8;
 use image::ImageFormat;
 
+use crate::convert::Problem;
+use crate::documents::{self, Document};
 use crate::formats::{Format, Recognised, recognise};
+use crate::office::App;
 
 /// So that a whole drive that was dropped by mistake does not fill the window.
 pub const MOST_FROM_FOLDERS: usize = 500;
@@ -22,8 +25,16 @@ pub struct Arrival {
     pub bytes: u64,
     /// By its content. The name may promise something else.
     pub format: Option<Format>,
-    /// Why it cannot be converted.
+    /// A file for the office. A photo has a format, and can be a page all the same.
+    pub paper: Option<Paper>,
+    /// Why nothing can be done with it.
     pub trouble: Option<Trouble>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Paper {
+    Pdf,
+    Office(App),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +46,10 @@ pub enum Trouble {
     /// It is not there, or it cannot be opened.
     Gone,
     TooMany,
+    /// An Office file with a password.
+    Password,
+    /// The format of Office from before 2007.
+    OldOffice,
 }
 
 /// Looks at the first bytes of each file. In place of a folder, the files inside it are taken.
@@ -83,17 +98,28 @@ fn inside(folder: &Path) -> io::Result<Vec<PathBuf>> {
 
 fn look_at(path: &Path) -> Arrival {
     let seen = fs::metadata(path).and_then(|facts| Ok((facts.len(), recognise(path)?)));
-    let (bytes, format, trouble) = match seen {
-        Ok((bytes, Recognised::Known { format, .. })) => (bytes, Some(format), None),
-        Ok((bytes, Recognised::Empty)) => (bytes, None, Some(Trouble::Empty)),
-        Ok((bytes, Recognised::Unknown)) => (bytes, None, Some(Trouble::Unknown)),
-        Err(_) => (0, None, Some(Trouble::Gone)),
+    let Ok((bytes, seen)) = seen else {
+        return refuse(path, Trouble::Gone);
     };
+    let (mut format, mut paper, mut trouble) = (None, None, None);
+    match seen {
+        Recognised::Known { format: known, .. } => format = Some(known),
+        Recognised::Empty => trouble = Some(Trouble::Empty),
+        Recognised::Unknown => match documents::recognise(path) {
+            Ok(Document::Pdf) => paper = Some(Paper::Pdf),
+            Ok(Document::Office(app)) => paper = Some(Paper::Office(app)),
+            Err(Problem::OfficePassword) => trouble = Some(Trouble::Password),
+            Err(Problem::OldOffice) => trouble = Some(Trouble::OldOffice),
+            Err(Problem::Input(_)) => trouble = Some(Trouble::Gone),
+            Ok(Document::Picture(_)) | Err(_) => trouble = Some(Trouble::Unknown),
+        },
+    }
     Arrival {
         path: path.to_owned(),
         name: name_of(path),
         bytes,
         format,
+        paper,
         trouble,
     }
 }
@@ -104,6 +130,7 @@ fn refuse(path: &Path, trouble: Trouble) -> Arrival {
         name: name_of(path),
         bytes: 0,
         format: None,
+        paper: None,
         trouble: Some(trouble),
     }
 }

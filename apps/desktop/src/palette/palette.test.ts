@@ -36,12 +36,24 @@ describe('the Ctrl K box', () => {
     expect(found('  summ ')).toEqual(['Switch to summer']);
   });
 
+  it('knows the papers, and what they can become', () => {
+    expect(found('pdf to word')).toEqual(['Turn a PDF into Word']);
+    expect(found('pdf to jpg')).toEqual(['Turn PDF pages into pictures']);
+    expect(found('jpg to pdf')).toEqual(['Make a PDF from photos']);
+    expect(found('docx to pdf')).toEqual(['Make a PDF from Word, PowerPoint or Excel']);
+    expect(found('scan to text')).toEqual(['Read the text of a scan']);
+    expect(found('merge pdf')).toEqual(['Join PDFs']);
+    expect(found('rotate')).toEqual(['Move, turn or leave out pages of a PDF']);
+    expect(found('compress')).toEqual(['Make a PDF smaller']);
+    const [first] = search(commands('winter', false), 'ocr');
+    expect(first?.does).toEqual({ is: 'papers', wanted: 'read' });
+  });
+
   it('knows what comes later, and says when', () => {
-    const [first] = search(commands('winter', false), 'pdf');
-    expect(first?.name).toBe('Join, split and shrink PDFs');
-    expect(first?.side).toBe('Comes in 0.2');
-    expect(first?.does).toEqual({ is: 'open', tool: 'documents' });
-    expect(found('deadlines')).toEqual(['Remind you of deadlines']);
+    const [first] = search(commands('winter', false), 'deadlines');
+    expect(first?.name).toBe('Remind you of deadlines');
+    expect(first?.side).toBe('Comes in 0.5');
+    expect(first?.does).toEqual({ is: 'open', tool: 'study' });
   });
 
   it('offers the other season', () => {

@@ -109,7 +109,8 @@ pub struct Engines {
     pages: PathBuf,
     /// Where `quintray-office` is.
     office_program: PathBuf,
-    office: Arc<OnceLock<Office>>,
+    /// For tests. Without it, the real one is looked for.
+    office: Option<Office>,
     scratch: PathBuf,
     chip: Arc<OnceLock<Option<Chip>>>,
     chip_hangs: Arc<AtomicBool>,
@@ -132,7 +133,7 @@ impl Engines {
             folder: folder.into(),
             pages: beside_program.with_file_name("quintray-pages.exe"),
             office_program: beside_program.with_file_name("quintray-office.exe"),
-            office: Arc::default(),
+            office: None,
             scratch: env::temp_dir(),
             chip: Arc::default(),
             chip_hangs: Arc::default(),
@@ -185,13 +186,14 @@ impl Engines {
     /// Takes this for what is installed, and does not look.
     #[must_use]
     pub fn with_office(mut self, office: Office) -> Self {
-        self.office = Arc::new(OnceLock::from(office));
+        self.office = Some(office);
         self
     }
 
-    /// The Office on this PC. The first call looks for it.
-    pub fn office(&self) -> &Office {
-        self.office.get_or_init(Office::find)
+    /// The Office on this PC. It is looked for each time, because the person may install it while
+    /// Quintray is open. That takes less than a millisecond.
+    pub fn office(&self) -> Office {
+        self.office.clone().unwrap_or_else(Office::find)
     }
 
     #[must_use]

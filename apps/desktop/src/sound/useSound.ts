@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Rest } from '../air/rest';
-import { noteFor, type Row } from '../convert/files';
 import type { Settings } from '../core/core';
+import { noteFor, type Works } from '../jobs';
 import { Sound } from './sound';
 
 const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
 
 /** Wind outside and notes for the files, when the person has asked for sound. */
-export function useSound(settings: Settings, busy: boolean, rows: readonly Row[]): void {
+export function useSound(
+  settings: Settings,
+  busy: boolean,
+  files: readonly Works[],
+  papers: readonly Works[],
+): void {
   const { sound: on, volume, season } = settings;
   const [sound] = useState(() => new Sound());
   const [rest] = useState(() => new Rest(0));
@@ -46,13 +51,14 @@ export function useSound(settings: Settings, busy: boolean, rows: readonly Row[]
   useEffect(() => () => sound.close(), [sound]);
 
   // Whoever turns it on, or changes how loud it is, hears it at once.
-  const before = useRef({ on, volume, rows });
+  const before = useRef({ on, volume, files, papers });
   useEffect(() => {
     const was = before.current;
-    before.current = { on, volume, rows };
+    before.current = { on, volume, files, papers };
     if (on && !was.on) sound.ring('two');
     else if (volume !== was.volume) sound.ring('one');
-    const note = noteFor(was.rows, rows);
+    // Each room rings for its own work.
+    const note = noteFor(was.files, files) ?? noteFor(was.papers, papers);
     if (note) sound.ring(note);
-  }, [sound, on, volume, rows]);
+  }, [sound, on, volume, files, papers]);
 }

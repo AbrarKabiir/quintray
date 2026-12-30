@@ -3,8 +3,12 @@ import type {
   Engines,
   Format,
   FoundFile,
+  Glance,
   JobNews,
   Kind,
+  Language,
+  OfficeFound,
+  PaperWish,
   PastJob,
   Settings,
   Start,
@@ -18,12 +22,26 @@ export interface Core {
   start(): Promise<Start>;
   /** Looks at the first bytes of each file, and into folders. Everything is only read. */
   look(paths: string[]): Promise<FoundFile[]>;
-  /** Windows' own dialog. Empty when it was closed without a choice. */
-  chooseFiles(): Promise<string[]>;
+  /** Windows' own dialog, for the office or for the workshop. Empty when nothing was chosen. */
+  chooseFiles(papers: boolean): Promise<string[]>;
   /** Files, or a picture, that were copied before. */
   paste(): Promise<string[]>;
   /** Puts the wishes in the queue. News about them comes through `onJobs`. */
   convert(wishes: Wish[]): Promise<void>;
+  /** The same for the jobs of the office. */
+  work(wishes: PaperWish[]): Promise<void>;
+  /** How many pages a PDF has, and what its owner allows. */
+  glance(path: string): Promise<Glance>;
+  /** Small pictures of pages as addresses for `<img>`. `first` counts from 0. */
+  drawPages(path: string, first: number, count: number, dpi: number): Promise<string[]>;
+  /** Which programs for Office files are on this PC. */
+  office(): Promise<OfficeFound>;
+  /** What scans can be written in. */
+  languages(): Promise<Language[]>;
+  /** Opens the folder where more languages go. */
+  showLanguages(): void;
+  /** False when it did not work. */
+  copyText(text: string): Promise<boolean>;
   cancel(job: number): void;
   cancelAll(): void;
   /** Opens the folder and marks the file. The file itself is never opened. */

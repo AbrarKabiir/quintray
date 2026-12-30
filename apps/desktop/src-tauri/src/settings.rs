@@ -29,6 +29,9 @@ pub struct Settings {
     pub volume: f64,
     /// The first page has been seen.
     pub welcomed: bool,
+    /// Word, Excel and PowerPoint may be used, although they connect to Microsoft by themselves.
+    /// `null` until somebody has answered.
+    pub microsoft: Option<bool>,
 }
 
 impl Default for Settings {
@@ -39,6 +42,7 @@ impl Default for Settings {
             sound: false,
             volume: 0.6,
             welcomed: false,
+            microsoft: None,
         }
     }
 }
@@ -82,6 +86,7 @@ mod tests {
             sound: true,
             volume: 0.25,
             welcomed: true,
+            microsoft: Some(false),
         };
         save(&data, &Settings::default()).unwrap();
         save(&data, &mine).unwrap();
@@ -102,6 +107,6 @@ mod tests {
         // From another version: one value is missing here, and one is unknown.
         let older = written(r#"{"season":"summer","volume":7,"colour":"red"}"#);
         assert_eq!((older.season, older.volume), (Season::Summer, 1.0));
-        assert!(!older.sound);
+        assert!(!older.sound && older.microsoft.is_none());
     }
 }
