@@ -96,6 +96,12 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.locator('.main').click();
     await expect(page.locator('.proof-page img')).toBeVisible();
   },
+  'the text of a scan': async (page) => {
+    await SCREENS['a scan']?.(page);
+    await page.locator('.main').click();
+    await page.evaluate(() => window.standIn.finish());
+    await expect(page.locator('.reading')).toBeVisible();
+  },
   'dark room': async (page) => {
     await open(page);
     await go(page, 'Study');

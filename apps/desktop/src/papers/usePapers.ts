@@ -25,6 +25,7 @@ import {
   type Wanted,
   wishes,
 } from './papers';
+import { asText, readingOf } from './reading';
 
 /** So many PDFs are looked at side by side. */
 const GLANCES = 3;
@@ -69,6 +70,8 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
   /** The page of a report that is looked at. */
   const [checking, setChecking] = useState<{ job: number; at: number } | null>(null);
   const [seen, setSeen] = useState<readonly number[]>([]);
+  /** The job whose words are in the clipboard. */
+  const [copied, setCopied] = useState<number | null>(null);
   const [office, setOffice] = useState<OfficeFound | null>(null);
   const [languages, setLanguages] = useState<readonly Language[]>([]);
   /** The programs of Microsoft that wait for a yes, and what happens after it. */
@@ -271,6 +274,15 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
         ),
       }),
     check: setChecking,
+    copy: async (job: PaperJob) => {
+      const pages = readingOf(job);
+      if (!pages) return;
+      if (await core.copyText(asText(pages))) {
+        setCopied(job.key);
+        setSaid('Copied');
+      } else
+        change({ note: 'Windows did not let Quintray copy it. The words are in the file too.' });
+    },
     /** Everything that the report names has been seen. */
     seen: (job: number) => {
       setChecking(null);
@@ -294,6 +306,7 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
       asking,
       checking,
       seen,
+      copied,
     },
     ...{ take, does, start, answer, tryAgain, saveElsewhere, lookAround },
     ...{ core, say: setSaid },

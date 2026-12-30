@@ -7,6 +7,7 @@ import './convert/convert.css';
 import './papers/papers.css';
 import './papers/pages.css';
 import './papers/report.css';
+import './papers/reading.css';
 import './shell/dialog.css';
 import './palette/palette.css';
 import { StrictMode } from 'react';

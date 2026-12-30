@@ -25,6 +25,11 @@ const SHOWN: Record<string, Record<string, string>> = {
     'Order the files': 'papers-order',
     'joined and checked': 'papers-joined',
   },
+  'Documents: Read a scan': {
+    'Pick a scan': 'papers-pick-a-scan',
+    'text with unclear words marked': 'scan-text',
+    copied: 'scan-copied',
+  },
   'Do something (Ctrl K)': {
     Suggestions: 'palette-suggestions',
     filtered: 'palette-filtered',
@@ -44,7 +49,7 @@ const SHOWN: Record<string, Record<string, string>> = {
 };
 
 /** These come later. */
-const LATER = ['Documents: Read a scan', 'Share', 'Find', 'Study'];
+const LATER = ['Share', 'Find', 'Study'];
 
 const table = design
   .split('## Every screen')[1]

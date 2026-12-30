@@ -8,7 +8,9 @@ import { Offers } from './Offers';
 import { Options } from './Options';
 import { PageGrid } from './PageGrid';
 import { headline, lacks, mainAction, notYet, phase, promise, story } from './papers';
+import { ReadingText } from './ReadingText';
 import { ReportRows } from './ReportRows';
+import { readingOf } from './reading';
 import { checkThem, reportOf } from './report';
 import { inOrder, SheetRow } from './SheetRow';
 import { useDragSort } from './useDragSort';
@@ -37,6 +39,7 @@ export function Documents({ papers, looking, season, folder, onEngine }: Props) 
   // One Word file has room for its whole report.
   const [only] = jobs.length === 1 ? jobs : [];
   const report = only && reportOf(only);
+  const reading = only && readingOf(only);
   const title = headline(sheets, jobs);
   const sorts = inOrder(wanted) && sheets.length > 1;
   const missing = now === 'ready' ? lacks(wanted, sheets, office) : '';
@@ -99,6 +102,7 @@ export function Documents({ papers, looking, season, folder, onEngine }: Props) 
         </ul>
       )}
       {report && <ReportRows report={report} />}
+      {reading && <ReadingText pages={reading} />}
       {papers.note && <p className="left-out">{papers.note}</p>}
       {now === 'ready' && (
         <button type="button" className="link more" onClick={() => does.chooseFiles()}>
@@ -124,6 +128,8 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
   const report = now === 'done' && only ? reportOf(only) : null;
   const check = report && report.lookAt.length > 0 ? checkThem(report) : '';
   const isSeen = only && papers.seen.includes(only.key);
+  const reading = now === 'done' && only ? readingOf(only) : null;
+  const isCopied = only && papers.copied === only.key;
   const look = () => only && does.check({ job: only.key, at: 0 });
   const stopping = now === 'busy' && jobs.every(({ stopping }) => stopping);
 
@@ -131,7 +137,10 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
     empty: 'Choose files',
     ready: missing ? 'Look again' : mainAction(desk),
     busy: stopping ? 'Stopping' : jobs.length === 1 ? 'Stop' : 'Stop all',
-    done: (!isSeen && check) || 'Do something else',
+    done:
+      (!isSeen && check) ||
+      (reading && (isCopied ? 'Copied' : 'Copy the text')) ||
+      'Do something else',
   }[now];
   const press = (event: React.MouseEvent) => {
     // The second half of a double click was meant for what the button said before.
@@ -141,6 +150,7 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
     else if (now === 'ready') papers.start();
     else if (now === 'busy') does.stopAll();
     else if (check && !isSeen) look();
+    else if (reading && only) void does.copy(only);
     else does.back();
   };
   return (
@@ -159,6 +169,11 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
       >
         {label}
       </button>
+      {reading && (
+        <button type="button" className="link" onClick={does.back}>
+          Do something else
+        </button>
+      )}
       {check && (
         <button type="button" className="link" onClick={isSeen ? look : does.back}>
           {isSeen ? check : 'Do something else'}

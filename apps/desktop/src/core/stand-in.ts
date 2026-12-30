@@ -233,7 +233,7 @@ export const core: Core = {
   showLanguages: () => calls.push(['showLanguages']),
   copyText: async (text) => {
     calls.push(['copyText', text]);
-    return !asked.has('broken');
+    return !asked.has('no-clipboard');
   },
   cancel: (job) => {
     calls.push(['cancel', job]);

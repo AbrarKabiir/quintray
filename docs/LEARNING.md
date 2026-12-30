@@ -485,3 +485,12 @@ After "To Word" the job is done, and still something may be missing. So "done" i
 - `..Done::default()` fills all fields that I do not name. When the report was added, the other nine kinds of work did not have to change.
 - Rounding can lie. 9,999 of 10,000 words round to 100%, and then nobody would look for the missing one. So 100% is said only when nothing is missing, and a test holds that.
 - The picture of a page is drawn while the person may already be on the next page. The answer that comes too late has to be thrown away. That is what `isOver` in the clean-up function of `useEffect` is for.
+
+## 19. An iterator that is a promise
+
+The words of a scan lie in pages, lines and words. `fn words(&self) -> impl Iterator<Item = &Word>` gives them out as one row, without building a list. Whoever wants the number of unclear ones writes `words().filter(|w| w.unclear()).count()`.
+
+- Likely question: "Iterators are *lazy*. What does that mean?" `flat_map` and `filter` do no work. They only build a value that knows how. The work starts when something asks for the next item, such as `count()`, `collect()` or a `for`. So three steps in a row still walk through the words once, and need no memory for lists in between.
+- `impl Iterator` in the return type hides the real type, which would be three lines long. The compiler still knows it, so nothing is slower than a loop by hand.
+- The text for the clipboard has no marks, and the text in the file has a "(?)" behind each unclear word. The file has to carry the doubt itself. On the screen the doubt is a colour, and for a screen reader it is the word "unclear", because a colour says nothing to somebody who does not see it.
+- "Copied" appears only after Windows has said yes. Another program can hold the clipboard at that moment. Then the panel says so, and that the words are in the file too.

@@ -481,6 +481,8 @@ export function headline(sheets: readonly Sheet[], jobs: readonly PaperJob[]): s
     case 'done': {
       const [first] = jobs;
       if (jobs.every(({ state }) => state.is === 'cancelled')) return 'Stopped';
+      if (first?.work.does === 'read' && first.work.pdf && passed(first))
+        return 'Your scan can be searched now';
       return jobs.length === 1 && first && passed(first)
         ? READY[first.wanted]
         : howManyReady(jobs.filter(passed).length, jobs.length);
