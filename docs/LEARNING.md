@@ -321,3 +321,12 @@ Letters stand on an invisible line, the *baseline*. "Quintray" and "Good evening
 - The two words got a box of their own. The buttons beside them are still centred, because a button is a shape and not a line of text.
 - How does a test find the baseline? No function of the browser tells it. But an empty `inline-block` stands exactly on it. The test puts one into each word, asks where its lower edge is, and takes it out again.
 - Likely question: "How do you change a design when 52 reference pictures say that it must not change?" Take the pictures again, but do not trust that. A script covered the greeting and counted what else was different: at most 10 pixels of over a million. So nothing else moved.
+
+## 2. An `enum` that nobody can forget
+
+`Engine` is an `enum`: a value is exactly one of the engines in the list. Two joined the list, qpdf and Tesseract. The compiler then refused to build until every `match` said what to do with them. It checks that a `match` covers all cases, which is called *exhaustive*. With a text such as `"qpdf"` or a number instead of an enum, the forgotten place would show itself at the person's PC.
+
+- Likely question: "Why no `_ =>` arm at the end?" It means "everything else" and makes the compiler silent. Inside our own crate that is a loss. For an enum of another crate marked `#[non_exhaustive]` it is required, because that crate may add cases later.
+- The fixtures are tested before anything else uses them. "This PDF needs a password" is a claim, and qpdf answers it with an exit code. A test that uses a wrong fixture proves nothing.
+- The PDF library crashed at the first page. The first idea, a wrong version of PDFium, was wrong too: the version it was made for crashed in the same way. The reason was a *feature* that I had switched off. Features are parts of a crate that Cargo leaves out unless you ask for them, and few people test a crate without its default ones.
+- Every download is compared with a SHA-256 that stands in the script. If one byte is different, the script stops. It protects against a broken download and against a file that somebody has replaced.

@@ -41,6 +41,8 @@ fn the_engines_are_the_versions_quintray_was_tested_with() {
         (Engine::Ffmpeg, "9.1"),
         (Engine::Ffprobe, "9.1"),
         (Engine::ImageMagick, "7.1.2-39"),
+        (Engine::Qpdf, "12.4.4"),
+        (Engine::Tesseract, "5.5.6.20261219"),
     ] {
         let found = engines.version(engine).unwrap_or_else(|error| {
             panic!("{}: {error}. Run scripts/get-engines.ps1", engine.name())
@@ -175,6 +177,73 @@ fn the_special_clips_are_special() {
     );
     assert!(turned.contains("90"), "phone.mov is not turned: {turned}");
     assert!(holds("locked.mp4", b"encv"), "the picture is not encrypted");
+}
+
+#[test]
+fn tesseract_reads_english_and_bangla_and_the_way_up() {
+    let engines = Engines::find();
+    let said = Command::new(engines.path(Engine::Tesseract))
+        .arg("--tessdata-dir")
+        .arg(engines.folder().join("tesseract/tessdata"))
+        .arg("--list-langs")
+        .output()
+        .expect("Tesseract starts");
+    let said = String::from_utf8_lossy(&said.stdout);
+    let languages: Vec<_> = said.lines().skip(1).collect();
+    assert_eq!(languages, ["ben", "eng", "osd"]);
+}
+
+#[test]
+fn every_pdf_has_its_pages() {
+    for (file, pages) in [
+        ("notes.pdf", "3"),
+        ("bangla.pdf", "1"),
+        ("turned.pdf", "3"),
+        ("guarded.pdf", "1"),
+        ("signed.pdf", "1"),
+        ("scan.pdf", "2"),
+        ("repairable.pdf", "3"),
+    ] {
+        assert_eq!(ask(Engine::Qpdf, &["--show-npages"], file), pages, "{file}");
+    }
+}
+
+#[test]
+fn the_special_pdfs_are_special() {
+    let code = |option, file| {
+        Command::new(Engines::find().path(Engine::Qpdf))
+            .arg(option)
+            .arg(fixture(file))
+            .output()
+            .expect("qpdf starts")
+            .status
+            .code()
+    };
+    // In qpdf's manual: 0 means that a password is needed, 3 that the file is protected and opens
+    // without one, 2 that it is not protected.
+    assert_eq!(code("--requires-password", "locked.pdf"), Some(0));
+    assert_eq!(code("--requires-password", "guarded.pdf"), Some(3));
+    assert_eq!(code("--requires-password", "notes.pdf"), Some(2));
+    assert_eq!(code("--check", "notes.pdf"), Some(0));
+    assert_eq!(code("--check", "repairable.pdf"), Some(3), "with warnings");
+
+    assert!(holds("signed.pdf", b"/FT /Sig"));
+    assert!(
+        !holds("scan.pdf", b"/Font"),
+        "a scan has pictures and no text"
+    );
+}
+
+#[test]
+fn office_files_hold_what_office_looks_for() {
+    for (file, part) in [
+        ("letter.docx", "word/document.xml"),
+        ("marks.xlsx", "xl/workbook.xml"),
+        ("slides.pptx", "ppt/presentation.xml"),
+    ] {
+        assert!(bytes(file).starts_with(b"PK\x03\x04"), "{file}");
+        assert!(holds(file, part.as_bytes()), "{file}");
+    }
 }
 
 #[test]

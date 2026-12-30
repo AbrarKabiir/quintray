@@ -25,12 +25,13 @@ const JOBS: [(&str, Format); 5] = [
     ("tone.mp3", Ogg),
 ];
 
+/// Every picture, clip and sound. The documents have tests of their own.
 fn all_fixtures() -> Vec<String> {
     let folder = fixture("photo.jpg").parent().unwrap().to_owned();
     let names = fs::read_dir(folder).unwrap();
     names
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|name| !name.ends_with(".md"))
+        .filter(|name| Format::from_extension(name.rsplit('.').next().unwrap()).is_some())
         .collect()
 }
 

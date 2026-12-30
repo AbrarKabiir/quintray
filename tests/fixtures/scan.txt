@@ -1,0 +1,14 @@
+Graphs and trees
+A graph is a set of points and the lines between them.
+A tree is a graph without a circle in it.
+Every tree with ten points has exactly nine lines.
+To visit each point once, start anywhere and mark
+the points you have seen before.
+Breadth first search finds the shortest path when
+every line has the same length.
+
+আমার খাতা
+আমি প্রতিদিন সকালে বই পড়ি।
+আজ আকাশ খুব পরিষ্কার।
+বাংলাদেশ একটি সুন্দর দেশ।
+The last line of this page is in English.

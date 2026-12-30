@@ -1,6 +1,6 @@
 # Test files
 
-Every file here is drawn by `scripts/make-fixtures.mjs`. No photo, voice, name or place in them is real, so they are free to use (CC0). To draw them again, run `node scripts/make-fixtures.mjs`.
+Every file here is drawn by a script: pictures, video and sound by `scripts/make-fixtures.mjs`, documents by `scripts/make-papers.mjs`. No photo, voice, name, place or signature in them is real, so they are free to use (CC0). To draw them again, run both with `node`, in this order.
 
 Broken files are not kept here. The tests make them from these by cutting, emptying or damaging a copy.
 
@@ -33,3 +33,23 @@ The four corners are red, green, blue and yellow, so a wrong turn or a wrong col
 | `locked.mp4` | Encrypted like a rented film. The key is in the script |
 | `tone.mp3` | Has a cover picture, which looks like a video stream |
 | `tone.m4a`, `tone.wav`, `tone.flac`, `tone.ogg` | The same tone with a title and an artist |
+
+## Documents
+
+The words were made up for the tests. The PDFs hold parts of two fonts, Instrument Sans and Noto Sans Bengali, both under the SIL Open Font License.
+
+| File | What is special |
+| --- | --- |
+| `notes.pdf` | 3 pages with text, a table with lines and a picture |
+| `bangla.pdf` | 1 page in Bangla and English |
+| `turned.pdf` | 3 pages. The second is stored on its side, the third is wider than high |
+| `locked.pdf` | Needs a password to open. It is in the script |
+| `guarded.pdf` | Opens without a password, but its owner does not allow changes or copies |
+| `signed.pdf` | Has a signature field. The signature is zeros |
+| `repairable.pdf` | The list of where things are points to the wrong place, as after a bad download. Every page is still there |
+| `scan.pdf` | 2 pages that are only photos of paper, the second in Bangla. Not quite straight, not quite clean |
+| `page-photo.jpg` | A photo of the first page of the scan: crooked, on a table, with a shadow |
+| `scan.txt` | What stands on the two scanned pages, to count wrong letters |
+| `letter.docx` | 2 pages with text, a table, a picture and a line of Bangla |
+| `marks.xlsx` | 1 sheet with 3 columns and a sum |
+| `slides.pptx` | 2 slides |

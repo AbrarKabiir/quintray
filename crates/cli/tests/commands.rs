@@ -237,6 +237,8 @@ fn it_says_which_engines_it_has() {
         ("FFmpeg", "9.1"),
         ("ffprobe", "9.1"),
         ("ImageMagick", "7.1.2"),
+        ("qpdf", "12.4.4"),
+        ("Tesseract", "5.5.6"),
     ] {
         let mut lines = said.out.lines();
         let line = lines.find(|l| l.starts_with(name)).unwrap();
@@ -248,7 +250,7 @@ fn it_says_which_engines_it_has() {
     command.env("QUINTRAY_ENGINES", desk.folder.path());
     let bare = self::said(command);
     assert_eq!(bare.code, Some(1));
-    assert_eq!(bare.out.matches("missing or does not start").count(), 3);
+    assert_eq!(bare.out.matches("missing or does not start").count(), 5);
 
     let mut command = desk.quintray(&["convert", "a.jpg", "--to", "png"]);
     fs::copy(fixture("photo.jpg"), desk.path("a.jpg")).unwrap();

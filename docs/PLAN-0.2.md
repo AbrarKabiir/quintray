@@ -62,7 +62,7 @@ Small choices I made, so that you can object:
 
 Not confirmed yet:
 
-- Whether pdfium-render 0.9.8 works with this PDFium build. Step 2 tests it and picks the build that fits.
+- ~~Whether pdfium-render 0.9.8 works with this PDFium build.~~ Step 2: it does. Without its feature `thread_safe` it crashes with every build, so that one stays on.
 - How well shrinking works on real lecture PDFs. Step 6 measures it.
 - Whether other versions of Office behave like the one here. I can only test this one.
 
@@ -84,7 +84,7 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 ### Part A: the ground
 
 - [x] **1. The greeting stands on one line with the name.** Your note from 0.1. `npm test -- shell`
-- [ ] **2. Engines and test files.** Fetch and check qpdf, PDFium, Tesseract and the languages. Generate the fixtures: PDFs with text, pictures, a table, turned pages, a password, a signature, a scan, a damaged one, and Word, PowerPoint and Excel files. `cargo test -p quintray-core --test fixtures`
+- [x] **2. Engines and test files.** Fetch and check qpdf, PDFium, Tesseract and the languages. Generate the fixtures: PDFs with text, pictures, a table, turned pages, a password, a signature, a scan, a damaged one, and Word, PowerPoint and Excel files. `cargo test -p quintray-core --test fixtures`
 - [ ] **3. Jobs with many files.** Many in, many out, one folder that appears at once. A history written by 0.1 still opens. `cargo test -p quintray-core --test queue`
 - [ ] **4. Look at a PDF and check it.** Page count, every page draws, text or scan, password. Empty, cut and wrongly named files. `cargo test -p quintray-core --test pdf_check`
 
@@ -149,7 +149,7 @@ The admin script gets the new engines too. You run it once at the end, as before
 
 ## 8. Downloads
 
-About 80 MB and a few more for the Rust crates, all to D:. Approved on 30 December 2026, with LibreOffice. 7-Zip is not, I ask first.
+About 80 MB and a few more for the Rust crates, all to D:. Approved on 30 December 2026, with LibreOffice and 7-Zip (2 MB, unpacked and not installed). Step 2 added one more for the test files: the font Noto Sans Bengali from npm, 0.6 MB, SIL Open Font License.
 
 | What | Official source | Size | Folder | Check |
 | --- | --- | --- | --- | --- |

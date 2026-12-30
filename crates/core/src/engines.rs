@@ -14,10 +14,18 @@ pub enum Engine {
     Ffmpeg,
     Ffprobe,
     ImageMagick,
+    Qpdf,
+    Tesseract,
 }
 
 impl Engine {
-    pub const ALL: [Engine; 3] = [Engine::Ffmpeg, Engine::Ffprobe, Engine::ImageMagick];
+    pub const ALL: [Engine; 5] = [
+        Engine::Ffmpeg,
+        Engine::Ffprobe,
+        Engine::ImageMagick,
+        Engine::Qpdf,
+        Engine::Tesseract,
+    ];
 
     /// The name people know it by.
     pub fn name(self) -> &'static str {
@@ -25,6 +33,8 @@ impl Engine {
             Engine::Ffmpeg => "FFmpeg",
             Engine::Ffprobe => "ffprobe",
             Engine::ImageMagick => "ImageMagick",
+            Engine::Qpdf => "qpdf",
+            Engine::Tesseract => "Tesseract",
         }
     }
 
@@ -33,6 +43,15 @@ impl Engine {
             Engine::Ffmpeg => r"ffmpeg\ffmpeg.exe",
             Engine::Ffprobe => r"ffmpeg\ffprobe.exe",
             Engine::ImageMagick => r"imagemagick\magick.exe",
+            Engine::Qpdf => r"qpdf\qpdf.exe",
+            Engine::Tesseract => r"tesseract\tesseract.exe",
+        }
+    }
+
+    fn asks_version(self) -> &'static str {
+        match self {
+            Engine::Ffmpeg | Engine::Ffprobe | Engine::ImageMagick => "-version",
+            Engine::Qpdf | Engine::Tesseract => "--version",
         }
     }
 }
@@ -147,7 +166,7 @@ impl Engines {
     pub fn run(&self, engine: Engine) -> Run {
         let run = Run::new(self.path(engine));
         match engine {
-            Engine::Ffmpeg | Engine::Ffprobe => run,
+            Engine::Ffmpeg | Engine::Ffprobe | Engine::Qpdf | Engine::Tesseract => run,
             // Our own rules, and no search for a graphics chip, which takes longer than most photos.
             Engine::ImageMagick => run
                 .env("MAGICK_CONFIGURE_PATH", self.folder.join("imagemagick"))
@@ -159,11 +178,13 @@ impl Engines {
     pub fn version(&self, engine: Engine) -> Result<String, RunError> {
         let said = self
             .run(engine)
-            .args(["-version"])
+            .args([engine.asks_version()])
             .read(&Cancel::default())?;
         String::from_utf8_lossy(&said.stdout)
-            // "ffmpeg version 9.1-essentials_build-www..." and "Version: ImageMagick 7.1.2-39 Q16 ..."
+            // "ffmpeg version 9.1-essentials_build-www...", "Version: ImageMagick 7.1.2-39 Q16 ..."
+            // and "tesseract v5.5.6..."
             .split_whitespace()
+            .map(|word| word.strip_prefix('v').unwrap_or(word))
             .find(|word| word.starts_with(|c: char| c.is_ascii_digit()))
             .map(|word| {
                 word.trim_end_matches("-essentials_build-www.gyan.dev")

@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@fontsource/noto-sans-bengali": "6.0.0",
     "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "2.13.1",
     "@types/node": "^24",
