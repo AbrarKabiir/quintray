@@ -9,6 +9,8 @@ const FRAME = 32; // milliseconds: 30 frames a second at most
 const FADE = 700; // milliseconds, the same as in the style sheet
 const TOO_SLOW = 22; // frames a second
 const FEWEST = 0.35;
+/** Soft specks need no more points than a full HD screen has. Two larger layers cost much memory. */
+const MOST_POINTS = 1920 * 1080;
 const IN_A_ROW = 2; // slow seconds before there are fewer. The first ones are the page loading
 
 interface Props {
@@ -114,10 +116,12 @@ export function Air({ kind, busy, still, chimney }: Props) {
       pointer = event.clientX;
     };
     const resize = () => {
+      const { innerWidth, innerHeight } = window;
+      painter.scale = Math.min(1, Math.sqrt(MOST_POINTS / (innerWidth * innerHeight)));
       for (const c of canvases) {
         if (!c) continue;
-        c.width = c.clientWidth;
-        c.height = c.clientHeight;
+        c.width = Math.round(c.clientWidth * painter.scale);
+        c.height = Math.round(c.clientHeight * painter.scale);
       }
       paint(0);
     };

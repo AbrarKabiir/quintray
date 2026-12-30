@@ -61,6 +61,8 @@ export class AirPainter {
   private wind = 0;
   /** Which share of the specks is drawn. */
   share = 1;
+  /** Points of the canvas for each point of the window. Less than one on a very large window. */
+  scale = 1;
 
   constructor(
     private readonly far: Pen,
@@ -76,7 +78,9 @@ export class AirPainter {
   }
 
   paint(kind: Air, seconds: number, chimney: Chimney['at']): void {
-    const { width: w, height: h } = this.far.canvas;
+    const w = this.far.canvas.width / this.scale;
+    const h = this.far.canvas.height / this.scale;
+    for (const pen of [this.far, this.near]) pen.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     this.clock += seconds;
     this.wind *= 0.96;
     this.far.clearRect(0, 0, w, h);

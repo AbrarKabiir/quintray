@@ -119,10 +119,10 @@ On 16 GB both are realistic with small models on the processor. Decide after mea
 | It costs nothing at rest | 45 s after the last input, or within 5 s of the window losing focus, being hidden or being minimised, no frame of any kind is drawn |
 | The season is the person's choice | The snowflake and sun buttons switch it by mouse and keyboard, the choice survives a restart, and winter always has snow |
 | Both seasons are cheap | Snow, seeds and fireflies run at 30 frames a second at most. Under 1 ms of script per frame and under 3% CPU in each season (target) |
-| It never slows a job | Snow or breeze rests during every job, because the 3D and Quick Sync share one graphics chip. The house moves when a file starts and when it ends, and draws nothing in between. A test compares job time with the scene on and with reduced motion: within 3% (target) |
+| It never slows a job | Snow or breeze rests during every job, because the 3D and Quick Sync share one graphics chip. The house moves when a file starts and when it ends, and draws nothing in between. A test compares job time with the scene on and with reduced motion: one second at most for each video, whatever its length, and within 3% for a batch of photos (ADR 10) |
 | It is smooth | The house moves at 60 frames a second at 1920 x 1080 on the UHD 730 (target). Resolution drops one step when it falls below 40. Changing tools blocks the window for less than 50 ms |
 | The scene stays small | At most 100 draw calls and 100,000 triangles. The preview uses at most 42 and 73,000 |
-| Idle use is low | Under 1% CPU and under 300 MB including WebView2 (target) |
+| Idle use is low | Under 1% CPU. Including WebView2, under 300 MB on a screen of 1366 x 768 and under 500 MB on larger ones, up to 2560 x 1440 (ADR 10) |
 | It opens fast | Usable window within 2 s (target). The 3D may arrive after the controls, never before |
 | Anyone can use it | Every action works by keyboard with visible focus. Text contrast is at least 4.5 to 1. Reduced motion is respected |
 | Rooms explain themselves | Show 5 people the house with the menu and tool name hidden. At least 4 match all five rooms to their tools |

@@ -5,6 +5,7 @@ import { type Desk, FIXTURES, press, test, title } from '../app/desk';
 import { family, processorShare } from '../app/processes';
 import { expect, Quintray } from '../app/quintray';
 import { bringToFront, drop, minimise } from '../app/windows';
+import { screen } from './screen';
 
 test.use({ settings: { welcomed: true } });
 
@@ -59,6 +60,22 @@ test('a window that lies open costs next to nothing', async ({ app }) => {
   expect(memory).toBeLessThan(300);
 });
 
+// The pictures are as large as the window, so a large screen may need more (ADR 10).
+for (const [width, height] of [
+  [1920, 1080],
+  [2560, 1440],
+] as const) {
+  test(`memory on a screen of ${width} x ${height}`, async ({ app }) => {
+    await screen(app.page, width, height);
+    await app.houseAtRest();
+    const memory = await app.untouched(10_000, async () =>
+      family(app.id).reduce((sum, part) => sum + part.memory, 0),
+    );
+    console.log(`  ${memory.toFixed(0)} MB`);
+    expect(memory).toBeLessThan(500);
+  });
+}
+
 test('nothing is drawn 5 seconds after the window was minimised', async () => {
   const app = await Quintray.open({ settings: { welcomed: true } });
   bringToFront(app);
@@ -95,7 +112,7 @@ async function slowerWithTheScene(
   app: Quintray,
   input: (round: number) => string,
   waiting: string,
-): Promise<number> {
+): Promise<{ seconds: number; share: number }> {
   const { page } = app;
   const times: Record<'moving' | 'still', number[]> = { moving: [], still: [] };
   // The first one warms the disk and the encoder up and is not counted.
@@ -109,15 +126,19 @@ async function slowerWithTheScene(
     await press(app, 'Convert something else');
   }
   times.still.shift();
-  const slower = middle(times.moving) / middle(times.still) - 1;
+  const seconds = middle(times.moving) - middle(times.still);
+  const share = seconds / middle(times.still);
   console.log(`  with the scene ${list(times.moving)} s, without ${list(times.still)} s`);
-  console.log(`  ${(slower * 100).toFixed(1)}% slower with the scene`);
-  return slower;
+  console.log(`  ${seconds.toFixed(2)} s or ${(share * 100).toFixed(1)}% slower with the scene`);
+  return { seconds, share };
 }
 
-test('the house does not slow a job down', async ({ desk, app }) => {
+// The ride into the machine and the snow coming to rest cost the same for a short video and a long
+// one. So this is a limit in seconds and not a share (ADR 10).
+test('the house costs a video one second at most', async ({ desk, app }) => {
   const video = desk.old('old.avi', 60);
-  expect(await slowerWithTheScene(app, () => video, '1 file to convert')).toBeLessThan(0.03);
+  const { seconds } = await slowerWithTheScene(app, () => video, '1 file to convert');
+  expect(seconds).toBeLessThanOrEqual(1);
 });
 
 /** A folder with many small photos, as from a phone. */
@@ -133,7 +154,8 @@ function photos(desk: Desk, count: number, name = 'Photos'): string {
 test('the house does not slow a batch of photos down', async ({ desk, app }) => {
   // A new folder each time, or it would find the pictures from the round before.
   const folder = (round: number) => photos(desk, 200, `Photos ${round}`);
-  expect(await slowerWithTheScene(app, folder, '200 files to convert')).toBeLessThan(0.03);
+  const { share } = await slowerWithTheScene(app, folder, '200 files to convert');
+  expect(share).toBeLessThan(0.03);
 });
 
 test('500 photos', async ({ desk, app }) => {

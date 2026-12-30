@@ -3,20 +3,10 @@ import { TOOLS } from '../../src/scene/seasons';
 import { TOOL_NAMES } from '../../src/words';
 import { processorShare } from '../app/processes';
 import { expect, type Quintray, test } from '../app/quintray';
+import { screen } from './screen';
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const SEASONS = ['Winter', 'Summer'] as const;
-
-async function screen(page: Page, width: number, height: number) {
-  const session = await page.context().newCDPSession(page);
-  await session.send('Emulation.setDeviceMetricsOverride', {
-    width,
-    height,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
-  await pause(500);
-}
 
 /** Clicks and records the time between frames for as long as the house moves. */
 const change = (page: Page, button: string) =>

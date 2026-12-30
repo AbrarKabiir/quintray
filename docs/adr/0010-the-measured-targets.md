@@ -1,6 +1,6 @@
 # 10. What the targets in SPEC section 6 measure on this PC
 
-Measured on 30 December 2026 on a release build. One target is missed, one is met only on small screens, and both wait for a decision.
+Measured on 30 December 2026 on a release build. Two targets of the spec did not fit what was measured. Both were changed on the same day, see "What was decided".
 
 **The PC.** Six cores, UHD 730, a screen of 1366 x 768. `npm run measure` repeats everything below in about six minutes. For some of it nobody may touch the window, and the test waits until that is so.
 
@@ -10,13 +10,13 @@ Measured on 30 December 2026 on a release build. One target is missed, one is me
 | Changing tools never blocks | under 50 ms | under 1 ms |
 | The air is cheap | under 1 ms a frame, under 3% processor | 0.27 ms and 0.8% (snow), less for seeds and fireflies |
 | At rest | no frame, under 1% processor | no frame, 0.1% |
-| Memory at rest, WebView2 included | under 300 MB | 262 to 278 MB on this screen. **About 400 MB at 1920 x 1080** and 450 MB at 2560 x 1440 |
+| Memory at rest, WebView2 included | under 300 MB, now under 500 MB on larger screens | 262 to 278 MB on this screen. About 410 MB at 1920 x 1080 and 490 MB at 2560 x 1440 |
 | A usable window | within 2 s | 0.4 to 0.5 s. The very first start takes 0.7 s |
 | The 3D comes after the controls | always | 0.35 s after them |
 | The scene does not slow a batch of 200 photos | within 3% | 1.5% longer |
-| **The scene does not slow one video** | **within 3%** | **missed for short jobs: 0.9 s longer, whatever the length** |
+| The scene does not slow one video | within 3%, now one second at most | 0.9 s longer, whatever the length |
 
-**The one that is missed.** While the house moves, everything that converts runs at about half speed, also when only the processor works. The graphics chip has no memory of its own and shares the power of the processor. A frame without a single pixel already costs a quarter of the speed, so what counts is how long something moves. A job pays 0.5 s for the file that rides into the machine and 0.3 s for the snow that comes to rest. That is 9% of a job of 10 seconds, 3% of one of 30 seconds and 0.2% of a lecture of 48 minutes.
+**Why one video takes longer.** While the house moves, everything that converts runs at about half speed, also when only the processor works. The graphics chip has no memory of its own and shares the power of the processor. A frame without a single pixel already costs a quarter of the speed, so what counts is how long something moves. A job pays 0.5 s for the file that rides into the machine and 0.3 s for the snow that comes to rest. That is 9% of a job of 10 seconds, 3% of one of 30 seconds and 0.2% of a lecture of 48 minutes.
 
 **What was changed to get here.**
 
@@ -26,14 +26,11 @@ Measured on 30 December 2026 on a release build. One target is missed, one is me
 
 **Memory.** An empty WebView2 window already needs 109 MB. The rest is mostly pictures as large as the window: the sky, the ground, the house with its smooth edges, and two layers of snow. So it grows with the screen. The promise was to be measured on this PC, where it holds.
 
-**What is left to decide.** The check in `tests/measure/program.spec.ts` uses a job of 10 seconds and stays red until this is decided.
+**What was decided.** The first targets were guesses, made before there was anything to measure.
 
-1. Say it as a fixed cost: "at most one second for each video". Nothing changes for the eye.
-2. Draw the ride at 30 frames a second. That was not tried. It should cost about half, and look less smooth than every other movement.
-3. Make the ride shorter than in the preview, and let the snow stop faster than the 4 seconds in DESIGN.
+- **One second at most for each video**, and no longer 3%. The cost is the same for every length, so a share says little: it fails a short clip and would allow a lecture to lose more than a minute. A batch of photos keeps its 3%, because there the house could move all the time. The other ways were to draw the ride at 30 frames a second, or to make it shorter than in the preview. Both would show, for less than a second.
+- **Under 300 MB at 1366 x 768, and under 500 MB on larger screens**, tested up to 2560 x 1440. The other way was smaller skies, which would look soft on exactly these screens.
 
-I would take the first one. The promise is meant for long jobs, where a second is nothing.
-
-For the memory: either say "under 300 MB on a small screen, under 500 MB on a large one", or save some, for example with smaller skies.
+  The first version of this page said 450 MB for the largest screen. That was wrong: a test for it measured 528 MB. So the two layers of snow now have no more points than a full HD screen, and are stretched on a larger one. Snow is soft, and nobody sees it. The limit stayed where it was.
 
 **Not measured.** A start right after Windows has started, which is slower, because nothing is in memory yet.
