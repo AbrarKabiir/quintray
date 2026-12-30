@@ -301,19 +301,24 @@ test.describe('without 3D', () => {
   for (const season of ['winter', 'summer']) {
     test(`the five pictures show the real house in ${season}`, async ({ page }) => {
       await open(page, `season=${season}`);
-      const shots = async () => {
+      const shots = async (still: boolean) => {
         const all: string[] = [];
         for (const tool of TOOLS) {
           await go(page, TOOL_NAMES[tool]);
+          if (still) {
+            // The picture of the last room stays until this one is loaded.
+            const right = page.locator(`.house-still img[src*="${season}-${tool}"]`);
+            await expect(right).toHaveCount(1);
+          }
           await rested(page);
           all.push((await page.screenshot({ animations: 'disabled' })).toString('base64'));
         }
         return all;
       };
-      const house = await shots();
+      const house = await shots(false);
       await loseDriver(page);
       await expect(page.locator('.house-still img')).toHaveCount(1);
-      const pictures = await shots();
+      const pictures = await shots(true);
       for (const [i, tool] of TOOLS.entries()) {
         const far = await page.evaluate(difference, [house[i] ?? '', pictures[i] ?? ''] as const);
         expect.soft(far, tool).toBeLessThan(4);
