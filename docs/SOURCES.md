@@ -1,12 +1,12 @@
 # Source code of everything in the installers
 
-Quintray 0.1.0 comes with programs that other people wrote. Their licences give you the right to get their source code. This page says where it is. If an address stops working, open an issue in this repository.
+Quintray 0.2.0 comes with programs that other people wrote. Their licences give you the right to get their source code. This page says where it is. If an address stops working, open an issue in this repository.
 
 The licence texts are in the folder `licences` of the installed program.
 
 ## Quintray
 
-GPL 3 or later. The source code is this repository, at the tag `v0.1.0`. The README says how to build it. The libraries inside it are named with their exact versions in `Cargo.lock` and `apps/desktop/package-lock.json`.
+GPL 3 or later. The source code is this repository, at the tag `v0.2.0`. The README says how to build it. The libraries inside it are named with their exact versions in `Cargo.lock` and `apps/desktop/package-lock.json`.
 
 ## FFmpeg 9.1
 
@@ -96,6 +96,46 @@ ImageMagick licence. `magick.exe` is the portable build of the ImageMagick proje
 | The build | <https://github.com/ImageMagick/ImageMagick/releases/tag/7.1.2-39> |
 | Every library inside, with a link to its exact source code | `licences\ImageMagick notices.txt` in the installed program |
 
+## qpdf 12.4.4
+
+Apache licence 2.0. `qpdf.exe` and `qpdf30.dll` are the build of the qpdf project, unchanged.
+
+| What | Where |
+| --- | --- |
+| Source code, this exact version | <https://github.com/qpdf/qpdf/tree/v12.4.4> |
+| The build | <https://github.com/qpdf/qpdf/releases/tag/v12.4.4>, `qpdf-12.4.4-msvc64.zip` |
+
+## PDFium chromium/8244
+
+BSD licence. `pdfium.dll` is a build by the project pdfium-binaries, unchanged. It is the one that cannot run the JavaScript in a PDF.
+
+| What | Where |
+| --- | --- |
+| Source code, this exact version | <https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/8244> |
+| The build | <https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8244>, `pdfium-win-x64.tgz` |
+| The licences of the libraries inside it | `licences\PDFium.txt` in the installed program |
+
+## Tesseract 5.5.6
+
+Apache licence 2.0. The files come out of the installer of the Tesseract project, unchanged.
+
+| What | Where |
+| --- | --- |
+| Source code, this exact version | <https://github.com/tesseract-ocr/tesseract/tree/fd17c671c51d6f752f5497345b8cd789297042a6> |
+| The build | <https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.6> |
+| The data for the languages | <https://github.com/tesseract-ocr/tessdata_best/tree/62367fe704461011109aafb29855b0ebb74b6f3d> |
+
+The libraries beside it come from MSYS2. `engines\tesseract\sbom.spdx.json` in the installed program names every one with its version. These have a licence that asks for their source code:
+
+| Library | File | Licence | Source code, this exact version |
+| --- | --- | --- | --- |
+| gettext 1.0 | `libintl-8.dll` | LGPL | <https://mirror.msys2.org/mingw/sources/mingw-w64-gettext-1.0-1.src.tar.zst> |
+| libiconv 1.19.1 | `libiconv-2.dll` | LGPL | <https://mirror.msys2.org/mingw/sources/mingw-w64-libiconv-1.19.1-1.src.tar.zst> |
+| libidn2 2.3.8 | `libidn2-0.dll` | LGPL or GPL | <https://mirror.msys2.org/mingw/sources/mingw-w64-libidn2-2.3.8-5.src.tar.zst> |
+| libunistring 1.5 | `libunistring-5.dll` | LGPL or GPL | <https://mirror.msys2.org/mingw/sources/mingw-w64-libunistring-1.5-1.src.tar.zst> |
+
+Each is a file of its own, so you can put your own version in its place.
+
 ## Parts from Microsoft
 
-They are not open source, and Microsoft allows programs to pass them on: `vcomp140.dll` from Visual C++, and in the large installer the WebView2 Runtime.
+They are not open source, and Microsoft allows programs to pass them on: `vcomp140.dll`, `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll` from Visual C++, and in the large installer the WebView2 Runtime.

@@ -22,10 +22,14 @@ function run(program, args, cwd = APP) {
 const tauri = (...args) =>
   run(process.execPath, ['node_modules/@tauri-apps/cli/tauri.js', ...args, '--ci']);
 
+/** The command line, and the two that draw PDF pages and speak with Office. */
+const PROGRAMS = ['quintray', 'quintray-pages', 'quintray-office'];
+/** The engines that come along. LibreOffice does not: Quintray uses it if the PC has it. */
+const PARTS = ['ffmpeg', 'imagemagick', 'qpdf', 'pdfium', 'tesseract'];
+
 const resources = {
-  [path.join(RELEASE, 'quintray.exe')]: 'quintray.exe',
-  [`${path.join(ENGINES, 'ffmpeg')}/`]: 'engines/ffmpeg/',
-  [`${path.join(ENGINES, 'imagemagick')}/`]: 'engines/imagemagick/',
+  ...Object.fromEntries(PROGRAMS.map((it) => [path.join(RELEASE, `${it}.exe`), `${it}.exe`])),
+  ...Object.fromEntries(PARTS.map((it) => [`${path.join(ENGINES, it)}/`, `engines/${it}/`])),
   [`${LICENCES}/`]: 'licences/',
 };
 
@@ -38,7 +42,8 @@ const INSTALLERS = [
 function build() {
   rmSync(LICENCES, { recursive: true, force: true });
   writeLicences(LICENCES, ENGINES);
-  run('cargo', ['build', '--release', '--offline', '-p', 'quintray-cli'], ROOT);
+  const programs = PROGRAMS.flatMap((it) => ['--bin', it]);
+  run('cargo', ['build', '--release', '--offline', ...programs], ROOT);
   tauri('build', '--no-bundle');
   const folder = path.join(TARGET, 'installers');
   mkdirSync(folder, { recursive: true });

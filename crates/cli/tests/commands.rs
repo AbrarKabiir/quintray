@@ -80,7 +80,7 @@ fn said(mut command: Command) -> Said {
 #[test]
 fn it_says_which_version_it_is() {
     let said = Desk::with(&[]).run(&["--version"]);
-    assert_eq!((said.code, said.out.trim()), (Some(0), "quintray 0.1.0"));
+    assert_eq!((said.code, said.out.trim()), (Some(0), "quintray 0.2.0"));
 }
 
 #[test]

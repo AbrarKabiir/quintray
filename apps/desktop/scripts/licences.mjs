@@ -6,6 +6,8 @@ import path from 'node:path';
 
 const APP = path.resolve(import.meta.dirname, '..');
 const ROOT = path.resolve(APP, '../..');
+/** The licence texts of the libraries beside Tesseract, which its installer leaves out. */
+const BESIDE_TESSERACT = path.join(ROOT, 'licences/tesseract');
 const LINE = `\n${'='.repeat(80)}\n`;
 
 /** Each of these may be part of a program under the GPL, version 3. */
@@ -189,9 +191,36 @@ The engines are programs of their own. Quintray starts them and does not contain
     what it does not need.
     vcomp140.dll beside it is a part of Microsoft Visual C++ that Microsoft lets programs pass on.
 
+  qpdf 12.4.4, Apache licence 2.0, in qpdf.txt.
+    Source code: https://github.com/qpdf/qpdf/tree/v12.4.4
+    It is here unchanged. msvcp140.dll, vcruntime140.dll and vcruntime140_1.dll beside it
+    are parts of Microsoft Visual C++ that Microsoft lets programs pass on.
+
+  PDFium chromium/8244, BSD licence. PDFium.txt has the licence and those of its libraries.
+    Source code: https://pdfium.googlesource.com/pdfium/+/refs/heads/chromium/8244
+    This copy:   https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8244
+    It is here unchanged.
+
+  Tesseract 5.5.6 with its data for English and Bangla, Apache licence 2.0, in Tesseract.txt.
+  The same file has the licences of the libraries beside it. libintl, libiconv, libidn2 and
+  libunistring are under the LGPL. You may put your own version of them in their place.
+    Source code: https://github.com/tesseract-ocr/tesseract/tree/5.5.6
+    Languages:   https://github.com/tesseract-ocr/tessdata_best
+    Libraries:   docs/SOURCES.md of Quintray has the address of each one.
+    It is here unchanged.
+
+If Microsoft Office or LibreOffice is on this PC, Quintray can ask it for help. Neither is a part
+of Quintray, and neither comes with it.
+
 Libraries.txt has everything that is built into Quintray, and Fonts.txt its two typefaces.
 The window is drawn by Microsoft Edge WebView2, which is a part of Windows and has its own terms.
 `;
+
+/** One text out of many files, each under its own name. */
+const together = (first, folder) =>
+  [...first, ...readdirSync(folder).map((name) => path.join(folder, name))]
+    .map((file) => `${path.parse(file).name}\n\n${read(file).trim()}`)
+    .join(`\n${LINE}\n`);
 
 export function writeLicences(target, engines) {
   mkdirSync(target, { recursive: true });
@@ -208,6 +237,12 @@ export function writeLicences(target, engines) {
     path.join(engines, 'imagemagick/NOTICE.txt'),
     path.join(target, 'ImageMagick notices.txt'),
   );
+  cpSync(path.join(engines, 'qpdf/LICENSE'), path.join(target, 'qpdf.txt'));
+  write(
+    'PDFium.txt',
+    together([path.join(engines, 'pdfium/LICENSE')], path.join(engines, 'pdfium/licenses')),
+  );
+  write('Tesseract.txt', together([path.join(engines, 'tesseract/LICENSE')], BESIDE_TESSERACT));
   const fonts = ['@fontsource/shippori-mincho', '@fontsource-variable/instrument-sans'];
   write(
     'Fonts.txt',

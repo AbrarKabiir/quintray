@@ -8,6 +8,9 @@ import { drop } from '../app/windows';
 import { imports, isInWindows } from './imports';
 
 const INSTALLERS = path.resolve(import.meta.dirname, '../../../../target/installers');
+const { version } = JSON.parse(
+  readFileSync(path.resolve(import.meta.dirname, '../../src-tauri/tauri.conf.json'), 'utf8'),
+);
 const KEYS = [
   String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Quintray`,
   String.raw`HKCU\Software\Quintray`,
@@ -37,8 +40,8 @@ const plainPc = (data: string): NodeJS.ProcessEnv => {
 
 /** The shorter installer asks for no folder, so both ways are tried. */
 const CASES = [
-  { installer: 'Quintray-0.1.0-setup.exe', where: 'its usual folder' },
-  { installer: 'Quintray-0.1.0-setup-online.exe', where: 'a folder with an odd name' },
+  { installer: `Quintray-${version}-setup.exe`, where: 'its usual folder' },
+  { installer: `Quintray-${version}-setup-online.exe`, where: 'a folder with an odd name' },
 ] as const;
 
 const test = base.extend<{ empty: string }>({
@@ -72,6 +75,7 @@ for (const { installer, where } of CASES) {
       for (const shortcut of SHORTCUTS) expect(existsSync(shortcut), shortcut).toBe(true);
       hasWhatItNeeds(home);
       convertsOnTheCommandLine(home, desk, path.join(empty, 'data'));
+      worksOnDocuments(home, desk, path.join(empty, 'data'));
       await convertsInTheWindow(home, desk);
     } finally {
       const uninstall = path.join(home, 'uninstall.exe');
@@ -84,21 +88,77 @@ for (const { installer, where } of CASES) {
   });
 }
 
+test('version 0.1 becomes this one, and keeps history and settings', async ({ desk, empty }) => {
+  const home = path.join(LOCAL, 'Quintray');
+  const data = path.join(empty, 'data');
+  expect(registered(), 'Quintray is installed on this PC already').toEqual([]);
+  expect(existsSync(home), `${home} is there already`).toBe(false);
+  const install = (name: string) =>
+    expect(spawnSync(path.join(INSTALLERS, name), ['/S']).status, name).toBe(0);
+  const run = (...args: string[]) =>
+    spawnSync(path.join(home, 'quintray.exe'), args, { env: plainPc(data), encoding: 'utf8' });
+  const open = () => Quintray.open({ installed: path.join(home, 'quintray-desktop.exe'), data });
+  const season = (app: Quintray, name: string) =>
+    expect(app.page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  try {
+    install('Quintray-0.1.0-setup-online.exe');
+    expect(run('--version').stdout).toBe('quintray 0.1.0\n');
+    expect(run('convert', desk.copy('photo.heic'), '--to', 'jpg').status).toBe(0);
+    const before = await open();
+    for (const name of ['Summer', 'Winter', 'Summer']) {
+      await press(before, name);
+      await season(before, name);
+    }
+    const settings = path.join(data, 'settings.json');
+    await expect.poll(() => readFileSync(settings, 'utf8')).toContain('summer');
+    await before.close({ keepData: true });
+
+    install(`Quintray-${version}-setup-online.exe`);
+    expect(run('--version').stdout).toBe(`quintray ${version}\n`);
+    expect(run('history').stdout).toContain('photo.heic: ');
+    hasWhatItNeeds(home);
+    const after = await open();
+    try {
+      await season(after, 'Summer');
+      await press(after, 'History');
+      await expect(after.page.locator('.panel')).toContainText('photo.jpg');
+    } finally {
+      await after.close({ keepData: true });
+    }
+  } finally {
+    const uninstall = path.join(home, 'uninstall.exe');
+    if (existsSync(uninstall)) execFileSync(uninstall, ['/S']);
+  }
+  const left = () => [...registered(), ...[home, ...SHORTCUTS].filter((it) => existsSync(it))];
+  await expect.poll(left, { timeout: 30_000 }).toEqual([]);
+});
+
 function hasWhatItNeeds(home: string): void {
   const files = all(home);
   expect(files).toEqual(
     expect.arrayContaining([
       'quintray-desktop.exe',
       'quintray.exe',
+      'quintray-pages.exe',
+      'quintray-office.exe',
       'engines/ffmpeg/ffmpeg.exe',
       'engines/ffmpeg/ffprobe.exe',
       'engines/imagemagick/magick.exe',
       'engines/imagemagick/policy.xml',
+      'engines/qpdf/qpdf.exe',
+      'engines/pdfium/pdfium.dll',
+      'engines/tesseract/tesseract.exe',
+      'engines/tesseract/tessdata/eng.traineddata',
+      'engines/tesseract/tessdata/ben.traineddata',
+      'engines/tesseract/tessdata/osd.traineddata',
       'licences/README.txt',
       'licences/Quintray.txt',
       'licences/FFmpeg.txt',
       'licences/ImageMagick.txt',
       'licences/ImageMagick notices.txt',
+      'licences/qpdf.txt',
+      'licences/PDFium.txt',
+      'licences/Tesseract.txt',
       'licences/Fonts.txt',
       'licences/Libraries.txt',
     ]),
@@ -134,6 +194,22 @@ function convertsOnTheCommandLine(home: string, desk: Desk, data: string): void 
   for (const name of ['photo.jpg', 'clip.mp4']) {
     expect(statSync(desk.path(name)).size).toBeGreaterThan(1000);
   }
+}
+
+/** Each of these needs another engine, or another of our own programs. */
+function worksOnDocuments(home: string, desk: Desk, data: string): void {
+  const run = (...args: string[]) => {
+    const { status, stderr } = spawnSync(path.join(home, 'quintray.exe'), args, {
+      env: plainPc(data),
+      encoding: 'utf8',
+    });
+    expect(status, stderr).toBe(0);
+  };
+  const [text, scan] = [desk.copy('notes.pdf'), desk.copy('scan.pdf')];
+  run('join', text, scan);
+  run('pictures', text);
+  run('read', scan, '--language', 'eng,ben');
+  expect(desk.made().length).toBeGreaterThanOrEqual(3 + 2);
 }
 
 async function convertsInTheWindow(home: string, desk: Desk): Promise<void> {

@@ -547,3 +547,12 @@ A finished job showed two things in one green line: what was checked, and what t
 - Likely question: "Why a struct with named fields and not one text?" Because a text cannot be taken apart again. Whoever shows it can choose the colour, the order and the words, and a test can ask for one part. Turning data into a sentence belongs at the very end.
 - `ts-rs` writes the TypeScript types from the Rust ones, and a test fails when the two differ. So the page could not forget that `notes` exists. It could only show it badly, and no compiler finds that. That is what looking at every picture is for.
 - The review compares pictures in both seasons and at three sizes. 8 of them changed here, and all 8 at the places I had touched. A ninth would have been a surprise worth following.
+
+## 25. Two versions of one file
+
+Somebody with 0.1 installs 0.2 over it. Its settings and history were written by the old program, and the new one has to read them. A test installs 0.1, uses it, installs 0.2 over it and looks for the same season and the same old job.
+
+- Likely question: "How does serde deal with a file from an older version?" A field that is missing is an error, unless the field has `#[serde(default)]`. Then it gets its `Default` value. So a new setting can be added, and old files still open. A field that serde does not know is skipped, unless the type says `deny_unknown_fields`.
+- The table of past jobs got one new column in 0.2, for jobs with several files. Quintray looks whether the column is there and adds it if not, with a default. So 0.1 can still use the same table when somebody goes back. A test holds the words that 0.1 wrote, letter for letter, because nobody can change them on a person's PC any more.
+- `Cargo.toml` says `0.2.0` once, in `[workspace.package]`. Every crate takes it with `version.workspace = true`, and `env!("CARGO_PKG_VERSION")` puts it into the program when it is built. A version that is written in two places is wrong in one of them sooner or later.
+- An installer that works on my PC proves little, because I have every library already. The test reads which DLLs each program asks for and looks whether they come along or belong to Windows.
