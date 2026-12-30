@@ -507,14 +507,19 @@ fn visible_sheets(xml: &str) -> Result<Vec<String>, Problem> {
 }
 
 /// How many words of one text are in another one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Found {
     pub words: usize,
     pub found: usize,
     /// Words in scripts such as Bangla. A PDF stores their shapes and not always their letters, so
     /// they cannot be looked up.
     pub other_scripts: usize,
+    /// The first few that are missing, each once.
+    pub missing: Vec<String>,
 }
+
+/// So many missing words are named. More than that nobody looks up.
+const NAMED: usize = 12;
 
 impl Found {
     /// Counts the words of `original` that stand in `new`, a PDF.
@@ -541,11 +546,7 @@ impl Found {
         let whole = new.concat();
         let new: HashSet<_> = new.into_iter().collect();
         let mut known: HashMap<String, bool> = HashMap::new();
-        let mut count = Found {
-            words: 0,
-            found: 0,
-            other_scripts: 0,
-        };
+        let mut count = Found::default();
         for word in clean(original) {
             if !all_scripts && !word.chars().all(is_simple) {
                 count.other_scripts += 1;
@@ -553,7 +554,12 @@ impl Found {
             }
             count.words += 1;
             let there = known.entry(word).or_insert_with_key(|word| {
-                new.contains(word) || (word.chars().count() > 2 && whole.contains(word.as_str()))
+                let there = new.contains(word)
+                    || (word.chars().count() > 2 && whole.contains(word.as_str()));
+                if !there && count.missing.len() < NAMED {
+                    count.missing.push(word.clone());
+                }
+                there
             });
             count.found += usize::from(*there);
         }
@@ -570,13 +576,14 @@ impl Found {
 }
 
 /// Latin, Greek and Cyrillic letters and all digits up to there: one letter is one shape.
-fn is_simple(c: char) -> bool {
+pub(crate) fn is_simple(c: char) -> bool {
     u32::from(c) < 0x530
 }
 
 /// The vowel signs of Indian scripts are no letters for Unicode, but they belong to the word.
 fn is_mark(c: char) -> bool {
-    matches!(u32::from(c), 0x300..=0x36f | 0x900..=0xdff)
+    // Without the two signs that end a sentence.
+    matches!(u32::from(c), 0x300..=0x36f | 0x900..=0x963 | 0x966..=0xdff)
 }
 
 #[cfg(test)]
@@ -594,7 +601,8 @@ mod tests {
             Found {
                 words: 5,
                 found: 3,
-                other_scripts: 2
+                other_scripts: 2,
+                missing: vec!["3".into(), "times".into()],
             }
         );
         assert!((found.share() - 0.6).abs() < 0.001);

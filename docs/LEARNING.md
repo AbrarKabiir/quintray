@@ -437,3 +437,13 @@ Windows starts Word, not Quintray. So Word would go on when Quintray dies, and n
 - `enum State { None, Starting, Runs(Arc<Tie>) }` has no value for "runs, but nobody knows which process". With an `Option` and a `bool`, one of the four combinations would make no sense.
 - `eprintln!` panics when nobody reads the other end. After Quintray was killed, the small program wrote its last message, panicked, and did not tidy up. Now the message is written with `writeln!`, and an error there is ignored on purpose.
 - The macro test first proves that its file is dangerous: opened in the normal way, the macro writes a file. Only then it converts the same file and looks that nothing was written. Without the first half the test would also pass with a broken macro. And it did find something: Quintray had renamed a `.docm` file to `.docx`, and Word refused it. Now the macros are left out of the copy, so there is nothing that could run.
+
+## 14. An enum that carries the reason
+
+The report has a list of pages to look at: `Vec<(usize, Why)>`. `Why` is either `WordsMissing(19, [...])` or `LooksDifferent`. The number and the words exist only in the first case, and nobody can ask for them in the second one.
+
+- Likely question: "How is a Rust enum different from one in Java or C?" Each variant can hold its own data, and `match` must handle all of them. When I add a third reason, every place that has to show it stops compiling until it does.
+- `..Report::default()` fills in the fields that I do not name. It works because the struct derives `Default`.
+- `impl From<windows::core::Error> for Trouble` lets a `?` turn an error of COM into one of ours. The code of the job reads as if nothing could go wrong.
+- Word is not asked whether its document is right. It prints the document once more, and Quintray reads that print with PDFium and compares it with the original, page by page.
+- The test with a Bangla PDF showed a limit that no code of mine can remove. A PDF stores the shapes of Bangla letters in the order of the ink, and Word writes them down like that: 19 of 39 words were wrong. So the report says it, and sends the person to the reader for scans, which looks at the picture and gets them right.

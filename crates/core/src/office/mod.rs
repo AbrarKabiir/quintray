@@ -14,6 +14,7 @@ pub mod file;
 pub mod notes;
 mod ours;
 pub mod to_pdf;
+pub mod to_word;
 
 /// A program of Microsoft Office.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

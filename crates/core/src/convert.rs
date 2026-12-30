@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use crate::engines::{Engine, Engines};
 use crate::formats::{Format, Kind, Recognised, recognise};
 use crate::office::App;
+use crate::office::to_word::Report;
 use crate::output::{Output, SaveError, check_space, in_words};
 use crate::process::{Cancel, RunError};
 use crate::queue::{Lane, Task};
@@ -67,6 +68,8 @@ pub struct Done {
     pub notes: Vec<String>,
     /// The words, if the job was to read a scan.
     pub reading: Option<Reading>,
+    /// What became of a PDF that is a Word document now.
+    pub report: Option<Report>,
 }
 
 /// What a check gives back when the new file is right. Only a check can say that a job is done.
@@ -86,6 +89,8 @@ pub enum NextStep {
     OtherFolder,
     /// Ask the person whether Microsoft Office may be used.
     AskFirst,
+    /// The pages are photos, so the words have to be read first.
+    ReadScan,
     /// An engine is missing.
     Engine,
     None,
@@ -112,6 +117,12 @@ pub enum Problem {
     Password,
     #[error("The owner of this PDF does not allow that.")]
     Forbidden,
+    #[error("This PDF is a scan: its pages are photos. Read the scan first, then there are words.")]
+    IsScan,
+    #[error(
+        "Word mixed up the letters of this PDF, as it often does with Bangla. Read it like a scan instead."
+    )]
+    MixedUp,
     #[error("Choose at least one page.")]
     NoPages,
     #[error("This PDF does not have that page.")]
@@ -196,6 +207,7 @@ impl Problem {
             Problem::EngineMissing(_) => NextStep::Engine,
             Problem::Refused(..) | Problem::CheckFailed(_) => NextStep::OtherFormat,
             Problem::AskFirst(_) => NextStep::AskFirst,
+            Problem::IsScan | Problem::MixedUp => NextStep::ReadScan,
             Problem::OneOfThem(_, problem) => problem.next(),
             Problem::Unknown
             | Problem::Folder

@@ -113,6 +113,8 @@ pub enum NextStep {
     OtherFolder,
     /// Ask whether Microsoft Office may be used.
     AskFirst,
+    /// The pages are photos. "Read a scan" finds the words.
+    ReadScan,
     Engine,
     None,
 }
@@ -136,6 +138,7 @@ impl From<&State> for JobState {
                     Next::OtherCopy => NextStep::OtherCopy,
                     Next::OtherFolder => NextStep::OtherFolder,
                     Next::AskFirst => NextStep::AskFirst,
+                    Next::ReadScan => NextStep::ReadScan,
                     Next::Engine => NextStep::Engine,
                     Next::None => NextStep::None,
                 },
