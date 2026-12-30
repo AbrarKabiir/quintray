@@ -110,6 +110,8 @@ pub enum Problem {
     NoPages,
     #[error("This PDF does not have that page.")]
     NoSuchPage,
+    #[error("This PDF is already as small as Quintray can make it.")]
+    NotSmaller,
     /// One of many files is at fault, and this is its name.
     #[error("{0}: {1}")]
     OneOfThem(String, Box<Problem>),
@@ -168,6 +170,7 @@ impl Problem {
             | Problem::Forbidden
             | Problem::NoPages
             | Problem::NoSuchPage
+            | Problem::NotSmaller
             | Problem::NoSound
             | Problem::NoPicture
             | Problem::Unsupported(_)

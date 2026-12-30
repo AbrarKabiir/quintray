@@ -17,6 +17,7 @@ mod pictures;
 pub mod process;
 pub mod queue;
 pub mod session;
+pub mod shrink;
 mod sys;
 
 /// The version shown in Settings and printed by `quintray --version`.

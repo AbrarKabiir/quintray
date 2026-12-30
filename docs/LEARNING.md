@@ -359,3 +359,12 @@ The page numbers go to qpdf in a small file, because Windows limits a command li
 - `chunk_by` cuts a slice where two neighbours do not belong together. `[1, 2, 3, 7, 5, 6]` becomes `1-3`, `7`, `5-6` with one line of code and without an index that could be wrong by one.
 - `Box<Problem>` inside `Problem::OneOfThem`: a type cannot contain itself, because then its size would have no end. A `Box` is a pointer, and a pointer has a size.
 - A name in Windows may contain half a letter. `to_str()` returns `None` for it, and the person reads what to do. `to_string_lossy()` would have put another letter there, and qpdf would have looked for a file that does not exist.
+
+## 6. Refusing to report a success
+
+"Make this PDF smaller" can end with a file that is not smaller. The engine calls that a success: it ran and wrote a good file. For the person it is a useless copy. So the job measures the result, and if less than 3 % was saved, it returns `Err(Problem::NotSmaller)`. The new file is not kept, and the message says that the PDF is already as small as Quintray can make it.
+
+- Who deletes the half-made file? Nobody writes that line. `Output` implements `Drop`, and Rust calls `drop` when a value goes out of scope, on *every* way out: after `return Err(..)`, after `?`, even after a panic. Only `finish()` turns the cleaning off. This pattern is called RAII, a guard.
+- Likely question: "Why is `finish(self)` not simply part of `drop`?" `drop` cannot return an error, and renaming can fail. Work that can fail belongs in a method that returns a `Result`.
+- `[OsString; 9]` is an array: its length is part of its type and it needs no memory from the heap. A `Vec` can grow. Here the number of arguments never changes, and the compiler counts them.
+- The first test was wrong. It expected a scan to shrink that had already been packed as tightly as possible. The new test makes the kind of scan that a real scanner writes. The old case stayed as a test of its own, because "nothing to gain" is a result too.
