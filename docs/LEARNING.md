@@ -311,3 +311,13 @@ That is why "it works on my PC" is not a test. The command line program needed `
 - `std::env::current_exe()` finds the engines beside the program, wherever it was installed. The folder that the program was *started from* is something else and can be anywhere.
 - Static or dynamic? Static is simpler to give away. Dynamic saves space and gets security updates from the system. For a small runtime of Microsoft the first counts more, for WebView2 the second.
 - A sentence for one file, "Your file is ready.", needs its own arm in the `match`. `(_, 1)` after `(1, 1)` means "one file, but not ready": arms are tried from top to bottom.
+
+# Release 0.2
+
+## 1. The line that letters stand on
+
+Letters stand on an invisible line, the *baseline*. "Quintray" and "Good evening" were centred in the header, each in its own box. But a large letter has more room below its baseline than a small one. So two centred boxes of different size have their baselines at different heights, here 5.4 pixels apart. `align-items: baseline` lines up the letters and not the boxes.
+
+- The two words got a box of their own. The buttons beside them are still centred, because a button is a shape and not a line of text.
+- How does a test find the baseline? No function of the browser tells it. But an empty `inline-block` stands exactly on it. The test puts one into each word, asks where its lower edge is, and takes it out again.
+- Likely question: "How do you change a design when 52 reference pictures say that it must not change?" Take the pictures again, but do not trust that. A script covered the greeting and counted what else was different: at most 10 pixels of over a million. So nothing else moved.

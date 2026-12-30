@@ -13,8 +13,10 @@ interface Props {
 export function Header({ season, onSeason, onAsk, sound, onSound }: Props) {
   return (
     <header className="header">
-      <span className="name">Quintray</span>
-      <span className="greeting">{greeting(new Date())}</span>
+      <span className="hello">
+        <span className="name">Quintray</span>
+        <span className="greeting">{greeting(new Date())}</span>
+      </span>
       <button
         type="button"
         className="pill"

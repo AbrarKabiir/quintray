@@ -83,7 +83,7 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 
 ### Part A: the ground
 
-- [ ] **1. The greeting stands on one line with the name.** Your note from 0.1. `npm test -- shell`
+- [x] **1. The greeting stands on one line with the name.** Your note from 0.1. `npm test -- shell`
 - [ ] **2. Engines and test files.** Fetch and check qpdf, PDFium, Tesseract and the languages. Generate the fixtures: PDFs with text, pictures, a table, turned pages, a password, a signature, a scan, a damaged one, and Word, PowerPoint and Excel files. `cargo test -p quintray-core --test fixtures`
 - [ ] **3. Jobs with many files.** Many in, many out, one folder that appears at once. A history written by 0.1 still opens. `cargo test -p quintray-core --test queue`
 - [ ] **4. Look at a PDF and check it.** Page count, every page draws, text or scan, password. Empty, cut and wrongly named files. `cargo test -p quintray-core --test pdf_check`

@@ -61,4 +61,4 @@ Every screen and state of 0.1 was looked at on 30 December 2026, next to `docs/D
 
 ## To mend in 0.2
 
-- The greeting stands a little higher than the name Quintray beside it. Both are centred in the header, but their letters should stand on one line (`.header` in `apps/desktop/src/styles.css`).
+- The greeting stood 5 pixels higher than the name Quintray beside it. Mended in step 1 of 0.2.

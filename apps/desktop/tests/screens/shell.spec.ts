@@ -59,6 +59,26 @@ test('the panel stands at the bottom right and nothing covers anything', async (
   }
 });
 
+test('the greeting stands on one line with the name', async ({ page }) => {
+  for (const size of [{ width: 1366, height: 720 }, SIZES.usual, SIZES.large]) {
+    await page.setViewportSize(size);
+    // An empty box in a line of text stands exactly where the letters stand.
+    const line = (what: string) =>
+      page.locator(what).evaluate((element) => {
+        const box = document.createElement('span');
+        box.style.display = 'inline-block';
+        element.append(box);
+        const { bottom } = box.getBoundingClientRect();
+        box.remove();
+        return bottom;
+      });
+    const name = await line('.header .name');
+    const greeting = await line('.header .greeting');
+    const where = `${size.width} x ${size.height}`;
+    expect(Math.abs(name - greeting), `${name} and ${greeting} at ${where}`).toBeLessThan(0.5);
+  }
+});
+
 test('a season is chosen with the mouse or the keyboard', async ({ page }) => {
   const winter = page.getByRole('button', { name: 'Winter' });
   const summer = page.getByRole('button', { name: 'Summer' });
