@@ -36,6 +36,26 @@ pub trait Task: Debug + Send + Sync {
     ) -> Result<Done, Problem>;
 }
 
+/// A list can hold jobs of different kinds in this way.
+impl Task for Arc<dyn Task> {
+    fn inputs(&self) -> &[PathBuf] {
+        (**self).inputs()
+    }
+
+    fn lane(&self) -> Lane {
+        (**self).lane()
+    }
+
+    fn run(
+        &self,
+        engines: &Engines,
+        cancel: &Cancel,
+        on_stage: &mut dyn FnMut(Stage),
+    ) -> Result<Done, Problem> {
+        (**self).run(engines, cancel, on_stage)
+    }
+}
+
 /// Jobs in different lanes do not wait for each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lane {

@@ -447,3 +447,12 @@ The report has a list of pages to look at: `Vec<(usize, Why)>`. `Why` is either 
 - `impl From<windows::core::Error> for Trouble` lets a `?` turn an error of COM into one of ours. The code of the job reads as if nothing could go wrong.
 - Word is not asked whether its document is right. It prints the document once more, and Quintray reads that print with PDFium and compares it with the original, page by page.
 - The test with a Bangla PDF showed a limit that no code of mine can remove. A PDF stores the shapes of Bangla letters in the order of the ink, and Word writes them down like that: 19 of 39 words were wrong. So the report says it, and sends the person to the reader for scans, which looks at the picture and gets them right.
+
+## 15. One list for ten kinds of work
+
+The command line now has ten commands that make files. Each one builds its own type, such as `Shrink` or `ToWord`. The queue takes them all, because they are put into a `Vec<Arc<dyn Task>>`.
+
+- Likely question: "What is the difference between `impl Task` and `dyn Task`?" With `impl Task` the compiler makes one copy of the function for each type, and knows the type. With `dyn Task` there is one function, and the right `run` is looked up while the program runs, in a small table behind the pointer. A list can hold only one type, so a list with a `Shrink` and a `ToWord` needs `dyn`.
+- `impl Task for Arc<dyn Task>` passes every call on. In it, `self.run(..)` would call itself for ever. `(**self).run(..)` goes through the reference and through the `Arc` to the real thing.
+- `each(files, |files| ...)` and `together(files, |files| ...)` take a closure. The type `impl FnOnce(..)` says that it is called at most once, so the closure may give its captured values away.
+- "1-999999999999" is a valid range for the parser. A list of all these pages would fill the memory, so the number has a limit before the list is made. What comes from outside is checked at the door.

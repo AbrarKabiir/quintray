@@ -210,6 +210,129 @@ fn an_unknown_format_is_a_mistake_in_the_command() {
 }
 
 #[test]
+fn pdfs_are_joined_cut_and_put_in_order() {
+    let desk = Desk::with(&["notes.pdf", "bangla.pdf"]);
+    let done = |args: &[&str], made: &str| {
+        let said = desk.run(args);
+        assert_eq!(said.code, Some(0), "{args:?}: {}", said.err);
+        assert_eq!(said.out.trim(), desk.path(made).to_str().unwrap());
+    };
+    done(&["join", "notes.pdf", "bangla.pdf"], "notes and 1 more.pdf");
+    done(
+        &["arrange", "notes.pdf", "--keep", "3,1-2", "--turn", "1:90"],
+        "notes edited.pdf",
+    );
+    done(&["split", "notes.pdf"], "notes in parts");
+    done(
+        &["split", "notes.pdf", "--at", "1,2-3"],
+        "notes in parts (2)",
+    );
+    let parts = |folder: &str| fs::read_dir(desk.path(folder)).unwrap().count();
+    assert_eq!(
+        (parts("notes in parts"), parts("notes in parts (2)")),
+        (3, 2)
+    );
+
+    // Two files become one, so a missing one is a reason to stop.
+    let said = desk.run(&["join", "notes.pdf", "more*.pdf"]);
+    assert_eq!((said.code, said.out.as_str()), (Some(1), ""));
+    assert!(
+        said.err.contains("No file matches more*.pdf"),
+        "{}",
+        said.err
+    );
+}
+
+#[test]
+fn a_page_that_is_not_there_is_named_or_refused() {
+    let desk = Desk::with(&["notes.pdf"]);
+    let said = desk.run(&["arrange", "notes.pdf", "--keep", "1-9"]);
+    assert_eq!(said.code, Some(1));
+    let reason = "notes.pdf: This PDF does not have that page.";
+    assert!(said.err.contains(reason), "{}", said.err);
+    for wrong in ["0", "1-999999999999", "x"] {
+        let said = desk.run(&["arrange", "notes.pdf", "--keep", wrong]);
+        assert_eq!(said.code, Some(2), "{wrong}");
+    }
+    let said = desk.run(&["split", "notes.pdf", "--every", "0"]);
+    assert_eq!(said.code, Some(2));
+    assert_eq!(desk.files(), ["notes.pdf"]);
+}
+
+#[test]
+fn pages_become_pictures_and_pictures_become_pages() {
+    let desk = Desk::with(&["notes.pdf", "photo.jpg", "photo.png"]);
+    let args = [
+        "pictures",
+        "notes.pdf",
+        "--to",
+        "jpg",
+        "--dpi",
+        "72",
+        "--pages",
+        "1,3",
+    ];
+    let said = desk.run(&args);
+    assert_eq!(said.code, Some(0), "{}", said.err);
+    assert_eq!(
+        fs::read_dir(desk.path("notes as pictures"))
+            .unwrap()
+            .count(),
+        2
+    );
+
+    let said = desk.run(&["to-pdf", "photo.jpg", "photo.png"]);
+    assert_eq!(said.code, Some(0), "{}", said.err);
+    assert_eq!(said.out.lines().count(), 1);
+    assert!(desk.path("photo and 1 more.pdf").is_file());
+}
+
+#[test]
+fn a_scan_is_read() {
+    let desk = Desk::with(&["scan.pdf"]);
+    let said = desk.run(&["read", "scan.pdf", "--language", "eng,ben"]);
+    assert_eq!(said.code, Some(0), "{}", said.err);
+    assert!(
+        fs::read_to_string(desk.path("scan.txt"))
+            .unwrap()
+            .contains("[page 2]")
+    );
+
+    let said = desk.run(&["read", "scan.pdf", "--language", "xyz"]);
+    assert_eq!(said.code, Some(1));
+    let reason = "The file for reading xyz is missing.";
+    assert!(said.err.contains(reason), "{}", said.err);
+
+    let said = desk.run(&["languages"]);
+    assert_eq!(said.code, Some(0));
+    assert!(said.out.contains("ben      Bangla") && said.out.contains("eng      English"));
+    // A person can add more.
+    fs::create_dir(desk.data.path().join("languages")).unwrap();
+    fs::write(desk.data.path().join("languages/tur.traineddata"), "x").unwrap();
+    assert!(desk.run(&["languages"]).out.contains("tur      Turkish"));
+}
+
+#[test]
+fn a_smaller_pdf_or_an_honest_no() {
+    let desk = Desk::with(&["scan.pdf"]);
+    let engines = PathBuf::from(std::env::var_os("QUINTRAY_ENGINES").unwrap());
+    let made = Command::new(engines.join("ffmpeg/ffmpeg.exe"))
+        .args(["-v", "error", "-f", "lavfi", "-i", "mandelbrot=s=1600x1200"])
+        .args(["-frames:v", "1"])
+        .arg(desk.path("photo.png"))
+        .status();
+    assert!(made.unwrap().success());
+    let made = desk.run(&["to-pdf", "photo.png"]);
+    assert_eq!(made.code, Some(0), "{}", made.err);
+    let said = desk.run(&["shrink", "photo.pdf", "scan.pdf", "--smallest"]);
+    assert_eq!(said.code, Some(1), "{}", said.err);
+    let no = "scan.pdf: This PDF is already as small as Quintray can make it.";
+    assert!(said.err.contains(no), "{}", said.err);
+    let size = |name: &str| fs::metadata(desk.path(name)).unwrap().len();
+    assert!(size("photo small.pdf") < size("photo.pdf"));
+}
+
+#[test]
 fn every_pair_is_listed() {
     let said = Desk::with(&[]).run(&["formats"]);
     assert_eq!(said.code, Some(0));

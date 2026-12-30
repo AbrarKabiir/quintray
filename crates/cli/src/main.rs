@@ -12,16 +12,21 @@ use quintray_core::convert::Request;
 use quintray_core::engines::{Chip, Engine, Engines};
 use quintray_core::formats::Format;
 use quintray_core::history::{Outcome, Record};
+use quintray_core::languages::languages;
+use quintray_core::office::App;
 use quintray_core::process::stop_engines_with_us;
-use quintray_core::queue::{Job, Limits, Queue, State};
+use quintray_core::queue::{Job, Limits, Queue, State, Task};
 use quintray_core::session::{Session, data_folder};
 
+use papers::{Microsoft, Pictures, Place, Range};
+
+mod papers;
 mod star;
 
 /// What a program returns after Ctrl+C.
 const STOPPED: u8 = 130;
 
-/// Convert files on this PC. Nothing is uploaded, and your originals are never changed.
+/// Convert files and work with documents on this PC. Nothing is uploaded, and your originals are never changed.
 #[derive(Debug, Parser)]
 #[command(name = "quintray", version = quintray_core::VERSION, arg_required_else_help = true)]
 struct Cli {
@@ -39,13 +44,100 @@ enum Command {
         /// The new format, such as jpg or mp4
         #[arg(long, value_parser = format)]
         to: Format,
-        /// Where to save. Without this, next to each original
-        #[arg(long)]
-        folder: Option<PathBuf>,
+        #[command(flatten)]
+        place: Place,
         /// Take more time to make a smaller video
         #[arg(long)]
         smallest: bool,
     },
+    /// Put PDFs together, in this order
+    Join {
+        #[arg(required = true, num_args = 2..)]
+        files: Vec<PathBuf>,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Make a new PDF from some pages of another one: in a new order, turned, or fewer
+    Arrange {
+        file: PathBuf,
+        /// The pages of the new PDF in their order, such as 3,1-2
+        #[arg(long, required = true, value_delimiter = ',', value_parser = Range::parse)]
+        keep: Vec<Range>,
+        /// Turn pages to the right, such as 2:90 or 1-3:180
+        #[arg(long, value_delimiter = ',', value_parser = papers::turn)]
+        turn: Vec<(Range, u16)>,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Cut a PDF into several
+    Split {
+        file: PathBuf,
+        /// So many pages in each new PDF
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..))]
+        every: u32,
+        /// Or these pages: 1-3,4-10 makes two PDFs
+        #[arg(long, value_delimiter = ',', value_parser = Range::parse, conflicts_with = "every")]
+        at: Vec<Range>,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Make a PDF smaller
+    Shrink {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Photos lose some sharpness
+        #[arg(long)]
+        smallest: bool,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Turn the pages of a PDF into pictures
+    Pictures {
+        file: PathBuf,
+        #[arg(long, value_enum, default_value_t = Pictures::Png)]
+        to: Pictures,
+        /// Dots for each inch. 150 is good for a screen, 300 for paper
+        #[arg(long, default_value_t = 150, value_parser = clap::value_parser!(u32).range(36..=600))]
+        dpi: u32,
+        /// Only these pages, such as 1-3,7
+        #[arg(long, value_delimiter = ',', value_parser = Range::parse)]
+        pages: Vec<Range>,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Make PDFs. Pictures become one PDF together, and each Office file its own
+    ToPdf {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        #[command(flatten)]
+        microsoft: Microsoft,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Turn PDFs into Word documents. This needs Microsoft Word
+    ToWord {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        #[command(flatten)]
+        microsoft: Microsoft,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Read the printed words of scans and photos. Several files become one text
+    Read {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// What it is written in. "quintray languages" lists them: eng,ben
+        #[arg(long, value_delimiter = ',', default_value = "eng")]
+        language: Vec<String>,
+        /// Make a PDF that looks like the scan, with words to search and to copy
+        #[arg(long)]
+        pdf: bool,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Show which languages can be read
+    Languages,
     /// Show what each format can become
     Formats,
     /// Show the programs that do the work, and test the graphics chip
@@ -84,20 +176,71 @@ fn run(command: Command) -> io::Result<ExitCode> {
         Command::Convert {
             files,
             to,
-            folder,
+            place,
             smallest,
-        } => convert(&files, |input| {
-            // The history is read from other folders too.
-            let input = absolute(&input);
-            Request {
-                folder: folder
-                    .as_deref()
-                    .map_or_else(|| folder_of(&input), absolute),
+        } => each(&files, |files| {
+            let request = |input: PathBuf| Request {
+                folder: place.of(&input),
                 input,
                 to,
                 smallest,
-            }
+            };
+            files.into_iter().map(|f| task(request(f))).collect()
         }),
+        Command::Join { files, place } => together(&files, |f| vec![papers::join(f, &place)]),
+        Command::Arrange {
+            file,
+            keep,
+            turn,
+            place,
+        } => work(vec![papers::arrange(absolute(&file), &keep, &turn, &place)]),
+        Command::Split {
+            file,
+            every,
+            at,
+            place,
+        } => work(vec![papers::split(absolute(&file), every, &at, &place)]),
+        Command::Shrink {
+            files,
+            smallest,
+            place,
+        } => each(&files, |files| papers::shrink(files, smallest, &place)),
+        Command::Pictures {
+            file,
+            to,
+            dpi,
+            pages,
+            place,
+        } => work(vec![papers::pictures(
+            absolute(&file),
+            to,
+            dpi,
+            &pages,
+            &place,
+        )]),
+        Command::ToPdf {
+            files,
+            microsoft,
+            place,
+        } => together(&files, |files| {
+            papers::to_pdf(files, microsoft.allow_microsoft, &place)
+        }),
+        Command::ToWord {
+            files,
+            microsoft,
+            place,
+        } => each(&files, |files| {
+            papers::to_word(files, microsoft.allow_microsoft, &place)
+        }),
+        Command::Read {
+            files,
+            language,
+            pdf,
+            place,
+        } => together(&files, |files| {
+            vec![papers::read(files, language, own_languages(), pdf, &place)]
+        }),
+        Command::Languages => list_languages(),
         Command::Formats => formats(),
         Command::Engines => engines(),
         Command::History { last, clear } => history(last, clear),
@@ -112,13 +255,45 @@ fn folder_of(file: &Path) -> PathBuf {
     file.parent().unwrap_or(file).to_owned()
 }
 
-fn convert(files: &[PathBuf], request: impl Fn(PathBuf) -> Request) -> io::Result<ExitCode> {
+fn task(task: impl Task + 'static) -> Arc<dyn Task> {
+    Arc::new(task)
+}
+
+/// A folder for more languages, beside the settings and the history.
+fn own_languages() -> PathBuf {
+    data_folder().join("languages")
+}
+
+type Tasks = Vec<Arc<dyn Task>>;
+
+/// Every file is a job of its own, so a missing one stops only itself.
+fn each(files: &[PathBuf], tasks: impl FnOnce(Vec<PathBuf>) -> Tasks) -> io::Result<ExitCode> {
+    let (files, complete) = found(files);
+    let code = work(tasks(files))?;
+    Ok(if complete { code } else { ExitCode::FAILURE })
+}
+
+/// Several files become one. Without one of them the result would be wrong, so nothing is made.
+fn together(files: &[PathBuf], tasks: impl FnOnce(Vec<PathBuf>) -> Tasks) -> io::Result<ExitCode> {
+    match found(files) {
+        (files, true) => work(tasks(files)),
+        (_, false) => Ok(ExitCode::FAILURE),
+    }
+}
+
+/// The files with their whole paths, because the history is read from other folders too, and whether
+/// every pattern matched one.
+fn found(files: &[PathBuf]) -> (Vec<PathBuf>, bool) {
     let (files, missing) = star::expand(files);
     for pattern in &missing {
         eprintln!("No file matches {}", pattern.display());
     }
-    let requests: Vec<Request> = files.into_iter().map(request).collect();
-    let all = requests.len();
+    let files = files.iter().map(|file| absolute(file)).collect();
+    (files, missing.is_empty())
+}
+
+fn work(tasks: Tasks) -> io::Result<ExitCode> {
+    let all = tasks.len();
     if all == 0 {
         return Ok(ExitCode::FAILURE);
     }
@@ -146,7 +321,7 @@ fn convert(files: &[PathBuf], request: impl Fn(PathBuf) -> Request) -> io::Resul
     };
     ctrlc::set_handler(on_ctrl_c).map_err(io::Error::other)?;
 
-    queue.add(requests);
+    queue.add(tasks);
     queue.wait();
     let ready = |job: &Job| matches!(job.state, State::Done(_));
     let ready = queue.jobs().iter().filter(|job| ready(job)).count();
@@ -157,7 +332,7 @@ fn convert(files: &[PathBuf], request: impl Fn(PathBuf) -> Request) -> io::Resul
     }
     Ok(if stopped.load(Ordering::Relaxed) {
         ExitCode::from(STOPPED)
-    } else if ready == all && missing.is_empty() {
+    } else if ready == all {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -184,12 +359,33 @@ fn report(job: &Job, tells: bool) {
             for note in &done.notes {
                 eprintln!("{name}: {note}");
             }
+            for line in done.report.iter().flat_map(papers::missing) {
+                eprintln!("{name}: {line}");
+            }
             let _ = writeln!(io::stdout(), "{}", done.path.display());
         }
-        State::Failed { reason, .. } => eprintln!("{wipe}{name}: {reason}"),
+        State::Failed { reason, next, .. } => {
+            eprintln!("{wipe}{name}: {reason}");
+            if let Some(advice) = papers::advice(*next, &name) {
+                eprintln!("{advice}");
+            }
+        }
         State::Cancelled => eprintln!("{wipe}{name}: Cancelled."),
         State::Queued | State::Running(_) | State::Verifying => {}
     }
+}
+
+fn list_languages() -> io::Result<ExitCode> {
+    let own = own_languages();
+    let mut out = io::stdout().lock();
+    for language in languages(&Engines::find(), Some(&own)) {
+        writeln!(out, "{:<8} {}", language.code, language.name)?;
+    }
+    eprintln!(
+        "For more, put a .traineddata file of Tesseract into {}",
+        own.display()
+    );
+    Ok(ExitCode::SUCCESS)
 }
 
 fn formats() -> io::Result<ExitCode> {
@@ -214,6 +410,17 @@ fn engines() -> io::Result<ExitCode> {
         });
         let path = engines.path(engine);
         writeln!(out, "{:<14} {version}  {}", engine.name(), path.display())?;
+    }
+    // These do not come with Quintray, so it is no mistake when they are missing.
+    let office = engines.office();
+    for app in [App::Word, App::Excel, App::PowerPoint] {
+        if let Some(path) = office.microsoft(app) {
+            let version = office.version(app).unwrap_or_default();
+            writeln!(out, "{:<14} {version}  {}", app.name(), path.display())?;
+        }
+    }
+    if let Some(path) = &office.libre {
+        writeln!(out, "{:<14} {}", Engine::LibreOffice.name(), path.display())?;
     }
     let chip = engines
         .chip()

@@ -108,7 +108,7 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 - [x] **13. Controlling Office safely.** Starts with the experiment. Quintray killed in the middle, a question nobody answers, macros, your own Word open. `cargo test -p quintray-core --test office_safe`
   The experiment: Word, Excel and PowerPoint can be tied to Quintray and ended without a question at their next start (ADR 16). A PDF with a table and a picture became a good Word document. Bangla did not: Word mixes up its letters, so Quintray says so and offers to read the PDF like a scan.
 - [x] **14. PDF to Word, with the report.** A scan is stopped and sent to "Read a scan". `cargo test -p quintray-core --test to_word`
-- [ ] **15. The command line learns all of it.** `cargo test -p quintray-cli`
+- [x] **15. The command line learns all of it.** `cargo test -p quintray-cli`
 
 ### Part E: every screen, with a stand-in for the core
 

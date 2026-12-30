@@ -15,7 +15,7 @@ $lint = @(
 #   wait, so they can run beside the others. Two groups that both keep the processor busy cannot.
 # - Tests that measure a short time wait until everything else is done. Before that they would only
 #   measure how busy the PC is.
-$waits = 'office_found', 'office_pdf', 'office_safe', 'to_word'
+$waits = 'office_commands', 'office_found', 'office_pdf', 'office_safe', 'to_word'
 $timed = 'pdf_check', 'pdf_pictures', 'process', 'queue'
 $all = (Get-ChildItem "$root\crates\*\tests\*.rs", "$root\apps\desktop\src-tauri\tests\*.rs" -ErrorAction SilentlyContinue).BaseName | Sort-Object -Unique
 $pick = { param($tests) ($all | Where-Object { $_ -in $tests } | ForEach-Object { "--test $_" }) -join ' ' }
