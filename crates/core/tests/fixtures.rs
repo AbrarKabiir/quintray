@@ -36,12 +36,13 @@ fn holds(file: &str, needle: &[u8]) -> bool {
 
 #[test]
 fn the_engines_are_the_versions_quintray_was_tested_with() {
-    let engines = Engines::find();
+    let engines = common::engines();
     for (engine, version) in [
         (Engine::Ffmpeg, "9.1"),
         (Engine::Ffprobe, "9.1"),
         (Engine::ImageMagick, "7.1.2-39"),
         (Engine::Qpdf, "12.4.4"),
+        (Engine::Pdfium, "162.0.8244.0"),
         (Engine::Tesseract, "5.5.6.20261219"),
     ] {
         let found = engines.version(engine).unwrap_or_else(|error| {

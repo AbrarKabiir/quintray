@@ -15,15 +15,18 @@ pub enum Engine {
     Ffprobe,
     ImageMagick,
     Qpdf,
+    /// Our own small program with the library PDFium inside.
+    Pdfium,
     Tesseract,
 }
 
 impl Engine {
-    pub const ALL: [Engine; 5] = [
+    pub const ALL: [Engine; 6] = [
         Engine::Ffmpeg,
         Engine::Ffprobe,
         Engine::ImageMagick,
         Engine::Qpdf,
+        Engine::Pdfium,
         Engine::Tesseract,
     ];
 
@@ -34,6 +37,7 @@ impl Engine {
             Engine::Ffprobe => "ffprobe",
             Engine::ImageMagick => "ImageMagick",
             Engine::Qpdf => "qpdf",
+            Engine::Pdfium => "PDFium",
             Engine::Tesseract => "Tesseract",
         }
     }
@@ -44,6 +48,7 @@ impl Engine {
             Engine::Ffprobe => r"ffmpeg\ffprobe.exe",
             Engine::ImageMagick => r"imagemagick\magick.exe",
             Engine::Qpdf => r"qpdf\qpdf.exe",
+            Engine::Pdfium => r"pdfium\pdfium.dll",
             Engine::Tesseract => r"tesseract\tesseract.exe",
         }
     }
@@ -51,7 +56,7 @@ impl Engine {
     fn asks_version(self) -> &'static str {
         match self {
             Engine::Ffmpeg | Engine::Ffprobe | Engine::ImageMagick => "-version",
-            Engine::Qpdf | Engine::Tesseract => "--version",
+            Engine::Qpdf | Engine::Pdfium | Engine::Tesseract => "--version",
         }
     }
 }
@@ -90,6 +95,8 @@ impl Chip {
 #[derive(Debug, Clone)]
 pub struct Engines {
     folder: PathBuf,
+    /// Where `quintray-pages` is.
+    pages: PathBuf,
     scratch: PathBuf,
     chip: Arc<OnceLock<Option<Chip>>>,
     chip_hangs: Arc<AtomicBool>,
@@ -107,8 +114,10 @@ impl Engines {
     }
 
     pub fn at(folder: impl Into<PathBuf>) -> Self {
+        let beside_program = env::current_exe().unwrap_or_default();
         Engines {
             folder: folder.into(),
+            pages: beside_program.with_file_name("quintray-pages.exe"),
             scratch: env::temp_dir(),
             chip: Arc::default(),
             chip_hangs: Arc::default(),
@@ -144,6 +153,13 @@ impl Engines {
         self.chip_hangs.store(true, Ordering::Relaxed);
     }
 
+    /// Another program that answers for PDFium. For tests, whose own program is somewhere else.
+    #[must_use]
+    pub fn with_pages(mut self, program: impl Into<PathBuf>) -> Self {
+        self.pages = program.into();
+        self
+    }
+
     #[must_use]
     pub fn with_scratch(mut self, folder: impl Into<PathBuf>) -> Self {
         self.scratch = folder.into();
@@ -164,8 +180,12 @@ impl Engines {
 
     /// Every start of an engine begins here.
     pub fn run(&self, engine: Engine) -> Run {
-        let run = Run::new(self.path(engine));
+        let run = Run::new(match engine {
+            Engine::Pdfium => self.pages.clone(),
+            _ => self.path(engine),
+        });
         match engine {
+            Engine::Pdfium => run.env("QUINTRAY_PDFIUM", self.path(engine)),
             Engine::Ffmpeg | Engine::Ffprobe | Engine::Qpdf | Engine::Tesseract => run,
             // Our own rules, and no search for a graphics chip, which takes longer than most photos.
             Engine::ImageMagick => run

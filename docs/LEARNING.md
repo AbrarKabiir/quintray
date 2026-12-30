@@ -340,3 +340,12 @@ The queue could only do one thing: turn one file into another. Now it holds `Arc
 - `Task: Debug + Send + Sync` are promises about the promise: every task can be printed and may be used from several threads. Without `Send + Sync` the compiler would refuse to give it to a worker.
 - The test brings a task of its own that is ten lines long and copies three files. So the test is about the queue and not about PDFs.
 - An old database gets its new column with `ALTER TABLE ... DEFAULT 0`. The test writes a database word for word as version 0.1 did, and opens it three times. A change to stored data that is tried only on new data is not tested.
+
+## 4. A wall between our memory and a stranger's file
+
+Safe Rust promises that no pointer is wrong. PDFium is C++ and promises nothing. The place where the two meet is called FFI, *foreign function interface*, and there the promise of Rust ends. If a strange PDF makes PDFium write to a wrong address, the whole process is broken, and no `Result` comes back. So PDFium has a process of its own, and Windows is the wall. When it falls, Quintray sees an exit code and says "This file is damaged".
+
+- Likely question: "Why not `catch_unwind`?" It catches a *panic*, which is Rust stopping itself in an orderly way. A wrong memory access is not a panic. Windows ends the process on the spot.
+- The two programs talk in lines of JSON. Both sides use the same `enum Line` from the same crate, with `#[derive(Serialize, Deserialize)]`. If I change it, both change, and a wrong guess about the format cannot happen.
+- `temporary value dropped while borrowed` was the compiler's word for a real mistake of mine: `text.chars().iter()` made a list, borrowed from it, and threw the list away at the end of the line. In C++ this compiles and sometimes works. The cure is a name: `let letters = text.chars();` keeps the list alive.
+- How do you compare two pages? Not byte by byte, because the same page can be written in many ways. By what a person would notice: size, letters, look. My first version also compared the order of the letters and refused a page that was only turned.

@@ -1,7 +1,7 @@
 //! The few calls into Windows that the standard library does not offer. All `unsafe` code is here.
 #![allow(unsafe_code)]
 
-use std::ffi::OsString;
+use std::ffi::{OsString, c_void};
 use std::io;
 use std::os::windows::io::{AsRawHandle, BorrowedHandle};
 use std::path::{Component, Path, Prefix};
@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW, MOVEFILE_WRITE_THROUGH,
+    MoveFileExW, VS_FIXEDFILEINFO, VerQueryValueW,
 };
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -22,7 +23,7 @@ use windows::Win32::System::SystemInformation::{
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS,
 };
-use windows::core::HSTRING;
+use windows::core::{HSTRING, w};
 
 /// The `windows` crate wraps the number of an error in a larger one, which the standard library does
 /// not know. Unpacked, it can tell a full drive from a folder that is gone.
@@ -49,6 +50,38 @@ pub fn free_space(folder: &Path) -> io::Result<u64> {
     // SAFETY: the string ends with a zero, and `free` outlives the call.
     unsafe { GetDiskFreeSpaceExW(&folder, Some(&raw mut free), None, None) }.map_err(as_io)?;
     Ok(free)
+}
+
+/// The version that a program or a library carries, such as "162.0.8244.0".
+pub fn file_version(path: &Path) -> io::Result<String> {
+    let path = long(path)?;
+    // SAFETY: the string ends with a zero and lives until the call returns.
+    let size = unsafe { GetFileVersionInfoSizeW(&path, None) };
+    if size == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let mut data = vec![0_u8; size as usize];
+    // SAFETY: `data` has `size` bytes to write to.
+    unsafe { GetFileVersionInfoW(&path, None, size, data.as_mut_ptr().cast()) }.map_err(as_io)?;
+    let mut found: *mut c_void = std::ptr::null_mut();
+    let mut length = 0;
+    // SAFETY: `data` is what the call above has filled. Afterwards `found` points into it.
+    let there = unsafe {
+        VerQueryValueW(
+            data.as_ptr().cast(),
+            w!("\\"),
+            &raw mut found,
+            &raw mut length,
+        )
+    };
+    if !there.as_bool() || (length as usize) < size_of::<VS_FIXEDFILEINFO>() {
+        return Err(io::Error::other("no version inside"));
+    }
+    // SAFETY: Windows says that there are enough bytes for this struct, which is only numbers.
+    let info = unsafe { found.cast::<VS_FIXEDFILEINFO>().read_unaligned() };
+    let halves = |number: u32| format!("{}.{}", number >> 16, number & 0xffff);
+    let (high, low) = (info.dwFileVersionMS, info.dwFileVersionLS);
+    Ok(format!("{}.{}", halves(high), halves(low)))
 }
 
 /// Puts this process into a job object that ends every process in it when its last handle closes.

@@ -2,6 +2,7 @@
 
 pub mod arrivals;
 pub mod convert;
+pub mod documents;
 pub mod engines;
 pub mod formats;
 pub mod history;
@@ -10,6 +11,7 @@ mod media;
 mod media_check;
 pub mod media_plan;
 pub mod output;
+pub mod pdf;
 mod pictures;
 pub mod process;
 pub mod queue;

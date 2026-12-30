@@ -15,8 +15,16 @@ name = "fake-engine"
 path = "fake-engine/main.rs"
 test = false
 
+# Ours, and shipped: the only program that loads PDFium.
+[[bin]]
+name = "quintray-pages"
+path = "pages/main.rs"
+test = false
+
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "pnm", "tiff", "webp"] }
+# Without `thread_safe` it crashes at the first page (ADR 14).
+pdfium-render = { version = "0.9.8", default-features = false, features = ["image_latest", "pdfium_latest", "thread_safe"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true

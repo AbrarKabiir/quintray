@@ -31,7 +31,17 @@ pub fn fixture(name: &str) -> PathBuf {
 }
 
 pub fn engines() -> Engines {
-    Engines::find()
+    Engines::find().with_pages(env!("CARGO_BIN_EXE_quintray-pages"))
+}
+
+/// Runs qpdf directly, to change a PDF.
+pub fn qpdf(args: &[&str]) {
+    let said = Command::new(engines().path(Engine::Qpdf))
+        .args(args)
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&said.stderr);
+    assert!(said.status.success(), "{args:?}: {log}");
 }
 
 /// Runs ImageMagick directly, to make or to look at a picture.

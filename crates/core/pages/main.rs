@@ -1,0 +1,143 @@
+//! `quintray-pages`: the only program that lets PDFium touch a PDF.
+//!
+//! PDFium is a large library in C++, and a PDF can come from anywhere. If one makes it crash, only
+//! this small program ends, and Quintray says that the file is damaged (ADR 14). It reads a file and
+//! answers with one line of JSON for each thing it found, see `quintray_core::pdf::Line`.
+
+use std::ffi::OsString;
+use std::fs::File;
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::{env, error};
+
+use pdfium_render::prelude::*;
+use quintray_core::pdf::{About, Line, NO_LIBRARY, Page, library_version, sketch_of};
+
+/// The longer side of a page that is only drawn to be compared.
+const SMALL: i32 = 480;
+
+type Any<T> = Result<T, Box<dyn error::Error>>;
+
+fn main() -> ExitCode {
+    let args: Vec<OsString> = env::args_os().skip(1).collect();
+    let library = PathBuf::from(env::var_os("QUINTRAY_PDFIUM").unwrap_or_default());
+    let pdfium = match Pdfium::bind_to_library(&library) {
+        Ok(library) => Pdfium::new(library),
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::from(NO_LIBRARY);
+        }
+    };
+    let said = if args.first().is_some_and(|arg| arg == "--version") {
+        library_version(&library)
+            .map(|version| println!("{version}"))
+            .map_err(Into::into)
+    } else {
+        run(&pdfium, &args)
+    };
+    match said {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run(pdfium: &Pdfium, args: &[OsString]) -> Any<()> {
+    let words: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
+    let words: Vec<_> = words.iter().map(AsRef::as_ref).collect();
+    match words.as_slice() {
+        // `look sketch 0 <file>`: draw every page too, and look at all pages.
+        ["look", how, most, _] => look(pdfium, &args[3], *how == "sketch", most.parse()?),
+        _ => Err("unknown order".into()),
+    }
+}
+
+fn say(line: &Line) -> Any<()> {
+    let mut out = io::stdout().lock();
+    serde_json::to_writer(&mut out, line)?;
+    out.write_all(b"\n")?;
+    // Quintray shows the progress, so each line leaves at once.
+    out.flush()?;
+    Ok(())
+}
+
+fn look(pdfium: &Pdfium, path: &OsString, sketches: bool, most: usize) -> Any<()> {
+    let document = match open(pdfium, path) {
+        Ok(document) => document,
+        Err(line) => return say(&line),
+    };
+    let pages = document.pages().len();
+    say(&Line::About(About {
+        pages: pages.try_into()?,
+        signed: !document.signatures().is_empty(),
+        guarded: !matches!(
+            document.permissions().security_handler_revision(),
+            Ok(PdfSecurityHandlerRevision::Unprotected)
+        ),
+    }))?;
+    let most = if most == 0 { usize::MAX } else { most };
+    for number in (0..pages).take(most) {
+        let page = match document.pages().get(number) {
+            Ok(page) => page,
+            Err(error) => {
+                let what = format!("page {}: {error}", number + 1);
+                return say(&Line::Damaged(what));
+            }
+        };
+        say(&Line::Page(describe(&page, sketches)?))?;
+    }
+    Ok(())
+}
+
+/// The file is opened for reading only.
+fn open<'a>(pdfium: &'a Pdfium, path: &OsString) -> Result<PdfDocument<'a>, Line> {
+    let file = File::open(path).map_err(|error| Line::Damaged(error.to_string()))?;
+    pdfium
+        .load_pdf_from_reader(file, None)
+        .map_err(|error| match error {
+            PdfiumError::PdfiumLibraryInternalError(PdfiumInternalError::PasswordError) => {
+                Line::Locked
+            }
+            other => Line::Damaged(other.to_string()),
+        })
+}
+
+fn describe(page: &PdfPage, sketched: bool) -> Any<Page> {
+    let (width, height) = (page.width().value, page.height().value);
+    // Not `all()`: it looks for text in the page as it is stored, and finds none on a turned one.
+    let letters = page.text()?;
+    let letters = letters.chars();
+    let text = letters.iter().filter_map(|c| c.unicode_char()).collect();
+    let whole = (width * height).max(1.0);
+    let mut pictures = 0;
+    let mut covered: f32 = 0.0;
+    for object in page.objects().iter() {
+        if object.as_image_object().is_some() {
+            pictures += 1;
+            if let Ok(place) = object.bounds() {
+                covered = covered.max(place.width().value * place.height().value / whole);
+            }
+        }
+    }
+    Ok(Page {
+        width,
+        height,
+        turn: page.rotation().map_or(0, |turn| turn.as_degrees() as u16),
+        text,
+        pictures,
+        covered: covered.min(1.0),
+        sketch: if sketched { sketch(page)? } else { Vec::new() },
+    })
+}
+
+/// The page drawn small. A new page is compared by it.
+fn sketch(page: &PdfPage) -> Any<Vec<u8>> {
+    let config = PdfRenderConfig::new()
+        .set_target_width(SMALL)
+        .set_maximum_height(SMALL * 2);
+    let drawn = page.render_with_config(&config)?.as_image()?;
+    Ok(sketch_of(&drawn.into_rgb8()))
+}

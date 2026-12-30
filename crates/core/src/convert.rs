@@ -102,6 +102,10 @@ pub enum Problem {
     Damaged(String),
     #[error("This file is locked against copying, like a rented film.")]
     Locked,
+    #[error("This PDF needs a password. Save a copy without one, and bring that.")]
+    Password,
+    #[error("The owner of this PDF does not allow that.")]
+    Forbidden,
     #[error("This video has no sound.")]
     NoSound,
     #[error("There is no moving picture in this file.")]
@@ -152,6 +156,8 @@ impl Problem {
             | Problem::Folder
             | Problem::CannotBecome { .. }
             | Problem::Locked
+            | Problem::Password
+            | Problem::Forbidden
             | Problem::NoSound
             | Problem::NoPicture
             | Problem::Unsupported(_)
