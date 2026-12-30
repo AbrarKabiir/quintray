@@ -289,3 +289,13 @@ A conversion that compiles can still lose something. When the output folder was 
 - `Mutex::try_lock` answers at once instead of waiting. A double click on "Choose files" had opened two dialogs. Now the second call finds the lock taken and leaves. The guard is named `_only_one`, because a plain `_` would drop it immediately and lock nothing.
 - `Cell` changes a value through a shared reference, without a lock, in one thread. The crash handler must be a `Fn`, which may not change what it has captured, and still it has to remember when the last crash was.
 - A crash is a state like any other. The page runs in a process of its own, so the program survives it, loads the page again and says what happened. If it crashes twice in ten seconds, loading again would go on for ever, so the program stops its work, says so and ends.
+
+## 26. Focus, and testing without a mouse
+
+Exactly one element of a page has the focus, and the keyboard talks to that one. When React removes it, for example because a row is gone, the browser gives the focus to `body`. The next Tab then starts at the top of the page. For somebody who does not use a mouse, that is like the pointer jumping into a corner after each click. `useKeepFocus` notices it and moves the focus to the nearest control that is left.
+
+- `document.activeElement` tells where the focus is. The test reads it after every change and asks for the ring around it too. A focus that nobody can see is lost as well.
+- In the menu, Tab stops at each room and the arrow keys work as well. Many toolbars stop once for the whole group: only one button has `tabIndex={0}` and the others `-1`, which is called a roving tabindex. For five buttons the simple way is easier to understand, and nothing is hidden from Tab.
+- Likely question: "What is the difference between `:focus` and `:focus-visible`?" `:focus` is also true after a mouse click. `:focus-visible` is true when the browser thinks that the ring helps, which means mostly after a key.
+- `prefers-reduced-motion` is a setting of Windows that a page can read in CSS and in JavaScript. It can change while the app is open. So the code listens to it and does not only ask at the start.
+- My first version of the test failed, and the app was right: nobody had pressed Tab yet, so there was no focus to lose. A failing test is a question, not a verdict.

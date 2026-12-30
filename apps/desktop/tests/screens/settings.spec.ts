@@ -18,6 +18,15 @@ for (const season of ['winter', 'summer']) {
   });
 }
 
+for (const season of ['winter', 'summer']) {
+  test(`the lower end of the settings in ${season} looks as it did`, async ({ page }) => {
+    await page.setViewportSize(SIZES.small);
+    await settings(page, `season=${season}`);
+    await page.locator('.panel .scroll').evaluate((it) => it.scrollTo(0, it.scrollHeight));
+    await look(page, `settings-end-${season}`);
+  });
+}
+
 test('settings with a folder in the smallest window look as they did', async ({ page }) => {
   await page.setViewportSize(SIZES.small);
   await settings(page, 'folder=D:\\A folder with quite a long name\\New files');
