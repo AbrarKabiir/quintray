@@ -66,11 +66,10 @@ fn traces() -> BTreeSet<String> {
             };
             let values = key.enum_values_os_string().flatten();
             all.extend(values.map(|(name, _)| format!("{app:?} {part} {name:?}")));
-            all.extend(
-                key.enum_keys()
-                    .flatten()
-                    .map(|name| format!("{app:?} {part} {name}")),
-            );
+            all.extend(key.enum_keys().flatten().map(|name| {
+                let notes = key.open_subkey(&name).map(|k| k.enum_values().count());
+                format!("{app:?} {part} {name} with {} notes", notes.unwrap_or(0))
+            }));
         }
     }
     let data = PathBuf::from(env::var_os("APPDATA").unwrap());

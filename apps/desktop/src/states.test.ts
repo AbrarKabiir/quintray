@@ -15,6 +15,12 @@ const SHOWN: Record<string, Record<string, string>> = {
     'some failed with a next step': 'convert-some-failed',
     'all ready': 'convert-all-ready',
   },
+  'Documents: To Word': {
+    'Pick a file': 'papers-one-pdf',
+    working: 'papers-word-at-work',
+    'report of what was kept': 'to-word-report',
+    'pages to check': 'to-word-check',
+  },
   'Documents: Join': {
     'Order the files': 'papers-order',
     'joined and checked': 'papers-joined',
@@ -38,7 +44,7 @@ const SHOWN: Record<string, Record<string, string>> = {
 };
 
 /** These come later. */
-const LATER = ['Documents: To Word', 'Documents: Read a scan', 'Share', 'Find', 'Study'];
+const LATER = ['Documents: Read a scan', 'Share', 'Find', 'Study'];
 
 const table = design
   .split('## Every screen')[1]

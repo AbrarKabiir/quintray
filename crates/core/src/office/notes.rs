@@ -7,6 +7,8 @@ use std::env;
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
@@ -65,12 +67,25 @@ fn remove_documents(key: &str, is_ours: impl Fn(&[u8]) -> bool) -> std::io::Resu
     let documents: Vec<String> = key.enum_keys().flatten().collect();
     for document in documents {
         let notes = key.open_subkey(&document)?;
-        let mut values = notes.enum_values_os_string().flatten();
-        if values.any(|(_, note)| is_ours(&note.bytes)) {
+        let values = || notes.enum_values_os_string().flatten();
+        if values().any(|(_, note)| is_ours(&note.bytes)) || stays_empty(&values) {
             key.delete_subkey_all(&document)?;
         }
     }
     Ok(())
+}
+
+/// Office makes the key and fills it a moment later. One that was ended in between leaves an empty key
+/// that names nobody. A person's own Office may be in that moment just now, so it gets some time.
+fn stays_empty<V>(values: &impl Fn() -> V) -> bool
+where
+    V: Iterator,
+{
+    let is_empty = || values().next().is_none();
+    is_empty() && {
+        thread::sleep(Duration::from_millis(300));
+        is_empty()
+    }
 }
 
 /// Every note has four bytes of its own first, and then the number of the process that wrote it.
@@ -128,6 +143,30 @@ mod tests {
         }
         assert!(!names(&text, OsStr::new("quintray-office-other")));
         assert!(!names(&[], ours));
+    }
+
+    /// Word makes the key first and fills it a moment later. When it is ended in between, the key
+    /// names nobody.
+    #[test]
+    fn a_note_that_was_only_begun_is_removed_and_others_stay() {
+        let root = RegKey::predef(HKEY_CURRENT_USER);
+        let place = format!(r"Software\quintray-test-{}", std::process::id());
+        let (key, _) = root.create_subkey(&place).unwrap();
+        for (name, note) in [
+            ("begun", None),
+            ("ours", Some("ours")),
+            ("theirs", Some("letter")),
+        ] {
+            let (document, _) = key.create_subkey(name).unwrap();
+            if let Some(note) = note {
+                document.set_value("note", &note).unwrap();
+            }
+        }
+        let done = remove_documents(&place, |note| names(note, OsStr::new("ours")));
+        let left: Vec<_> = key.enum_keys().flatten().collect();
+        root.delete_subkey_all(&place).unwrap();
+        done.unwrap();
+        assert_eq!(left, ["theirs"]);
     }
 
     #[test]

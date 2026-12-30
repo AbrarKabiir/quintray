@@ -2,12 +2,15 @@ import { FileName } from '../convert/FileName';
 import { works } from '../jobs';
 import { lastPart } from '../words';
 import { hasShare, jobName, jobText, nextButton, type PaperJob, type Sheet } from './papers';
+import { checkThem, reportOf } from './report';
 import { SheetTile } from './SheetTile';
 import type { Papers } from './usePapers';
 
 interface Props {
   job: PaperJob;
   papers: Papers;
+  /** Then there is room for its whole report under it. */
+  alone: boolean;
   onEngine: () => void;
 }
 
@@ -20,18 +23,28 @@ function kindOf({ state, wanted, of }: PaperJob): Sheet['is'] | 'text' {
   return wanted === 'pictures' ? 'photo' : 'pdf';
 }
 
-export function JobRow({ job, papers, onEngine }: Props) {
+export function JobRow({ job, papers, alone, onEngine }: Props) {
   const { state, stopping } = job;
   const name = jobName(job);
+  const report = reportOf(job);
   const running = works(job) && state.is !== 'queued';
   return (
     <li className={state.is}>
       <SheetTile is={kindOf(job)} name={kindOf(job) === 'photo' ? 'x.jpg' : name} />
       <div>
         <FileName name={name} />
-        <small>{jobText(job)}</small>
+        <small>{report && alone ? 'Compared with the PDF.' : jobText(job)}</small>
       </div>
       <Action {...{ job, papers, onEngine, name }} />
+      {report && !alone && report.lookAt.length > 0 && (
+        <button
+          type="button"
+          className="link look-at"
+          onClick={() => papers.does.check({ job: job.key, at: 0 })}
+        >
+          {checkThem(report)}
+        </button>
+      )}
       {running && !stopping && hasShare(job) && (
         <Bar name={name} share={state.is === 'running' ? state.share : 1} />
       )}
@@ -45,7 +58,7 @@ export function JobRow({ job, papers, onEngine }: Props) {
   );
 }
 
-function Action({ job, papers, onEngine, name }: Props & { name: string }) {
+function Action({ job, papers, onEngine, name }: Omit<Props, 'alone'> & { name: string }) {
   const { key, state, stopping, of } = job;
   const { does } = papers;
   if (state.is === 'done') {

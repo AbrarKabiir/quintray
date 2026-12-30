@@ -476,3 +476,12 @@ Each act on the pages (turn, move, leave out) takes the old list and returns a n
 - The list rolls by time and not by frames: pixels = speed × milliseconds since the last frame. With a fixed step per frame it would be twice as fast on a 120 Hz screen.
 - `content-visibility: auto` lets the browser skip pages out of sight, and an `IntersectionObserver` asks for the pictures of those that come near, 12 at a time.
 - Everything that the mouse can do also works with keys: Alt and an arrow move the chosen pages, and a hidden line says the new place aloud.
+
+## 18. A result that carries its own doubts
+
+After "To Word" the job is done, and still something may be missing. So "done" is more than a yes. In Rust the success is `Ok(Done { path, proof, notes, report, .. })`, and the report says what was counted on both sides and which pages to look at.
+
+- Likely question: "When do you use `Result`, and when a field in the success value?" An `Err` means that there is no usable file. Nothing is saved, and the caller has to deal with it, because the compiler warns about a `Result` that is not used. A Word file with 98% of its words is usable, so it is an `Ok` with a warning inside. If it were an `Err`, the person would lose the file. If the warning were only in a log, nobody would see it.
+- `..Done::default()` fills all fields that I do not name. When the report was added, the other nine kinds of work did not have to change.
+- Rounding can lie. 9,999 of 10,000 words round to 100%, and then nobody would look for the missing one. So 100% is said only when nothing is missing, and a test holds that.
+- The picture of a page is drawn while the person may already be on the next page. The answer that comes too late has to be thrown away. That is what `isOver` in the clean-up function of `useEffect` is for.

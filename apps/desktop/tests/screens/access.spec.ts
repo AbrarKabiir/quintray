@@ -85,6 +85,17 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
     await page.getByRole('button', { name: 'Turn it into Word' }).click();
   },
+  'a report': async (page) => {
+    await SCREENS['a question about Word']?.(page);
+    await page.getByRole('button', { name: 'Yes, use it' }).click();
+    await page.evaluate(() => window.standIn.finish());
+    await expect(page.locator('.report')).toBeVisible();
+  },
+  'a page to check': async (page) => {
+    await SCREENS['a report']?.(page);
+    await page.locator('.main').click();
+    await expect(page.locator('.proof-page img')).toBeVisible();
+  },
   'dark room': async (page) => {
     await open(page);
     await go(page, 'Study');

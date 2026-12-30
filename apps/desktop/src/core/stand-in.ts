@@ -60,6 +60,7 @@ const calls: [string, ...unknown[]][] = [];
 /** The path of the first file of each job. */
 const jobs = new Map<number, string>();
 const stopped = new Set<number>();
+let last: PaperWish[] = [];
 const listeners = new Set<(news: JobNews[]) => void>();
 let gone = (asked.get('missing')?.split(',') ?? []) as EngineId[];
 let tellDrag: (drag: Drag) => void = () => {};
@@ -214,6 +215,7 @@ export const core: Core = {
     calls.push(['work', wishes]);
     if (asked.has('broken')) throw new Error('the core is not there');
     for (const { job, paths } of wishes) jobs.set(job, paths[0] ?? '');
+    last = wishes;
     if (!byHand) void pretendPapers(wishes);
   },
   glance: async (path) => glance(path),
@@ -308,6 +310,10 @@ const hand = {
   /** The same as `drop`, from the folder for documents. */
   dropPapers: (...names: string[]) =>
     tellDrag({ is: 'dropped', paths: names.map((name) => DESK + name) }),
+  /** The last work of the office ends well. */
+  finish: () => {
+    for (const wish of last) say(wish.job, pretended(wish));
+  },
   /** News about the newest job for the file with this name. */
   say: (name: string, state: JobState) => {
     const job = [...jobs].findLast(([, path]) => path.endsWith(`\\${name}`))?.[0];

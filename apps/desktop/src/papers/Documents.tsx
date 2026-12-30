@@ -2,11 +2,14 @@ import { Panel } from '../panel/Panel';
 import { useSettling } from '../panel/useSettling';
 import type { Season } from '../scene/seasons';
 import { AskOffice } from './AskOffice';
+import { CheckPage } from './CheckPage';
 import { JobRow } from './JobRow';
 import { Offers } from './Offers';
 import { Options } from './Options';
 import { PageGrid } from './PageGrid';
 import { headline, lacks, mainAction, notYet, phase, promise, story } from './papers';
+import { ReportRows } from './ReportRows';
+import { checkThem, reportOf } from './report';
 import { inOrder, SheetRow } from './SheetRow';
 import { useDragSort } from './useDragSort';
 import type { Papers } from './usePapers';
@@ -26,7 +29,14 @@ export function Documents({ papers, looking, season, folder, onEngine }: Props) 
   const pdf = sheets.find(({ is }) => is === 'pdf');
   if (papers.asking) return <AskOffice names={papers.asking.names} papers={papers} />;
 
+  const { checking } = papers;
+  const checked = jobs.find(({ key }) => key === checking?.job);
+  if (checking && checked) return <CheckPage job={checked} at={checking.at} papers={papers} />;
+
   const now = phase(sheets, jobs);
+  // One Word file has room for its whole report.
+  const [only] = jobs.length === 1 ? jobs : [];
+  const report = only && reportOf(only);
   const title = headline(sheets, jobs);
   const sorts = inOrder(wanted) && sheets.length > 1;
   const missing = now === 'ready' ? lacks(wanted, sheets, office) : '';
@@ -84,10 +94,11 @@ export function Documents({ papers, looking, season, folder, onEngine }: Props) 
       {(now === 'busy' || now === 'done') && (
         <ul className="rows">
           {jobs.map((job) => (
-            <JobRow key={job.key} job={job} papers={papers} onEngine={onEngine} />
+            <JobRow key={job.key} {...{ job, papers, onEngine }} alone={jobs.length === 1} />
           ))}
         </ul>
       )}
+      {report && <ReportRows report={report} />}
       {papers.note && <p className="left-out">{papers.note}</p>}
       {now === 'ready' && (
         <button type="button" className="link more" onClick={() => does.chooseFiles()}>
@@ -109,13 +120,18 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
   const now = phase(sheets, jobs);
   const settling = useSettling(now === 'done');
   const waits = now === 'ready' && !missing ? notYet(desk) : '';
+  const [only] = jobs.length === 1 ? jobs : [];
+  const report = now === 'done' && only ? reportOf(only) : null;
+  const check = report && report.lookAt.length > 0 ? checkThem(report) : '';
+  const isSeen = only && papers.seen.includes(only.key);
+  const look = () => only && does.check({ job: only.key, at: 0 });
   const stopping = now === 'busy' && jobs.every(({ stopping }) => stopping);
 
   const label = {
     empty: 'Choose files',
     ready: missing ? 'Look again' : mainAction(desk),
     busy: stopping ? 'Stopping' : jobs.length === 1 ? 'Stop' : 'Stop all',
-    done: 'Do something else',
+    done: (!isSeen && check) || 'Do something else',
   }[now];
   const press = (event: React.MouseEvent) => {
     // The second half of a double click was meant for what the button said before.
@@ -124,6 +140,7 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
     else if (missing) papers.lookAround();
     else if (now === 'ready') papers.start();
     else if (now === 'busy') does.stopAll();
+    else if (check && !isSeen) look();
     else does.back();
   };
   return (
@@ -142,6 +159,11 @@ function Buttons({ papers, missing }: { papers: Papers; missing: string }) {
       >
         {label}
       </button>
+      {check && (
+        <button type="button" className="link" onClick={isSeen ? look : does.back}>
+          {isSeen ? check : 'Do something else'}
+        </button>
+      )}
     </div>
   );
 }

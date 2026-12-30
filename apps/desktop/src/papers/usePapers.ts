@@ -66,6 +66,9 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
   const { onOpen, onFolder, onMicrosoft } = on;
   const [state, setState] = useState(NOTHING);
   const [said, setSaid] = useState('');
+  /** The page of a report that is looked at. */
+  const [checking, setChecking] = useState<{ job: number; at: number } | null>(null);
+  const [seen, setSeen] = useState<readonly number[]>([]);
   const [office, setOffice] = useState<OfficeFound | null>(null);
   const [languages, setLanguages] = useState<readonly Language[]>([]);
   /** The programs of Microsoft that wait for a yes, and what happens after it. */
@@ -123,6 +126,7 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
     (found: FoundFile[]) => {
       onOpen();
       setAsking(null);
+      setChecking(null);
       const { sheets, jobs } = now.current;
       // What has ended goes into the history. New papers start a new desk.
       const ended = phase(sheets, jobs) === 'done';
@@ -266,13 +270,31 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
             : job,
         ),
       }),
+    check: setChecking,
+    /** Everything that the report names has been seen. */
+    seen: (job: number) => {
+      setChecking(null);
+      setSeen((before) => [...before, job]);
+    },
     stop: (key: number) => stopThose((job) => job.key === key),
     stopAll: () => stopThose(() => true),
     show: core.show,
   };
 
   return {
-    ...{ ...state, wanted, desk, offers: all, places, said, office, languages, asking },
+    ...{
+      ...state,
+      wanted,
+      desk,
+      offers: all,
+      places,
+      said,
+      office,
+      languages,
+      asking,
+      checking,
+      seen,
+    },
     ...{ take, does, start, answer, tryAgain, saveElsewhere, lookAround },
     ...{ core, say: setSaid },
     showLanguages: core.showLanguages,

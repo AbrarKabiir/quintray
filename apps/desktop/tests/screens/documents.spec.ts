@@ -77,6 +77,15 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
     await core(page).say(REPORT, { is: 'running', share: 0.43 });
     await expect(title(page)).toHaveText('Making them smaller');
   },
+  'word-at-work': async (page) => {
+    await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
+    await main(page).click();
+    await page.getByRole('button', { name: 'Yes, use it' }).click();
+    await core(page).say(REPORT, { is: 'running', share: 0 });
+    await expect(row(page, REPORT)).toContainText('Word is at work. It cannot say how far it is.');
+    // A bar that does not move would be a lie.
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+  },
   joined: async (page) => {
     await bring(page, ...THREE);
     await main(page).click();
@@ -94,17 +103,6 @@ for (const season of ['winter', 'summer']) {
     });
   }
 }
-
-test('Word at work looks as it did', async ({ page }) => {
-  await open(page, 'microsoft=yes');
-  await bring(page, REPORT);
-  await main(page).click();
-  await core(page).say(REPORT, { is: 'running', share: 0 });
-  await expect(row(page, REPORT)).toContainText('Word is at work. It cannot say how far it is.');
-  // A bar that does not move would be a lie.
-  await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await look(page, 'papers-word-at-work');
-});
 
 test('splitting looks as it did', async ({ page }) => {
   await open(page);
