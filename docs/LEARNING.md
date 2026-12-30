@@ -518,3 +518,14 @@ The second one is a good Rust question: "How do you put a time limit on a call t
 - `move` gives `text` and `done` to the thread. It has to own them, because the function may have returned long before the thread ends. Without `move` the compiler refuses.
 - When nobody listens any more, `done.send(..)` returns an error and does not panic. Here that is no mistake, and `let _ =` says so.
 - The thread itself cannot be stopped from outside. Rust has no "kill thread", because the thread could hold a lock or half-written data. For an engine I use a process, because a process can be ended safely.
+
+## 22. A ruler can be wrong too
+
+The first run said that a book of 900 pages needs four seconds and 730 MB. Neither was true. Playwright's `expect` describes the whole page when its first look finds nothing, and with 900 pages that description was all I measured. Now the page itself waits for its picture: 0.2 seconds. The other way round, a longest pause of "0 ms" looked too good. So I made a pause of 120 ms on purpose, and the ruler said 120.
+
+One failure was real: on a large screen the window took more memory than it may. The limit stayed, and the program changed (ADR 10).
+
+- Likely question: "Rust has no garbage collector. When is memory freed?" When its owner goes out of scope. The compiler puts the call to `drop` there, so the moment is known when the program is built. That is why Quintray itself stays at 5 MB. The page is JavaScript, and there a collector decides when. After rolling through the book the memory falls from 630 to 370 MB, but only half a minute later.
+- `Vec::with_capacity(n)` asks for the memory once. A `Vec` that grows doubles its room again and again, and copies everything each time. For a drawn page of 8 million bytes that matters. For ten names it does not.
+- `Box<dyn Task>` is one owner, `Arc<T>` is many: the last one frees it. Two `Arc`s that point at each other never reach zero. Such a leak is allowed in safe Rust, and `Weak` is the way out.
+- Always compare with a run that does nothing. "With the scene 5.64 s, without 5.54 s" says something. "5.64 s" alone does not.

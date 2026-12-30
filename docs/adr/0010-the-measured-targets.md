@@ -33,4 +33,6 @@ Measured on 30 December 2026 on a release build. Two targets of the spec did not
 
   The first version of this page said 450 MB for the largest screen. That was wrong: a test for it measured 528 MB. So the two layers of snow now have no more points than a full HD screen, and are stretched on a larger one. Snow is soft, and nobody sees it. The limit stayed where it was.
 
+  In 0.2 it was too much again: 490 to 510 MB, and once 735 MB. The largest part is the house, because the graphics chip keeps every point of it four times for smooth edges. On screens larger than full HD it is now drawn with a fifth fewer points in each direction. That is 424 to 430 MB in six runs. In a picture of 2560 x 1440 the house looks the same. The other way was to give up the smooth edges, and that would show on every roof line.
+
 **Not measured.** A start right after Windows has started, which is slower, because nothing is in memory yet.

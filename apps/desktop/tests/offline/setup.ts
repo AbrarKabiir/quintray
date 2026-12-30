@@ -13,6 +13,9 @@ export const NOBODY = '192.0.2.1';
 const ACCEPTED =
   /^msedgewebview2\.exe of quintray-desktop\.exe TCP \S+ port 443 for sign-in at substrate\.office\.com$/;
 
+/** Microsoft Office does what it wants, and a person is asked before Quintray uses it (ADR 17). */
+const OFFICE = /^(winword|excel|powerpnt)\.exe /;
+
 /** Looks on while all other tests run. What it finds at the end makes the whole run fail. */
 export default async function setup(): Promise<() => Promise<void>> {
   const folder = mkdtempSync(path.join(tmpdir(), 'quintray-net-'));
@@ -45,13 +48,17 @@ export default async function setup(): Promise<() => Promise<void>> {
     const blind = logs.filter(({ inside }) => !inside.some((to) => to.includes('ipc.localhost')));
     if (blind.length > 0) throw new Error(`${blind.length} logs do not show the page itself`);
 
+    const office = connections.filter((line) => OFFICE.test(line));
     const accepted = connections.filter((line) => ACCEPTED.test(line));
     const outside = new Set([
-      ...connections.filter((line) => line !== expected && !accepted.includes(line)),
+      ...connections.filter(
+        (line) => line !== expected && !accepted.includes(line) && !office.includes(line),
+      ),
       ...logs.flatMap((log) => log.outside),
     ]);
     console.log(`\n  ${logs.length} windows were watched, ${outside.size} ways out were tried`);
     console.log(`  WebView2's own sign-in connected ${accepted.length} times`);
+    console.log(`  Microsoft Office connected by itself ${office.length} times`);
     if (outside.size > 0) throw new Error(`Quintray wanted out:\n  ${[...outside].join('\n  ')}`);
   };
 }

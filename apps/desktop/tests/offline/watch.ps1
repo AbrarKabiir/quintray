@@ -28,7 +28,10 @@ public static class Watch {
     }
     const int V4 = 2, V6 = 23, AllTcp = 5, AllUdp = 1;
 
-    static bool IsEngine(string name) { return name == "ffmpeg.exe" || name == "ffprobe.exe" || name == "magick.exe"; }
+    static readonly HashSet<string> Engines = new HashSet<string> { "ffmpeg.exe", "ffprobe.exe", "magick.exe", "qpdf.exe", "tesseract.exe" };
+    // Windows starts these for Quintray, so nobody can see from whom an order came. They are named, and
+    // `setup.ts` decides (ADR 17).
+    static readonly HashSet<string> Office = new HashSet<string> { "winword.exe", "excel.exe", "powerpnt.exe" };
 
     // A process and those that started it, if it is one of ours: an engine, or something that
     // Quintray has started. For all others it is null.
@@ -42,7 +45,7 @@ public static class Watch {
         for (Entry it; chain.Count < 9 && all.TryGetValue(id, out it); id = it.parent) {
             var name = it.name.ToLowerInvariant();
             chain.Add(name);
-            if (name.StartsWith("quintray") || (chain.Count == 1 && IsEngine(name))) return string.Join(" of ", chain);
+            if (name.StartsWith("quintray") || (chain.Count == 1 && (Engines.Contains(name) || Office.Contains(name)))) return string.Join(" of ", chain);
         }
         return null;
     }

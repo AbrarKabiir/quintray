@@ -7,7 +7,7 @@ export default defineConfig({
   outputDir: './test-results/offline',
   globalSetup: './tests/offline/setup.ts',
   // Microsoft Office goes online by itself (ADR 17). `npm run watch-office` looks at it apart.
-  grepInvert: /@office/,
+  ...(process.env.QUINTRAY_WATCH_OFFICE ? { grep: /@office/ } : { grepInvert: /@office/ }),
   workers: 1,
   timeout: 60_000,
   reporter: [['list']],

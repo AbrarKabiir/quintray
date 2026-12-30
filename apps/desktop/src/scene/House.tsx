@@ -12,6 +12,7 @@ import {
   type PointLight,
   Vector3,
 } from 'three';
+import { useLargeScreen } from '../shell/useMedia';
 import { stats } from '../stats';
 import { type BeltFile, type Placed, placeOnBelt } from './belt';
 import type { DeskState } from './desk';
@@ -22,7 +23,7 @@ import { houseSprings, LAMP_RESTING } from './motion';
 import { ground, summer, winter } from './outside';
 import { facePaint, Paint, showPicture } from './paint';
 import { BELT_SPACES, cardFace, DIAL, dialFace, ROOM_SHAPES } from './parts';
-import { FrameWatch, startingSharpness, stepDown } from './quality';
+import { FrameWatch, onLargeScreen, startingSharpness, stepDown } from './quality';
 import { card, GEARS, gear } from './rooms/convert';
 import { NO_DESK, OfficeDesk } from './rooms/OfficeDesk';
 import { type Season, TOOLS, type Tool } from './seasons';
@@ -74,6 +75,7 @@ const BELT_TOP = 0.551;
 export function House(props: HouseProps) {
   const drag = useRef<{ x: number; angle: number; moved: number } | null>(null);
   const [sharpness, setSharpness] = useState(() => startingSharpness(window.devicePixelRatio));
+  const isLarge = useLargeScreen();
   const [model] = useState(() => makeModel(props.season, props.tool));
   const { angle, pointerX, pointerY } = model.springs;
 
@@ -107,7 +109,7 @@ export function House(props: HouseProps) {
     >
       <Canvas
         frameloop="demand"
-        dpr={sharpness}
+        dpr={isLarge ? onLargeScreen(sharpness) : sharpness}
         shadows={{ type: PCFSoftShadowMap }}
         gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
         camera={{ fov: LENS, near: 0.1, far: 60 }}

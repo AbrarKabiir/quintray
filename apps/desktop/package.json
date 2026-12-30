@@ -13,6 +13,7 @@
     "still": "node scripts/still-house.mjs",
     "test:app": "node scripts/window.mjs app",
     "test:offline": "node scripts/window.mjs offline",
+    "watch-office": "node scripts/window.mjs office",
     "measure": "node scripts/window.mjs measure",
     "release": "node scripts/release.mjs",
     "release:check": "node scripts/release.mjs check",

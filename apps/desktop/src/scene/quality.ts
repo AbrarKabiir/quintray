@@ -12,6 +12,13 @@ const PAUSE = 0.25; // seconds. A gap this long is a pause or a first frame, not
 export const startingSharpness = (screen: number) => Math.min(screen, SHARPEST);
 export const stepDown = (sharpness: number) => Math.max(SOFTEST, sharpness - STEP);
 
+/**
+ * For smooth edges the graphics chip keeps every point of the house four times. On a screen of
+ * 2560 x 1440 that is 120 MB. With a fifth fewer points in each direction it is a third less, and the
+ * house looks the same there (ADR 10).
+ */
+export const onLargeScreen = (sharpness: number) => Math.max(SOFTEST, sharpness * 0.8);
+
 /** Watches the time between frames of one movement and says when the picture should get softer. */
 export class FrameWatch {
   private frames = 0;

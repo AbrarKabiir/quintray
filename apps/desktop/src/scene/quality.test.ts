@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FrameWatch, SHARPEST, startingSharpness, stepDown } from './quality';
+import { FrameWatch, onLargeScreen, SHARPEST, startingSharpness, stepDown } from './quality';
 
 const run = (watch: FrameWatch, frames: number, fps: number) => {
   let steps = 0;
@@ -18,6 +18,12 @@ describe('sharpness follows speed', () => {
     expect(stepDown(1.5)).toBe(1.25);
     expect(stepDown(1)).toBe(0.75);
     expect(stepDown(0.75)).toBe(0.75);
+  });
+
+  it('is a fifth lower on a large screen, but never below 0.75', () => {
+    expect(onLargeScreen(1)).toBeCloseTo(0.8);
+    expect(onLargeScreen(1.5)).toBeCloseTo(1.2);
+    expect(onLargeScreen(0.75)).toBe(0.75);
   });
 
   it('leaves a smooth house alone', () => {
