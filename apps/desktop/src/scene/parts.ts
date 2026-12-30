@@ -1,8 +1,9 @@
 import { type BufferGeometry, CircleGeometry, PlaneGeometry } from 'three';
+import { DESK_SPACES } from './desk';
 import { Kit, type Triple } from './kit';
 import { ground, summer, winter } from './outside';
 import { CARD, card, convertRoom, GEARS, gear } from './rooms/convert';
-import { documentsRoom } from './rooms/documents';
+import { clip, deskSheet, deskSheetFace, documentsRoom, lid, light } from './rooms/documents';
 import { findRoom } from './rooms/find';
 import { shareRoom } from './rooms/share';
 import { studyRoom } from './rooms/study';
@@ -53,5 +54,10 @@ export function partsOfTheHouse(): Part[] {
     part('dial', plain(dialFace()), false),
     part('card', card(), true, BELT_SPACES),
     part('card face', plain(cardFace()), false, BELT_SPACES),
+    part('sheet', deskSheet(), true, DESK_SPACES),
+    part('sheet face', plain(deskSheetFace()), false, DESK_SPACES),
+    part('clip', clip()),
+    part('lid', lid()),
+    part('light of the scanner', plain(light()), false),
   ];
 }

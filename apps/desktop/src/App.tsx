@@ -15,6 +15,7 @@ import { DarkRoom } from './panel/DarkRoom';
 import { Frame } from './panel/Frame';
 import { focusMain } from './panel/useKeepFocus';
 import { Documents } from './papers/Documents';
+import { useDesk } from './papers/onDesk';
 import { usePapers } from './papers/usePapers';
 import type { Chimney } from './scene/House';
 import { SafeHouse } from './scene/SafeHouse';
@@ -111,6 +112,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
   };
   const still = useStill();
   const files = useBelt(convert.rows, convert.busy, still);
+  const desk = useDesk(papers);
   // What is moving in this moment arrives at once.
   useEffect(() => {
     if (still) for (const animation of document.getAnimations()) animation.finish();
@@ -177,6 +179,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
               season={season}
               built={BUILT}
               files={files}
+              desk={desk}
               busy={busy}
               still={still}
               panel={panel}

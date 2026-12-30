@@ -1,3 +1,4 @@
+import { DESK_SPACES } from './desk';
 import { BELT_SPACES } from './parts';
 import { TOOLS, type Tool } from './seasons';
 import { type Spring, Springs } from './springs';
@@ -20,10 +21,28 @@ export interface CardSprings {
   size: Spring;
 }
 
+/** A sheet on the desk of the office. */
+export interface PaperSprings {
+  x: Spring;
+  y: Spring;
+  z: Spring;
+  turn: Spring;
+  lean: Spring;
+  /** 0 when its space is empty. */
+  size: Spring;
+}
+
 export interface HouseSprings {
   springs: Springs;
   rooms: Record<Tool, RoomSprings>;
   cards: CardSprings[];
+  papers: PaperSprings[];
+  /** 1 while a clip holds the papers. */
+  clip: Spring;
+  /** How far the scanner is open, in radians. */
+  lid: Spring;
+  /** The light of the scanner, from one side to the other. */
+  beam: Spring;
   /** The gears and the arrows on the machine. */
   turn: Spring;
   /** The angle of the whole house. */
@@ -44,6 +63,9 @@ export interface HouseSprings {
 }
 
 export const LAMP_RESTING = 0.42;
+/** The lid of the scanner is a little open, and wide open for a scan. */
+export const LID_AJAR = 0.42;
+export const LID_WIDE = 1.42;
 
 /** A third of a pixel at the edge of the largest gear. */
 const UNSEEN_TURN = 0.015;
@@ -71,6 +93,17 @@ export function houseSprings(): HouseSprings {
       z: springs.add(0.35, 24, 8.6),
       size: springs.add(0, 30, 9),
     })),
+    papers: Array.from({ length: DESK_SPACES }, () => ({
+      x: springs.add(0, 24, 8.6),
+      y: springs.add(0, 34, 10),
+      z: springs.add(0, 24, 8.6),
+      turn: springs.add(0, 24, 8.6),
+      lean: springs.add(0, 24, 8.6),
+      size: springs.add(0, 34, 10),
+    })),
+    clip: springs.add(0, 40, 10),
+    lid: springs.add(LID_AJAR, 30, 9),
+    beam: springs.add(0, 7, 5.2),
     turn: springs.add(0, 16, 7, UNSEEN_TURN),
     angle: springs.add(0.3, 20, 8.5),
     pointerX: springs.add(0, 22, 9),
@@ -92,8 +125,15 @@ export function houseSprings(): HouseSprings {
       for (const [i, card] of house.cards.entries()) {
         for (const [name, spring] of Object.entries(card)) yield [`card ${i} ${name}`, spring];
       }
-      const { turn, angle, pointerX, pointerY, squash, hop, arrive, light, season } = house;
+      for (const [i, paper] of house.papers.entries()) {
+        for (const [name, spring] of Object.entries(paper)) yield [`paper ${i} ${name}`, spring];
+      }
+      const { clip, lid, beam, turn, angle, pointerX, pointerY } = house;
+      const { squash, hop, arrive, light, season } = house;
       yield* Object.entries({
+        clip,
+        lid,
+        beam,
         turn,
         angle,
         pointerX,

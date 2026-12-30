@@ -494,3 +494,13 @@ The words of a scan lie in pages, lines and words. `fn words(&self) -> impl Iter
 - `impl Iterator` in the return type hides the real type, which would be three lines long. The compiler still knows it, so nothing is slower than a loop by hand.
 - The text for the clipboard has no marks, and the text in the file has a "(?)" behind each unclear word. The file has to carry the doubt itself. On the screen the doubt is a colour, and for a screen reader it is the word "unclear", because a colour says nothing to somebody who does not see it.
 - "Copied" appears only after Windows has said yes. Another program can hold the clipboard at that moment. Then the panel says so, and that the words are in the file too.
+
+## 20. Same thing, or same content?
+
+The house must be drawn again only when something on the desk is different. `onDesk(sheets, jobs, wanted)` works out the whole desk each time, as a new object. In TypeScript `===` asks whether two objects are the same thing in memory, so a new one always looks "different". `useDesk` therefore compares the written-out JSON and hands the old object back when nothing has changed.
+
+- Likely question: "What does `#[derive(PartialEq)]` do?" It writes `==` for my type, and that compares the content, field by field. To ask whether two references point to the same place, Rust has `std::ptr::eq` and `Arc::ptr_eq`. So in Rust the content is the normal case, and in JavaScript the place is.
+- `PartialEq` is only "partial" because of numbers like `f32`: `NaN == NaN` is false. A type where everything equals itself can also be `Eq`, and a key in a `HashMap` has to be.
+- `placeOnDesk` is a plain function from papers to places. It knows nothing of 3D, so its tests run in a millisecond and need no graphics chip.
+- There are five sheets for three papers, because two may still be shrinking away while new ones come. They are made once and used again. Making a new texture for every file would let the memory of the graphics chip grow.
+- My first test looked at the desk a few milliseconds before the house had drawn it. The fix is a test that waits for what it expects, not a pause with a guessed length.

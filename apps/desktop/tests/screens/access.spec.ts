@@ -124,9 +124,11 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
 
 test.describe('text at 200%', () => {
   for (const [name, size] of Object.entries(DOUBLED)) {
-    test(`nothing is cut off or out of reach in the ${name} window`, async ({ page }) => {
-      await page.setViewportSize(size);
-      for (const [screen, show] of Object.entries(SCREENS)) {
+    for (const [screen, show] of Object.entries(SCREENS)) {
+      test(`nothing is cut off or out of reach in the ${name} window: ${screen}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
         await show(page);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth);
         expect.soft(wide, `${screen} is not wider than the window`).toBeLessThanOrEqual(size.width);
@@ -143,8 +145,8 @@ test.describe('text at 200%', () => {
         await page.evaluate(() => window.scrollTo(0, 0));
         await expect.soft(page.locator('.main'), `${screen}: button`).toBeInViewport({ ratio: 1 });
         await expect.soft(page.locator('h2'), `${screen}: title`).toBeInViewport({ ratio: 1 });
-      }
-    });
+      });
+    }
 
     test(`the ${name} window looks as it did`, async ({ page }) => {
       await page.setViewportSize(size);

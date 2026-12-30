@@ -123,6 +123,63 @@ export function cardPicture(label: string, colour: string): CanvasTexture {
   return texture;
 }
 
+const BANDS: Record<string, string> = {
+  '': '#c5303a',
+  ' ': '#2b5fb4',
+  PDF: '#c5303a',
+  DOCX: '#2b5fb4',
+  XLSX: '#1f7a4d',
+  PPTX: '#b9501d',
+  SCAN: '#6b7280',
+  TEXT: '#17633d',
+};
+const PICTURE_BAND = '#22688f';
+
+/** The words, or as many letters of them as there is room for. */
+function short(g: Pen, words: string, room: number): string {
+  if (g.measureText(words).width <= room) return words;
+  const letters = [...words];
+  while (letters.length > 1 && g.measureText(`${letters.join('')}…`).width > room) letters.pop();
+  return `${letters.join('')}…`;
+}
+
+/**
+ * The face of a sheet in the office: what it is on a band, the name of the file and some lines.
+ * Each sheet has a picture of its own, because names are endless and a store of them would grow.
+ */
+export function sheetPicture() {
+  let [label, name] = ['', ''];
+  const texture = drawn(264, 360, (g, w, h) => {
+    fill(g, '#fff8ec', 0, 0, w, h);
+    fill(g, BANDS[label] ?? PICTURE_BAND, 0, 0, w, 116);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff';
+    g.font = '700 78px "Instrument Sans Variable", sans-serif';
+    g.fillText(label.trim(), w / 2, 62);
+    if (name) {
+      g.fillStyle = INK;
+      g.font = '700 38px "Instrument Sans Variable", sans-serif';
+      g.fillText(short(g, name, w - 28), w / 2, 156);
+    }
+    for (let i = name ? 2 : 0; i < 7; i++) {
+      bar(g, 24, 142 + i * 30, i === 6 ? 120 : 214 - (i % 2) * 24, 10, '#a79f94');
+    }
+  });
+  return {
+    texture,
+    show: (nowLabel: string, nowName: string) => {
+      if (label === nowLabel && name === nowName) return;
+      [label, name] = [nowLabel, nowName];
+      redraw.get(texture)?.();
+    },
+    dispose: () => {
+      redraw.delete(texture);
+      texture.dispose();
+    },
+  };
+}
+
 /** Two arrows that chase each other, on the front of the machine. */
 export const arrowsPicture = () =>
   drawn(256, 256, (g, w, h) => {

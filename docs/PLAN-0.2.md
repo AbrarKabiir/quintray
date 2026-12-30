@@ -118,7 +118,7 @@ Same four sizes as before, both seasons, by keyboard, without motion. I look at 
 - [x] **17. Pages.** Join, order, turn, leave out, split, shrink. Order by keyboard too. `npm test -- pages`
 - [x] **18. To Word.** Pick, working, report, pages to check. `npm test -- to-word`
 - [x] **19. Read a scan.** Pick, working, text with unclear words, copied, languages. `npm test -- scan`
-- [ ] **20. The room shows the real work.** Papers with real names, the clip after a join, the light of the scanner. At most 100 draw calls and 100,000 triangles. `npm test -- scene`
+- [x] **20. The room shows the real work.** Papers with real names, the clip after a join, the light of the scanner. At most 100 draw calls and 100,000 triangles. `npm test -- scene`
 
 ### Part F: join and check
 

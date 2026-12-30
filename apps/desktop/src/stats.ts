@@ -13,6 +13,8 @@ export const stats = {
     slowest: 0,
     /** The cards that were drawn when everything came to rest. */
     belt: [] as { label: string; colour: string; x: number }[],
+    /** What stood on the desk of the office at that moment. */
+    desk: { papers: [] as string[], bound: false, open: false },
   },
   /** How many rows of the list have been drawn. */
   rows: 0,

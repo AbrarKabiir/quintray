@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { stats } from '../stats';
 import { type BeltFile, type Placed, placeOnBelt } from './belt';
+import type { DeskState } from './desk';
 import { arrowsPicture, cardPicture, groundEdge, redrawWithFonts } from './faces';
 import { copyMood, mixMood, moodOf } from './light';
 import { CHIMNEY, INK, PLACES, ROOM } from './measures';
@@ -23,6 +24,7 @@ import { facePaint, Paint, showPicture } from './paint';
 import { BELT_SPACES, cardFace, DIAL, dialFace, ROOM_SHAPES } from './parts';
 import { FrameWatch, startingSharpness, stepDown } from './quality';
 import { card, GEARS, gear } from './rooms/convert';
+import { NO_DESK, OfficeDesk } from './rooms/OfficeDesk';
 import { type Season, TOOLS, type Tool } from './seasons';
 import { shell } from './shell';
 import { LENS, LOOK_AT_HEIGHT, viewFor } from './view';
@@ -41,6 +43,8 @@ export interface HouseProps {
   /** Rooms whose tool exists. The others stay dark. */
   built: readonly Tool[];
   files: readonly BeltFile[];
+  /** The papers in the office. */
+  desk: DeskState;
   /** A job runs: the house ignores the pointer, so it draws nothing while the job works. */
   busy: boolean;
   still: boolean;
@@ -165,6 +169,7 @@ function Valley({
   season,
   built,
   files,
+  desk,
   busy,
   still,
   panel,
@@ -188,6 +193,7 @@ function Valley({
   const gears = useRef<(Mesh | null)[]>([]);
   const arrows = useRef<Mesh>(null);
   const cards = useRef<(Group | null)[]>([]);
+  const office = useRef(NO_DESK);
   const key = useRef<DirectionalLight>(null);
   const fill = useRef<DirectionalLight>(null);
   const sky = useRef<HemisphereLight>(null);
@@ -353,6 +359,7 @@ function Valley({
         paint.arrows.emissiveIntensity = faces;
         for (const face of paint.cards) face.emissiveIntensity = faces;
       }
+      if (name === 'documents') office.current.move(brightness);
     }
     const [x, y] = PLACES[tool];
     if (spill.current) {
@@ -419,6 +426,7 @@ function Valley({
     if (watch.add(seconds)) onSlow();
     if (moving) return invalidate();
     watch.pause();
+    stats.house.desk = office.current.seen();
     stats.house.belt = s.cards.flatMap(({ x, size }, space) => {
       const { label = '', colour = '' } = model.belt[space] ?? {};
       return size.x > 0.01 ? [{ label, colour, x: x.x }] : [];
@@ -502,6 +510,15 @@ function Valley({
                   }
                 />
               </mesh>
+              {name === 'documents' && (
+                <OfficeDesk
+                  desk={desk}
+                  springs={s}
+                  paint={paint.rooms.documents}
+                  hold={office}
+                  draw={invalidate}
+                />
+              )}
               {name === 'convert' && (
                 <>
                   {shapes.gears.map((g, i) => (
