@@ -2918,6 +2918,7 @@ dependencies = [
 name = "quintray-core"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "image",
  "pdfium-render",
  "proptest",

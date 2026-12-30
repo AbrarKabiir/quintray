@@ -8,10 +8,10 @@ use image::{ImageFormat, ImageReader};
 
 use crate::convert::{Done, Problem, Stage};
 use crate::engines::{Engine, Engines};
-use crate::formats::Format::{self, Jpg};
+use crate::formats::Format::{self, Jpg, Png};
 use crate::output::{self, Output, check_space};
 use crate::pages::{count, stem};
-use crate::pdf::{self, Depth, Drawn, Line, Page, from_pdfium, sketch_of};
+use crate::pdf::{self, Depth, Drawn, Line, Page, compared_at, from_pdfium, sketch_of};
 use crate::pictures;
 use crate::process::Cancel;
 use crate::queue::{Lane, Task};
@@ -46,6 +46,9 @@ impl Task for PagePictures {
         cancel: &Cancel,
         on_stage: &mut dyn FnMut(Stage),
     ) -> Result<Done, Problem> {
+        if !matches!(self.to, Jpg | Png) {
+            return Err(Problem::Unsupported("Pages can only become JPG or PNG."));
+        }
         let mut on_page = |share| on_stage(Stage::Converting(share * LOOKING));
         let pdf = pdf::look(engines, &self.input, Depth::Whole, cancel, &mut on_page)?;
         if !pdf.may_copy {
@@ -163,10 +166,7 @@ impl PagePictures {
         if size != (drawn.width, drawn.height) {
             return Err(failed(format!("{} is {} x {}", drawn.name, size.0, size.1)));
         }
-        let small = (
-            480,
-            (480.0 * page.height / page.width).round().max(1.0) as u32,
-        );
+        let small = compared_at(page.width, page.height);
         let seen = pictures::draw(engines, path, self.to, small, cancel).map_err(|p| match p {
             Problem::Damaged(why) => failed(why),
             other => other,

@@ -79,6 +79,7 @@ pub struct Run {
     input: Option<PathBuf>,
     save_to: Option<PathBuf>,
     patience: Duration,
+    most_memory: Option<usize>,
     ends_itself: bool,
 }
 
@@ -91,6 +92,7 @@ impl Run {
             input: None,
             save_to: None,
             patience: Duration::from_secs(60),
+            most_memory: None,
             ends_itself: false,
         }
     }
@@ -135,6 +137,13 @@ impl Run {
     #[must_use]
     pub fn patience(mut self, patience: Duration) -> Self {
         self.patience = patience;
+        self
+    }
+
+    /// How many bytes the engine may use. A file from a stranger can be made to ask for all of them.
+    #[must_use]
+    pub fn most_memory(mut self, bytes: usize) -> Self {
+        self.most_memory = Some(bytes);
         self
     }
 
@@ -238,7 +247,14 @@ impl Run {
             started = command.creation_flags(alone).spawn();
         }
         let started = started.or_else(|_| command.creation_flags(flags).spawn());
-        started.map(Engine).map_err(|_| RunError::Missing(program))
+        let engine = started
+            .map(Engine)
+            .map_err(|_| RunError::Missing(program))?;
+        if let Some(most) = self.most_memory {
+            // One that has ended already needs no limit.
+            let _ = sys::limit_memory(engine.0.as_handle(), most);
+        }
+        Ok(engine)
     }
 }
 

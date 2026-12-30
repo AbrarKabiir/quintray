@@ -58,4 +58,5 @@ features = [
 ]
 
 [dev-dependencies]
+flate2 = "1"
 proptest = "1.12"

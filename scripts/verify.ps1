@@ -15,16 +15,21 @@ $lint = @(
 #   wait, so they can run beside the others. Two groups that both keep the processor busy cannot.
 # - Tests that measure a short time wait until everything else is done. Before that they would only
 #   measure how busy the PC is.
+# - The files that are made to do harm take several gigabytes, so they have the PC for themselves.
 $waits = 'office_commands', 'office_found', 'office_pdf', 'office_safe', 'to_word'
 $timed = 'pdf_check', 'pdf_pictures', 'process', 'queue'
+$heavy = , 'attack_papers'
 $all = (Get-ChildItem "$root\crates\*\tests\*.rs", "$root\apps\desktop\src-tauri\tests\*.rs" -ErrorAction SilentlyContinue).BaseName | Sort-Object -Unique
 $pick = { param($tests) ($all | Where-Object { $_ -in $tests } | ForEach-Object { "--test $_" }) -join ' ' }
-$others = $all | Where-Object { $_ -notin $waits + $timed }
+$others = $all | Where-Object { $_ -notin $waits + $timed + $heavy }
 $rust = @(
     , @('cargo test', "cargo test --workspace --lib --bins $(& $pick $others) && cargo test --workspace --doc")
     , @('cargo test (Office)', "cargo test --workspace $(& $pick $waits)")
 )
-$quiet = @(, @('cargo test (timed)', "cargo test --workspace $(& $pick $timed)"))
+$quiet = @(
+    @('cargo test (timed)', "cargo test --workspace $(& $pick $timed)"),
+    @('cargo test (harmful)', "cargo test --workspace $(& $pick $heavy)")
+)
 $web = @(
     @('npm run check', 'npm run check'),
     @('npm test', 'npm test')
@@ -69,4 +74,4 @@ foreach ($result in $results) {
 Write-Output ''
 Write-Output ($results | Format-Table Check, Passed, Seconds -AutoSize | Out-String).Trim()
 
-if ($results.Count -ne 8 -or $results.Passed -contains $false) { exit 1 }
+if ($results.Count -ne 9 -or $results.Passed -contains $false) { exit 1 }

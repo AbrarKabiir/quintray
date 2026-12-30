@@ -211,9 +211,14 @@ pub fn ffmpeg(args: &[&str]) -> Vec<u8> {
 
 /// Runs a list of jobs, a few at a time.
 pub fn each<T: Sync>(jobs: &[T], work: impl Fn(&T) + Sync) {
+    lanes(6, jobs, work);
+}
+
+/// The same with so many at a time, for work that can take a lot of memory.
+pub fn lanes<T: Sync>(count: usize, jobs: &[T], work: impl Fn(&T) + Sync) {
     let next = Mutex::new(jobs.iter());
     thread::scope(|all| {
-        for _ in 0..6 {
+        for _ in 0..count {
             all.spawn(|| {
                 loop {
                     let job = next.lock().unwrap().next();

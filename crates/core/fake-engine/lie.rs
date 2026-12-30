@@ -3,7 +3,7 @@
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -33,12 +33,23 @@ enum Target {
     Output,
     /// FFmpeg gets a name.
     File(PathBuf),
+    /// qpdf reads its orders from a list. The new file is in its last line.
+    List(PathBuf),
+    /// `quintray-pages` puts drawn pages into a folder.
+    Folder(PathBuf),
 }
 
 fn target(args: &[OsString]) -> Option<Target> {
     let last = args.last()?.to_string_lossy();
     if let Some(path) = last.strip_prefix("file:") {
         return Some(Target::File(path.into()));
+    }
+    if let Some(list) = last.strip_prefix('@') {
+        let list = fs::read_to_string(list).ok()?;
+        return Some(Target::List(list.lines().last()?.into()));
+    }
+    if args.first()? == "draw" {
+        return Some(Target::Folder(args.get(args.len() - 2)?.into()));
     }
     (last.ends_with(":-") && last != "info:-").then_some(Target::Output)
 }
@@ -58,8 +69,9 @@ pub fn tell(orders: &Orders) -> io::Result<ExitCode> {
         return pass_on(real.args(&args));
     };
     match orders.lie.as_str() {
-        "Empty" => return Ok(ExitCode::SUCCESS),
-        "Other" => {
+        // A page that was never drawn is not even named, so there the lie is an empty picture.
+        "Empty" if !matches!(target, Target::Folder(_)) => return Ok(ExitCode::SUCCESS),
+        "Other" if !matches!(target, Target::Folder(_) | Target::List(_)) => {
             real.stdin(File::open(&orders.other)?);
         }
         "Format" => use_another_format(&mut args, &target),
@@ -82,7 +94,29 @@ pub fn tell(orders: &Orders) -> io::Result<ExitCode> {
             fs::write(&path, spoil(fs::read(&path)?))?;
             Ok(code)
         }
+        Target::List(path) => {
+            let code = pass_on(&mut real)?;
+            instead(orders, &path)?;
+            Ok(code)
+        }
+        Target::Folder(folder) => {
+            let code = pass_on(&mut real)?;
+            for picture in fs::read_dir(folder)? {
+                instead(orders, &picture?.path())?;
+            }
+            Ok(code)
+        }
     }
+}
+
+/// Spoils a file, or puts something else in its place.
+fn instead(orders: &Orders, path: &Path) -> io::Result<()> {
+    let bytes = match orders.lie.as_str() {
+        "Empty" => Vec::new(),
+        "Other" => fs::read(&orders.other)?,
+        lie => spoil(lie, fs::read(path)?),
+    };
+    fs::write(path, bytes)
 }
 
 pub fn hang_and_talk(time: Duration) {
@@ -133,7 +167,7 @@ fn paint_green(args: &mut [OsString]) {
 fn use_another_format(args: &mut [OsString], target: &Target) {
     let place = match target {
         Target::Output => args.len() - 1,
-        Target::File(_) => args.len() - 2,
+        _ => args.len() - 2,
     };
     let other = match args[place].to_string_lossy().as_ref() {
         "png:-" => "tiff:-",

@@ -1,5 +1,5 @@
 <#
-Runs the two checks of release 0.1 that need administrator rights:
+Runs the two checks of a release that need administrator rights:
 
   1. Quintray works while Windows lets none of its programs out to the network.
   2. A really full drive ends in a clear message, and nothing half-made stays.
@@ -165,6 +165,10 @@ $programs = @(
     (Join-Path $engines 'ffmpeg\ffmpeg.exe')
     (Join-Path $engines 'ffmpeg\ffprobe.exe')
     (Join-Path $engines 'imagemagick\magick.exe')
+    (Join-Path $engines 'qpdf\qpdf.exe')
+    (Join-Path $engines 'tesseract\tesseract.exe')
+    (Join-Path $root 'target\debug\quintray-pages.exe')
+    (Join-Path $root 'target\debug\quintray-office.exe')
     (Join-Path $runtime.location "$($runtime.pv)\msedgewebview2.exe")
 ) | ForEach-Object { (Resolve-Path $_).Path }
 

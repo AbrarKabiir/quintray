@@ -66,6 +66,15 @@ fn main() -> io::Result<ExitCode> {
             return Ok(ExitCode::from(3));
         }
         "folder" => println!("{}", env::current_dir()?.display()),
+        // Takes so many megabytes, and really uses them.
+        "eat" => {
+            let mut all = Vec::new();
+            for i in 1..=number(1) {
+                all.push(vec![1_u8; 1 << 20]);
+                println!("{i}");
+            }
+            println!("full after {}", all.len());
+        }
         "hang" => {
             println!("{}", std::process::id());
             sleep(Duration::from_secs(600));

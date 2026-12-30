@@ -11,10 +11,15 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use common::{Workplace, ffmpeg, fixture};
 use quintray_core::convert::{NextStep, Problem, Request};
-use quintray_core::formats::Format::{Gif, Ogg, Png, Wav};
+use quintray_core::formats::Format::{Gif, Jpg, Ogg, Png, Wav};
 use quintray_core::output::{SaveError, check_space};
-use quintray_core::queue::{Limits, Queue, State};
+use quintray_core::pages::{Arrange, Parts, Split};
+use quintray_core::pdf_pictures::PagePictures;
+use quintray_core::picture_pdf::Album;
+use quintray_core::queue::{Limits, Queue, State, Task};
+use quintray_core::scan::{Scan, ScanTo};
 use quintray_core::session::Session;
+use quintray_core::shrink::{Photos, Shrink};
 
 /// The drive of the script has 64 MB. One with more room may be a person's own.
 const NOT_OURS: u64 = 100_000_000;
@@ -114,6 +119,86 @@ fn a_drive_that_fills_up_during_the_work_is_named_and_nothing_stays() {
         drive.make_room();
         let made = work.convert(input, to).unwrap().path;
         assert!(work.files().iter().eq([&made]), "{:?}", work.files());
+        std::fs::remove_file(made).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "needs the small drive of scripts/admin-checks.ps1"]
+fn documents_are_whole_or_not_there() {
+    let drive = SmallDrive::take();
+    let work = Workplace::saving_in(&drive.path);
+    let folder = || work.folder().to_owned();
+    let (notes, scan) = (fixture("notes.pdf"), fixture("scan.pdf"));
+    let read = |to| Scan {
+        inputs: vec![scan.clone()],
+        languages: vec!["eng".into()],
+        own_languages: None,
+        to,
+        folder: folder(),
+    };
+    let all: [Box<dyn Task>; 7] = [
+        Box::new(Arrange {
+            inputs: vec![notes.clone(), scan.clone()],
+            leaves: None,
+            folder: folder(),
+        }),
+        Box::new(Split {
+            input: notes.clone(),
+            parts: Parts::Every(1),
+            folder: folder(),
+        }),
+        Box::new(Shrink {
+            input: scan.clone(),
+            photos: Photos::Small,
+            folder: folder(),
+        }),
+        Box::new(PagePictures {
+            input: notes.clone(),
+            pages: None,
+            to: Jpg,
+            dpi: 150,
+            folder: folder(),
+        }),
+        Box::new(Album {
+            inputs: vec![fixture("page-photo.jpg")],
+            folder: folder(),
+        }),
+        Box::new(read(ScanTo::Text)),
+        Box::new(read(ScanTo::Pdf)),
+    ];
+    for (i, task) in all.iter().enumerate() {
+        for room in [0, 30_000, 90_000, 200_000, 700_000] {
+            drive.leave(room);
+            let made = work.run(&**task);
+            drive.make_room();
+            match made {
+                Ok(done) => {
+                    assert!(room > 0, "work {i} was saved on a full drive");
+                    assert!(work.files().iter().eq([&done.path]), "{:?}", work.files());
+                    remove(&done.path);
+                }
+                Err(problem) => {
+                    let no_room = matches!(
+                        problem,
+                        Problem::Save(SaveError::NoSpace { .. } | SaveError::Full)
+                    );
+                    assert!(no_room, "work {i} with {room} bytes: {problem:?}");
+                    assert_eq!(problem.next(), NextStep::OtherFolder);
+                    assert!(work.files().is_empty(), "{:?}", work.files());
+                }
+            }
+        }
+        let made = work.run(&**task).unwrap().path;
+        remove(&made);
+    }
+}
+
+/// A new file, or a new folder with files.
+fn remove(made: &std::path::Path) {
+    if made.is_dir() {
+        std::fs::remove_dir_all(made).unwrap();
+    } else {
         std::fs::remove_file(made).unwrap();
     }
 }

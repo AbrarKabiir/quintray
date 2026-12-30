@@ -18,8 +18,9 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-    JobObjectExtendedLimitInformation, SetInformationJobObject,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject,
 };
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
@@ -195,19 +196,42 @@ impl AsHandle for Tie {
     }
 }
 
+/// From now on Windows gives this process no more memory than that. What it asks for beyond fails.
+///
+/// The job object needs no owner: it stays as long as the process is in it.
+pub fn limit_memory(process: BorrowedHandle, most: usize) -> io::Result<()> {
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+        ProcessMemoryLimit: most,
+        ..JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default()
+    };
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+    // SAFETY: the call returns a handle that is ours alone, so an `OwnedHandle` may close it.
+    let job = unsafe { OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0) };
+    set_limits(&job, &limits)?;
+    // SAFETY: both handles are open.
+    unsafe {
+        AssignProcessToJobObject(HANDLE(job.as_raw_handle()), HANDLE(process.as_raw_handle()))
+    }?;
+    Ok(())
+}
+
 fn ends_with_its_job(job: &OwnedHandle, ends: bool) -> io::Result<()> {
     let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
     if ends {
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     }
-    let size = u32::try_from(size_of_val(&limits)).map_err(io::Error::other)?;
+    set_limits(job, &limits)
+}
+
+fn set_limits(job: &OwnedHandle, limits: &JOBOBJECT_EXTENDED_LIMIT_INFORMATION) -> io::Result<()> {
+    let size = u32::try_from(size_of_val(limits)).map_err(io::Error::other)?;
     // SAFETY: `limits` has the type that this information class asks for, `size` is its length, and
     // Windows copies it before the call returns.
     unsafe {
         SetInformationJobObject(
             HANDLE(job.as_raw_handle()),
             JobObjectExtendedLimitInformation,
-            (&raw const limits).cast(),
+            std::ptr::from_ref(limits).cast(),
             size,
         )
     }?;

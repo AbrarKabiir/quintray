@@ -46,25 +46,18 @@ test('names that look like something else are shown as they are', async ({ desk,
   await expect(app.page.locator('.rows li').filter({ hasText: 'Checked' })).toHaveCount(6);
 });
 
-test('somebody who presses everything at once breaks nothing', async ({ desk, app }) => {
-  const { page } = app;
-  const wrong: string[] = [];
-  page.on('pageerror', (error) => wrong.push(error.message));
-  page.on('console', (said) => said.type() === 'error' && wrong.push(said.text()));
-  const files = Array.from({ length: 40 }, (_, i) => desk.copy('photo.jpg', `photo ${i}.jpg`));
-  files.push(desk.copy('clip.mp4'), desk.copy('tone.mp3'), desk.write('notes.txt', 'no picture'));
-  files.push(desk.cut('photo.png', 'half.png'), desk.old('old.avi', 10));
-  drop(app, ...files);
-  await expect(page.locator('.rows li').first()).toBeVisible();
-
-  // The same "random" order each time. What opens Explorer or forgets something is left out.
-  const pressed = await page.evaluate(async () => {
+/** Twenty seconds of clicks and keys. Says how many. */
+function pressEverything(app: Quintray): Promise<number> {
+  // The same "random" order each time. What opens Explorer, forgets something, starts
+  // Word or changes the clipboard is left out.
+  return app.page.evaluate(async () => {
     let seed = 20261230;
     const dice = (sides: number) => {
       seed = (seed * 1103515245 + 12345) % 2147483648;
       return seed % sides;
     };
-    const notThese = /choose|show|folder|licen|somewhere|forget|clear history/i;
+    const notThese =
+      /choose|show|folder|licen|somewhere|forget|clear history|microsoft|yes, use|copy/i;
     let count = 0;
     const until = performance.now() + 20_000;
     while (performance.now() < until) {
@@ -91,6 +84,20 @@ test('somebody who presses everything at once breaks nothing', async ({ desk, ap
     }
     return count;
   });
+}
+
+test('somebody who presses everything at once breaks nothing', async ({ desk, app }) => {
+  const { page } = app;
+  const wrong: string[] = [];
+  page.on('pageerror', (error) => wrong.push(error.message));
+  page.on('console', (said) => said.type() === 'error' && wrong.push(said.text()));
+  const files = Array.from({ length: 40 }, (_, i) => desk.copy('photo.jpg', `photo ${i}.jpg`));
+  files.push(desk.copy('clip.mp4'), desk.copy('tone.mp3'), desk.write('notes.txt', 'no picture'));
+  files.push(desk.cut('photo.png', 'half.png'), desk.old('old.avi', 10));
+  drop(app, ...files);
+  await expect(page.locator('.rows li').first()).toBeVisible();
+
+  const pressed = await pressEverything(app);
   expect(pressed).toBeGreaterThan(300);
   expect(wrong).toEqual([]);
   // "Pictures to JPG" asks for files when there are none. It may ask only once at a time.
@@ -106,6 +113,36 @@ test('somebody who presses everything at once breaks nothing', async ({ desk, ap
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'test-results/real/after-the-monkey.png' });
   await expect(row(app, 'the last one.jpg')).toBeVisible();
+});
+
+test('somebody who presses everything in Documents breaks nothing', async ({ desk, app }) => {
+  const { page } = app;
+  const wrong: string[] = [];
+  page.on('pageerror', (error) => wrong.push(error.message));
+  page.on('console', (said) => said.type() === 'error' && wrong.push(said.text()));
+  await press(app, 'Documents');
+  const files = [
+    'notes.pdf',
+    'turned.pdf',
+    'bangla.pdf',
+    'signed.pdf',
+    'locked.pdf',
+    'guarded.pdf',
+  ];
+  drop(app, ...files.map((name) => desk.copy(name)), desk.cut('notes.pdf', 'half.pdf'));
+  await expect(page.locator('.panel .main')).toBeVisible();
+  expect(await pressEverything(app)).toBeGreaterThan(300);
+  expect(wrong).toEqual([]);
+  expect(dismissDialogs(app)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => Reflect.get(window, '__TAURI_INTERNALS__').invoke('cancel_all'));
+  await expect
+    .poll(() => desk.made().filter((name) => name.endsWith('.partial')), { timeout: 10_000 })
+    .toEqual([]);
+  await page.screenshot({ path: 'test-results/real/after-the-monkey-in-documents.png' });
+  drop(app, desk.copy('notes.pdf', 'the last one.pdf'));
+  await expect(page.locator('.panel')).toContainText('the last one', { timeout: 10_000 });
 });
 
 test('a double click opens one dialog, not two', async ({ app }) => {
@@ -146,6 +183,79 @@ test('nonsense from the page is refused, and the window lives', async ({ app }) 
   expect(answers.refused).toBe(answers.orders);
   expect(answers.found).toBeInstanceOf(Array);
   await expect(app.page.getByRole('button', { name: 'Choose files' })).toBeVisible();
+});
+
+test('nonsense for documents ends as a clear message, and makes no file', async ({ desk, app }) => {
+  const [notes, scan] = [desk.copy('notes.pdf'), desk.copy('scan.pdf')];
+  const answers = await app.page.evaluate(
+    async ([notes, scan]) => {
+      const { invoke } = Reflect.get(window, '__TAURI_INTERNALS__');
+      const refused: string[] = [];
+      const badly: [string, object][] = [
+        ['work', {}],
+        ['work', { wishes: [{ job: 1, paths: [notes], work: { does: 'burn' }, folder: null }] }],
+        ['work', { wishes: [{ job: 1, paths: notes, work: { does: 'join' }, folder: null }] }],
+        [
+          'work',
+          { wishes: [{ job: 1, paths: [notes], work: { does: 'split-every', pages: -1 } }] },
+        ],
+        ['glance', { path: 7 }],
+        ['draw_pages', { path: notes, first: -1, count: 1, dpi: 20 }],
+        ['copy_text', { text: null }],
+      ];
+      for (const [name, what] of badly) await invoke(name, what).catch(() => refused.push(name));
+
+      // These are well formed, and ask for what cannot be.
+      const work = [
+        [[], { does: 'join' }],
+        [[notes], { does: 'arrange', leaves: [] }],
+        [[notes], { does: 'arrange', leaves: [{ page: 4_000_000_000, turn: 0 }] }],
+        [[notes], { does: 'arrange', leaves: [{ page: 0, turn: 45 }] }],
+        [[notes], { does: 'split-at', parts: [[2, 0]] }],
+        [[notes], { does: 'split-at', parts: [] }],
+        [[notes], { does: 'pictures', to: 'mp4', dpi: 150 }],
+        [[scan], { does: 'read', languages: [], pdf: false }],
+        [[scan], { does: 'read', languages: ['..\\\\..\\\\eng'], pdf: false }],
+        [[scan], { does: 'read', languages: ['eng+ben', '-l', 'xyz'], pdf: true }],
+        [[scan], { does: 'to-word', microsoft: false }],
+        [['Z:\\none.pdf'], { does: 'shrink', smallest: true }],
+        [['a\0b.pdf', '..', ''], { does: 'album' }],
+      ].map(([paths, work], i) => ({ job: 5000 + i, paths, work, folder: null }));
+      await invoke('work', { wishes: work });
+      const seen = await invoke('glance', { path: 'Z:\\none.pdf' });
+      const drawn = await invoke('draw_pages', { path: notes, first: 900, count: 5, dpi: 20 });
+      return { refused, badly: badly.map(([name]) => name), seen, drawn };
+    },
+    [notes, scan],
+  );
+  expect(answers.refused).toEqual(answers.badly);
+  expect(answers.seen).toMatchObject({ is: 'refused' });
+  expect(answers.drawn).toEqual([]);
+  await app.page.waitForTimeout(4000);
+  expect(desk.made()).toEqual([]);
+
+  // A number that is too small or too large becomes the nearest one that makes sense.
+  await app.page.evaluate(async (notes) => {
+    const { invoke } = Reflect.get(window, '__TAURI_INTERNALS__');
+    const wishes = [
+      { does: 'join' },
+      { does: 'split-every', pages: 0 },
+      { does: 'pictures', to: 'png', dpi: 0 },
+      { does: 'pictures', to: 'jpg', dpi: 4_000_000_000 },
+    ].map((work, i) => ({ job: 6000 + i, paths: [notes], work, folder: null }));
+    await invoke('work', { wishes });
+  }, notes);
+  const whole = [
+    'notes as pictures',
+    'notes as pictures (2)',
+    'notes edited.pdf',
+    'notes in parts',
+  ];
+  await expect.poll(() => desk.made().toSorted(), { timeout: 30_000 }).toEqual(whole);
+
+  // And after all of that it still works.
+  drop(app, notes);
+  await expect(app.page.locator('.panel .main')).toHaveText('Turn it into Word');
 });
 
 test('when the page crashes it comes back and says what happened', async ({ desk, app }) => {

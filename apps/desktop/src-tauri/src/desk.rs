@@ -214,7 +214,8 @@ fn task(wish: PaperWish, folder: PathBuf, languages: PathBuf) -> Option<Arc<dyn 
             input,
             pages: None,
             to,
-            dpi: dpi.clamp(36, 600),
+            // Below that, thin letters vanish, and the check rightly says so.
+            dpi: dpi.clamp(72, 600),
             folder,
         }),
         Work::Album => Arc::new(Album { inputs, folder }),

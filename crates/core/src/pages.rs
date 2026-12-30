@@ -74,6 +74,11 @@ impl Task for Arrange {
         if leaves.is_empty() {
             return Err(Problem::NoPages);
         }
+        if leaves.iter().any(|leaf| !leaf.turn.is_multiple_of(90)) {
+            return Err(Problem::Unsupported(
+                "A page can only be turned by quarters.",
+            ));
+        }
         let hoped: Option<Vec<Page>> = leaves.iter().map(|leaf| leaf.of(&originals)).collect();
         let hoped = hoped.ok_or(Problem::NoSuchPage)?;
 

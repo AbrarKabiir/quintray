@@ -9,6 +9,9 @@ use std::{env, io};
 use crate::office::{App, Office};
 use crate::process::{Cancel, Run, RunError};
 
+/// More than the largest page needs, and less than a PC has.
+const GIB: usize = 1 << 30;
+
 /// A program that does the real work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Engine {
@@ -111,6 +114,8 @@ pub struct Engines {
     office_program: PathBuf,
     /// For tests. Without it, the real one is looked for.
     office: Option<Office>,
+    /// For tests. This program answers for this engine.
+    stand_in: Option<(Engine, PathBuf)>,
     scratch: PathBuf,
     chip: Arc<OnceLock<Option<Chip>>>,
     chip_hangs: Arc<AtomicBool>,
@@ -134,6 +139,7 @@ impl Engines {
             pages: beside_program.with_file_name("quintray-pages.exe"),
             office_program: beside_program.with_file_name("quintray-office.exe"),
             office: None,
+            stand_in: None,
             scratch: env::temp_dir(),
             chip: Arc::default(),
             chip_hangs: Arc::default(),
@@ -176,6 +182,13 @@ impl Engines {
         self
     }
 
+    /// Another program that answers for one of the engines in the folder. For tests.
+    #[must_use]
+    pub fn with_stand_in(mut self, engine: Engine, program: impl Into<PathBuf>) -> Self {
+        self.stand_in = Some((engine, program.into()));
+        self
+    }
+
     /// Another program that answers for Office. For tests.
     #[must_use]
     pub fn with_office_program(mut self, program: impl Into<PathBuf>) -> Self {
@@ -211,6 +224,9 @@ impl Engines {
     }
 
     pub fn path(&self, engine: Engine) -> PathBuf {
+        if let Some((_, program)) = self.stand_in.as_ref().filter(|(of, _)| *of == engine) {
+            return program.clone();
+        }
         match engine {
             Engine::Office(app) => self.office().microsoft(app).map(Path::to_owned),
             Engine::LibreOffice => self.office().libre.clone(),
@@ -227,10 +243,12 @@ impl Engines {
             _ => self.path(engine),
         });
         match engine {
-            Engine::Pdfium => run.env("QUINTRAY_PDFIUM", self.path(engine)),
+            Engine::Pdfium => run
+                .env("QUINTRAY_PDFIUM", self.path(engine))
+                .most_memory(2 * GIB),
+            Engine::Qpdf => run.most_memory(3 * GIB),
             Engine::Ffmpeg
             | Engine::Ffprobe
-            | Engine::Qpdf
             | Engine::Tesseract
             | Engine::Office(_)
             | Engine::LibreOffice => run,

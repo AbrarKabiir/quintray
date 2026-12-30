@@ -138,6 +138,15 @@ pub(crate) fn alike(new: &[u8], hoped: &[u8]) -> Result<(), String> {
     }
 }
 
+/// The size at which a page is compared: 480 across, and never more than twice as high. A page can be
+/// a thread of 1 by 10,000, and a picture of it at full width would fill the memory.
+pub fn compared_at(width: f32, height: f32) -> (u32, u32) {
+    let across = DRAWN as f32;
+    let scale = (across / width).min(across * 2.0 / height);
+    let whole = |side: f32| (side * scale).round().max(1.0) as u32;
+    (whole(width), whole(height))
+}
+
 /// A picture mixed down to 32 x 32 colours. Two pages that look alike give almost the same numbers,
 /// however large they were drawn.
 pub fn sketch_of(drawn: &RgbImage) -> Vec<u8> {
@@ -290,6 +299,7 @@ pub fn check(
         // The new file is at fault, not the one that the person brought.
         Problem::Damaged(why) => failed(why),
         Problem::Empty | Problem::Unknown | Problem::Password => failed(p.to_string()),
+        Problem::Input(why) => failed(why.to_string()),
         other => other,
     })?;
     if pdf.pages.len() != hoped.len() {

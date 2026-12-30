@@ -42,6 +42,14 @@ fn names(folder: &Path) -> Vec<String> {
 }
 
 #[test]
+fn a_page_cannot_become_a_video() {
+    let work = Workplace::new();
+    let result = draw(&work, &fixture("notes.pdf"), Format::Mp4, None);
+    assert!(matches!(result, Err(Problem::Unsupported(_))), "{result:?}");
+    assert!(work.files().is_empty());
+}
+
+#[test]
 fn every_page_becomes_a_picture() {
     let work = Workplace::new();
     for (to, end) in [(Png, "png"), (Jpg, "jpg")] {

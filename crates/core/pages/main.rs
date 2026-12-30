@@ -14,7 +14,9 @@ use std::{env, error};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use pdfium_render::prelude::*;
-use quintray_core::pdf::{About, DRAWN, Drawn, Line, NO_LIBRARY, Page, library_version, sketch_of};
+use quintray_core::pdf::{
+    About, Drawn, Line, NO_LIBRARY, Page, compared_at, library_version, sketch_of,
+};
 
 type Any<T> = Result<T, Box<dyn error::Error>>;
 
@@ -146,9 +148,8 @@ fn describe(page: &PdfPage, sketched: bool) -> Any<Page> {
 
 /// The page drawn small. A new page is compared by it.
 fn sketch(page: &PdfPage) -> Any<Vec<u8>> {
-    let config = PdfRenderConfig::new()
-        .set_target_width(DRAWN)
-        .set_maximum_height(DRAWN * 2);
+    let (width, height) = compared_at(page.width().value, page.height().value);
+    let config = PdfRenderConfig::new().set_target_size(width.try_into()?, height.try_into()?);
     let drawn = page.render_with_config(&config)?.as_image()?;
     Ok(sketch_of(&drawn.into_rgb8()))
 }

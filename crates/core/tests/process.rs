@@ -37,6 +37,18 @@ fn wait_until_gone(pid: &str) {
 }
 
 #[test]
+fn an_engine_gets_no_more_memory_than_it_may_have() {
+    let eats = fake().args(["eat", "300"]);
+    assert_eq!(lines(&eats).last().unwrap(), "full after 300");
+    let mut eaten = 0;
+    let result = eats
+        .most_memory(100 << 20)
+        .lines(&Cancel::default(), |_| eaten += 1);
+    assert!(matches!(result, Err(RunError::Failed { .. })), "{result:?}");
+    assert!((50..100).contains(&eaten), "{eaten}");
+}
+
+#[test]
 fn arguments_arrive_exactly_as_they_were_given() {
     let odd = [
         "two words",
