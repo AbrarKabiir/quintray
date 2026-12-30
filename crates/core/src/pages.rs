@@ -95,7 +95,7 @@ impl Task for Arrange {
             ),
             notes: notes_about(&self.inputs, &originals, &log),
             path: output.finish()?,
-            from: None,
+            ..Done::default()
         })
     }
 }
@@ -175,9 +175,9 @@ impl Task for Split {
         let (parts, pages) = (count(parts.len(), "part"), count(pages.len(), "page"));
         Ok(Done {
             path: output.finish()?,
-            from: None,
             proof: format!("{parts}, {pages} compared with the original."),
             notes,
+            ..Done::default()
         })
     }
 }

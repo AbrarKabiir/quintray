@@ -9,7 +9,7 @@ use crate::engines::{Engine, Engines};
 use crate::formats::Format::{self, Avif, Bmp, Heic, Jpg, Png, Tiff, Webp};
 use crate::look::{Allowed, Look, LookError, colour_numbers};
 use crate::output::check_space;
-use crate::process::Cancel;
+use crate::process::{Cancel, Run};
 
 /// Below this many pixels a picture is more likely an icon than a photo.
 const SMALL: u64 = 256 * 256;
@@ -93,6 +93,97 @@ pub(crate) fn draw(
     Ok(picture
         .map_err(|e| Problem::Damaged(e.to_string()))?
         .into_rgb8())
+}
+
+/// The settings that make a page easy to read. The brightest spots nearby are taken for the paper,
+/// and dividing by them removes shadows. After it the paper is white everywhere.
+const EVEN_LIGHT: [&str; 20] = [
+    "-colorspace",
+    "Gray",
+    "-set",
+    "option:size-now",
+    "%wx%h",
+    "(",
+    "+clone",
+    "-resize",
+    "12.5%",
+    "-statistic",
+    "Maximum",
+    "7x7",
+    "-blur",
+    "0x6",
+    "-resize",
+    "%[size-now]!",
+    ")",
+    "-compose",
+    "Divide_Src",
+    "-composite",
+];
+
+/// A grey picture of a page, upright by its own notes and without shadows. Goes to a new PNG.
+pub(crate) fn even_light(
+    engines: &Engines,
+    input: &Path,
+    from: Format,
+    to: &Path,
+    cancel: &Cancel,
+) -> Result<(), Problem> {
+    // About 350 pixels for each inch of an A4 page. More does not help the reader.
+    const LARGEST: &str = "4200x4200>";
+    let run = page_run(engines)
+        .args([format!("{}:-[0]", coder(from))])
+        .args(plan(Bmp, Colours::ToSrgb, false))
+        .args(["-resize", LARGEST])
+        .args(EVEN_LIGHT);
+    let log = save_page(run, input, to, cancel)?;
+    if tells_of_damage(&log) {
+        return Err(Problem::Damaged(log));
+    }
+    Ok(())
+}
+
+/// By how many degrees the lines on this page have to be turned to the right to be level.
+pub(crate) fn skew(engines: &Engines, page: &Path, cancel: &Cancel) -> Result<f32, Problem> {
+    let said = page_run(engines)
+        .args(["png:-", "-resize", "1600x1600>", "-deskew", "40%"])
+        .args(["-format", "%[deskew:angle]", "info:"])
+        .input(page)
+        .read(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))?;
+    let angle = String::from_utf8_lossy(&said.stdout).trim().parse();
+    // It says nothing for an empty page.
+    Ok(angle.unwrap_or_default())
+}
+
+/// Turns a page to the right around its middle. The paper gets larger, so that no corner is lost.
+pub(crate) fn turn(
+    engines: &Engines,
+    page: &Path,
+    degrees: f32,
+    to: &Path,
+    cancel: &Cancel,
+) -> Result<(), Problem> {
+    let run = page_run(engines)
+        .args(["png:-", "-background", "white"])
+        .args(["-rotate", &degrees.to_string()]);
+    save_page(run, page, to, cancel).map(drop)
+}
+
+fn page_run(engines: &Engines) -> Run {
+    engines
+        .run(Engine::ImageMagick)
+        .env("MAGICK_TEMPORARY_PATH", engines.scratch())
+}
+
+/// The next program reads it at once, so it is packed quickly and not well.
+fn save_page(run: Run, from: &Path, to: &Path, cancel: &Cancel) -> Result<String, Problem> {
+    File::create_new(to)?;
+    run.args(["+repage", "-strip", "-depth", "8"])
+        .args(["-define", "png:compression-level=1", "png:-"])
+        .input(from)
+        .save_to(to)
+        .finish(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))
 }
 
 struct Facts {

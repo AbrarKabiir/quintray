@@ -122,12 +122,12 @@ impl Task for PagePictures {
         let (width, height) = largest.unwrap_or_default();
         Ok(Done {
             path: output.finish()?,
-            from: None,
             proof: format!(
                 "{} compared with the PDF. The largest is {width} × {height}.",
                 count(made.len(), "picture")
             ),
             notes: Vec::new(),
+            ..Done::default()
         })
     }
 }

@@ -91,13 +91,13 @@ impl Task for Shrink {
         }
         Ok(Done {
             path: output.finish()?,
-            from: None,
             proof: format!(
                 "{} instead of {}. Every page compared with the original.",
                 size(after),
                 size(before)
             ),
             notes: notes_about(self.inputs(), &originals, &log),
+            ..Done::default()
         })
     }
 }

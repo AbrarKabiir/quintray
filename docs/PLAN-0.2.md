@@ -97,7 +97,8 @@ As in 0.1: every step starts with a failing test, ends with the five commands un
 
 ### Part C: scans
 
-- [ ] **9. Read a scan.** Starts with the experiment. Three pages at a time, unclear words marked, cancel. `cargo test -p quintray-core --test scan`
+- [x] **9. Read a scan.** Starts with the experiment. Three pages at a time, unclear words marked, cancel. `cargo test -p quintray-core --test scan`
+  The experiment, 10 pages with 42 to 102 words each: straight pages were read without a mistake, even at 100 dots for each inch or blurred, in English and in Bangla. A page turned by 3 degrees and one in a shadow could not be read at all. With the light evened out and the lines set level first, all ten had at most 2.4 % wrong letters. Marking every word below 80 of 100 caught 7 of 10 wrong words on 21 bad pages, and marked 1 of 8 correct ones.
 - [ ] **10. A PDF you can search.** The scan looks the same, with the text behind it. `cargo test -p quintray-core --test scan_pdf`
 
 ### Part D: Office

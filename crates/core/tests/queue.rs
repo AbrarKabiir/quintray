@@ -448,9 +448,9 @@ impl Task for Gather {
         }
         Ok(Done {
             path: output.finish()?,
-            from: None,
             proof: "All copied.".into(),
             notes: Vec::new(),
+            ..Done::default()
         })
     }
 }

@@ -8,6 +8,7 @@ use crate::formats::{Format, Kind, Recognised, recognise};
 use crate::output::{Output, SaveError, check_space, in_words};
 use crate::process::{Cancel, RunError};
 use crate::queue::{Lane, Task};
+use crate::scan::Reading;
 use crate::{media, pictures};
 
 #[derive(Debug, Clone)]
@@ -53,7 +54,7 @@ pub enum Stage {
 }
 
 /// A file that was made and has passed its check.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Done {
     /// The new file, or the folder with the new files.
     pub path: PathBuf,
@@ -63,6 +64,8 @@ pub struct Done {
     pub proof: String,
     /// What the person should know about the new file, in full sentences.
     pub notes: Vec<String>,
+    /// The words, if the job was to read a scan.
+    pub reading: Option<Reading>,
 }
 
 /// What a check gives back when the new file is right. Only a check can say that a job is done.
@@ -112,6 +115,10 @@ pub enum Problem {
     NoSuchPage,
     #[error("This PDF is already as small as Quintray can make it.")]
     NotSmaller,
+    #[error("No printed words were found. Quintray cannot read handwriting.")]
+    NoWords,
+    #[error("The file for reading {0} is missing.")]
+    NoLanguage(String),
     /// One of many files is at fault, and this is its name.
     #[error("{0}: {1}")]
     OneOfThem(String, Box<Problem>),
@@ -171,6 +178,8 @@ impl Problem {
             | Problem::NoPages
             | Problem::NoSuchPage
             | Problem::NotSmaller
+            | Problem::NoWords
+            | Problem::NoLanguage(_)
             | Problem::NoSound
             | Problem::NoPicture
             | Problem::Unsupported(_)
@@ -290,6 +299,7 @@ pub fn convert(
         from: Some(from),
         proof,
         notes,
+        ..Done::default()
     })
 }
 

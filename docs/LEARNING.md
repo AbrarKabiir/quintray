@@ -387,3 +387,13 @@ The page numbers go to qpdf in a small file, because Windows limits a command li
 - `&mut dyn FnMut(usize)` is a borrowed closure of unknown type. Every closure has its own type that cannot be written down. `dyn` hides it behind a pointer, and `draw` exists only once in the program.
 - `File::create_new` fails when the file is there already. "Look first, then create" has a gap in between in which another program can create the same name. Asking Windows to do both in one step has no gap.
 - A page of a poster can be two metres wide. At 300 dots for each inch that is hundreds of megabytes for one picture. The program limits a picture to 60 megapixels and draws coarser instead of failing.
+
+## 9. Three pages at a time
+
+Tesseract needs one core for a second or two on each page. So three pages are read at once. `side_by_side` starts three threads. Each takes the next number from a counter, reads that page and sends the result through a *channel*. The first thread listens, sorts the results into their places and shows the progress.
+
+- Likely question: "What is `thread::scope` for?" A normal thread may live longer than the function that started it, so it must not borrow anything from it. A scoped thread is guaranteed to end inside the scope. So it may borrow `sheets` and `languages`, and no `Arc` and no copy is needed. The compiler checks it.
+- `AtomicUsize::fetch_add` adds one and returns the old number, in a single step that no other thread can interrupt. With `n = n + 1` two threads could both read 4, and page 4 would be read twice.
+- The loop `for (i, result) in heard` ends by itself when every sender is gone. That is why `drop(send)` stands before it. Without that line the first thread would hold a sender itself and wait for ever.
+- A test pressed "cancel" after the last page was read, and the job still said "done": from there on no engine ran that would have noticed. Now the job asks once more before it saves.
+- Tesseract gives every word a score. The mark `(?)` in the file is honest about it, and so is the sentence under the result: a word without a mark can be wrong too.

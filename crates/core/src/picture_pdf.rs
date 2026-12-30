@@ -81,12 +81,12 @@ impl Task for Album {
         }
         Ok(Done {
             path: output.finish()?,
-            from: None,
             proof: format!(
                 "{} compared with the pictures.",
                 count(bound.pages.len(), "page")
             ),
             notes,
+            ..Done::default()
         })
     }
 }
