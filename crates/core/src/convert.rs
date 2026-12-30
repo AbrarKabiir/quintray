@@ -188,7 +188,7 @@ impl Problem {
     }
 
     /// The person can do something about it by looking at one of the files.
-    pub(crate) fn is_about_a_file(&self) -> bool {
+    fn is_about_a_file(&self) -> bool {
         matches!(
             self,
             Problem::Empty
@@ -199,6 +199,15 @@ impl Problem {
                 | Problem::Password
                 | Problem::Forbidden
         )
+    }
+
+    /// Says which file is at fault when a job has `count` of them.
+    pub(crate) fn about(self, file: &Path, count: usize) -> Self {
+        if count > 1 && self.is_about_a_file() {
+            Problem::OneOfThem(name_of(file), Box::new(self))
+        } else {
+            self
+        }
     }
 
     /// When a job fails because its drive is full, the engine only says that something went wrong.

@@ -18,6 +18,8 @@ use crate::sys;
 
 /// What `quintray-pages` returns when it cannot load PDFium.
 pub const NO_LIBRARY: u8 = 3;
+/// How many pixels wide a page is drawn when it is only compared.
+pub const DRAWN: i32 = 480;
 /// A sketch has this many colours in each row, and as many rows.
 const SKETCH: u32 = 32;
 /// How far two sketches of the same page may be apart in one place, of 255. The same page turned is
@@ -39,6 +41,8 @@ pub enum Line {
     About(About),
     /// One for each page, in order.
     Page(Page),
+    /// A page is in a file now.
+    Drawn(Drawn),
     /// The file needs a password.
     Locked,
     /// Nobody can read it. The text is for the log.
@@ -51,6 +55,14 @@ pub struct About {
     pub signed: bool,
     /// It opens without a password, but its owner has forbidden something.
     pub guarded: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Drawn {
+    /// Of the file.
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -190,6 +202,7 @@ pub fn look(
         }
         Ok(Line::Locked) => trouble = Some(Problem::Password),
         Ok(Line::Damaged(why)) => trouble = Some(Problem::Damaged(why)),
+        Ok(Line::Drawn(_)) => {}
         Err(error) => trouble = Some(Problem::Damaged(error.to_string())),
     });
     let log = log.map_err(from_pdfium)?;

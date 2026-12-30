@@ -69,6 +69,32 @@ pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
     verify(job, before, colours, facts.pages)
 }
 
+/// The picture upright, in the usual colours and exactly this large.
+pub(crate) fn draw(
+    engines: &Engines,
+    input: &Path,
+    from: Format,
+    (width, height): (u32, u32),
+    cancel: &Cancel,
+) -> Result<image::RgbImage, Problem> {
+    let said = engines
+        .run(Engine::ImageMagick)
+        .env("MAGICK_TEMPORARY_PATH", engines.scratch())
+        .args([format!("{}:-[0]", coder(from))])
+        .args(plan(Bmp, Colours::ToSrgb, false))
+        .args(["-resize", &format!("{width}x{height}!"), "png:-"])
+        .input(input)
+        .read(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))?;
+    if tells_of_damage(&said.log) {
+        return Err(Problem::Damaged(said.log));
+    }
+    let picture = image::load_from_memory_with_format(&said.stdout, image::ImageFormat::Png);
+    Ok(picture
+        .map_err(|e| Problem::Damaged(e.to_string()))?
+        .into_rgb8())
+}
+
 struct Facts {
     width: u64,
     height: u64,

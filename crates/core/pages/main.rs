@@ -6,16 +6,15 @@
 
 use std::ffi::OsString;
 use std::fs::File;
-use std::io::{self, Write};
+use std::io::{self, BufWriter, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::{env, error};
 
+use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::PngEncoder;
 use pdfium_render::prelude::*;
-use quintray_core::pdf::{About, Line, NO_LIBRARY, Page, library_version, sketch_of};
-
-/// The longer side of a page that is only drawn to be compared.
-const SMALL: i32 = 480;
+use quintray_core::pdf::{About, DRAWN, Drawn, Line, NO_LIBRARY, Page, library_version, sketch_of};
 
 type Any<T> = Result<T, Box<dyn error::Error>>;
 
@@ -51,6 +50,18 @@ fn run(pdfium: &Pdfium, args: &[OsString]) -> Any<()> {
     match words.as_slice() {
         // `look sketch 0 <file>`: draw every page too, and look at all pages.
         ["look", how, most, _] => look(pdfium, &args[3], *how == "sketch", most.parse()?),
+        // `draw jpg 0 3 150 "notes page " <folder> <file>`: three pages, from the first one on.
+        ["draw", format, first, count, dpi, prefix, _, _] => {
+            let order = Draw {
+                format,
+                first: first.parse()?,
+                count: count.parse()?,
+                dpi: dpi.parse()?,
+                prefix,
+                folder: PathBuf::from(&args[6]),
+            };
+            draw(pdfium, &order, &args[7])
+        }
         _ => Err("unknown order".into()),
     }
 }
@@ -136,8 +147,73 @@ fn describe(page: &PdfPage, sketched: bool) -> Any<Page> {
 /// The page drawn small. A new page is compared by it.
 fn sketch(page: &PdfPage) -> Any<Vec<u8>> {
     let config = PdfRenderConfig::new()
-        .set_target_width(SMALL)
-        .set_maximum_height(SMALL * 2);
+        .set_target_width(DRAWN)
+        .set_maximum_height(DRAWN * 2);
     let drawn = page.render_with_config(&config)?.as_image()?;
     Ok(sketch_of(&drawn.into_rgb8()))
+}
+
+/// What to draw, and where to.
+struct Draw<'a> {
+    format: &'a str,
+    first: i32,
+    /// 0 for all.
+    count: i32,
+    dpi: f32,
+    /// Comes before the number of the page in each name.
+    prefix: &'a str,
+    folder: PathBuf,
+}
+
+/// Draws pages into files. Returns after the last one, and says a line after each.
+fn draw(pdfium: &Pdfium, order: &Draw, path: &OsString) -> Any<()> {
+    let document = match open(pdfium, path) {
+        Ok(document) => document,
+        Err(line) => return say(&line),
+    };
+    let pages = document.pages();
+    let count = if order.count == 0 {
+        pages.len()
+    } else {
+        order.count
+    };
+    let last = (order.first + count).min(pages.len());
+    let digits = pages.len().to_string().len();
+    for number in order.first..last {
+        let page = match pages.get(number) {
+            Ok(page) => page,
+            Err(error) => {
+                let what = format!("page {}: {error}", number + 1);
+                return say(&Line::Damaged(what));
+            }
+        };
+        let (width, height) = pixels(&page, order.dpi);
+        let config = PdfRenderConfig::new()
+            .set_fixed_size(width, height)
+            .use_print_quality(true);
+        let drawn = page.render_with_config(&config)?.as_image()?.into_rgb8();
+        let name = format!("{}{:0digits$}.{}", order.prefix, number + 1, order.format);
+        // Never over a file that is there.
+        let file = BufWriter::new(File::create_new(order.folder.join(&name))?);
+        match order.format {
+            "jpg" => JpegEncoder::new_with_quality(file, 92).encode_image(&drawn)?,
+            _ => drawn.write_with_encoder(PngEncoder::new(file))?,
+        }
+        say(&Line::Drawn(Drawn {
+            name,
+            width: drawn.width(),
+            height: drawn.height(),
+        }))?;
+    }
+    Ok(())
+}
+
+/// The size of a page at this many pixels for each inch. A poster is drawn coarser, so that no
+/// picture gets larger than 60 megapixels.
+fn pixels(page: &PdfPage, dpi: f32) -> (i32, i32) {
+    const MOST: f32 = 60_000_000.0;
+    let (width, height) = (page.width().value / 72.0, page.height().value / 72.0);
+    let dpi = dpi.min((MOST / (width * height).max(0.01)).sqrt());
+    let side = |inches: f32| (inches * dpi).round().clamp(1.0, 60_000.0) as i32;
+    (side(width), side(height))
 }

@@ -13,6 +13,8 @@ pub mod media_plan;
 pub mod output;
 pub mod pages;
 pub mod pdf;
+mod pdf_writer;
+pub mod picture_pdf;
 mod pictures;
 pub mod process;
 pub mod queue;

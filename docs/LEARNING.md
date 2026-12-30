@@ -368,3 +368,13 @@ The page numbers go to qpdf in a small file, because Windows limits a command li
 - Likely question: "Why is `finish(self)` not simply part of `drop`?" `drop` cannot return an error, and renaming can fail. Work that can fail belongs in a method that returns a `Result`.
 - `[OsString; 9]` is an array: its length is part of its type and it needs no memory from the heap. A `Vec` can grow. Here the number of arguments never changes, and the compiler counts them.
 - The first test was wrong. It expected a scan to shrink that had already been packed as tightly as possible. The new test makes the kind of scan that a real scanner writes. The old case stayed as a test of its own, because "nothing to gain" is a result too.
+
+## 7. Writing bytes to anything
+
+`Writer<W: Write>` puts a PDF together. `W` can be a file, a `Vec<u8>` in memory or a network connection: everything that has the trait `Write`. The writer does not know which one it is, and the compiler makes a version for each type that is really used. So the same code can write to the drive in the app and into memory in a test.
+
+- `BufWriter::new(file)` collects small pieces and gives them to Windows in blocks of 8 KB. Without it, every `write!` would be a call into the system. Likely question: "What is dangerous about it?" When it is dropped, it writes the rest, and an error at that moment is lost. So `finish()` calls `flush()?` and reports it.
+- `finish(mut self)` takes the writer itself. After it nobody can add a page to a file that has its end already.
+- A PDF is a list of numbered objects and, at the end, a table with the place of each one. That table has to be right to the byte. qpdf checks the finished file in the test, because my own code would believe my own table.
+- A JPG goes into the PDF byte for byte. Only the parts that talk *about* the photo stay out: camera, date and place. Unpacking and packing it again would lose quality each time.
+- The check compared the page with the photo and said "different, by 16 of 255". It was tempting to allow 20. A map of the differences showed the reason: only the edge of the photo was off, by half a pixel, because PDFium fills every pixel that a picture touches. Now the expected page is drawn by the same rule, and the limit is still 12.

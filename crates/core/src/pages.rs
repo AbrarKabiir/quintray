@@ -102,11 +102,10 @@ impl Task for Arrange {
 
 impl Arrange {
     fn name(&self) -> String {
-        let first = self.inputs.first().map(|path| stem(path));
-        let first = first.unwrap_or_default();
-        match self.inputs.len() {
-            ..=1 => format!("{first} edited"),
-            n => format!("{first} and {} more", n - 1),
+        match &self.inputs[..] {
+            [only] => format!("{} edited", stem(only)),
+            [first, ..] => joined_name(first, self.inputs.len()),
+            [] => String::new(),
         }
     }
 }
@@ -260,13 +259,7 @@ pub(crate) fn open(
             let share = (i as f32 + share) / inputs.len() as f32;
             on_stage(Stage::Converting(share * LOOKING));
         };
-        let in_one_of_many = |problem: Problem| {
-            if inputs.len() > 1 && problem.is_about_a_file() {
-                Problem::OneOfThem(name_of(path), Box::new(problem))
-            } else {
-                problem
-            }
-        };
+        let in_one_of_many = |problem: Problem| problem.about(path, inputs.len());
         let pdf =
             pdf::look(engines, path, Depth::Whole, cancel, &mut on_page).map_err(in_one_of_many)?;
         // The new file keeps the protection of the first one. That of the others would be lost.
@@ -355,9 +348,17 @@ fn in_short(numbers: impl Iterator<Item = usize>) -> String {
     text
 }
 
-fn size_of_all(inputs: &[PathBuf]) -> u64 {
+pub(crate) fn size_of_all(inputs: &[PathBuf]) -> u64 {
     let size = |path: &PathBuf| fs::metadata(path).map_or(0, |about| about.len());
     inputs.iter().map(size).sum()
+}
+
+/// "notes" for one file, "notes and 2 more" for three.
+pub(crate) fn joined_name(first: &Path, count: usize) -> String {
+    match count {
+        ..=1 => stem(first),
+        n => format!("{} and {} more", stem(first), n - 1),
+    }
 }
 
 pub(crate) fn stem(path: &Path) -> String {
