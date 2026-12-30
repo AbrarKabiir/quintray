@@ -230,11 +230,23 @@ switch ($order.do) {
                 [Windows.Forms.Clipboard]::SetDataObject((New-FileList $order.paths), $true)
             }
             'copied'
-            [void][Console]::In.ReadLine()
+            # Windows asks the owner of the clipboard before another program may write to it, and that
+            # program waits for the answer. So this one has to listen.
+            if ($order.hangs) { [void][Console]::In.ReadLine() }
+            else {
+                $end = [Console]::OpenStandardInput().ReadAsync((New-Object byte[] 1), 0, 1)
+                while (-not $end.IsCompleted) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
+            }
         } finally {
-            if ($before.GetFormats().Count) { [Windows.Forms.Clipboard]::SetDataObject($before, $true) }
+            # Whoever was waiting comes first, and then it is tried for two seconds.
+            [Windows.Forms.Application]::DoEvents()
+            if ($before.GetFormats().Count) { [Windows.Forms.Clipboard]::SetDataObject($before, $true, 20, 100) }
             else { [Windows.Forms.Clipboard]::Clear() }
         }
+    }
+    'copied' {
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        [Windows.Forms.Clipboard]::GetText()
     }
     # Which files are marked in the Explorer window of this folder? Then only that window is closed.
     'explorer' {

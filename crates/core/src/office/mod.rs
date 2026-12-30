@@ -1,5 +1,6 @@
 //! Microsoft Office and LibreOffice. They are not part of Quintray: a person has them or not.
 
+use std::env;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -99,8 +100,10 @@ fn microsoft(app: App) -> Option<PathBuf> {
     program_in(&text_of(HKEY_LOCAL_MACHINE, &entry)?)
 }
 
+/// `QUINTRAY_LIBREOFFICE` names the folder of one that was only unpacked and not installed.
 fn libre() -> Option<PathBuf> {
-    let folder = text_of(HKEY_LOCAL_MACHINE, r"SOFTWARE\LibreOffice\UNO\InstallPath")?;
+    let installed = || text_of(HKEY_LOCAL_MACHINE, r"SOFTWARE\LibreOffice\UNO\InstallPath");
+    let folder = env::var("QUINTRAY_LIBREOFFICE").ok().or_else(installed)?;
     program_in(&PathBuf::from(folder).join("soffice.bin").to_string_lossy())
 }
 

@@ -4,7 +4,11 @@
 //! dialog must not stop the window.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
+use arboard::Clipboard;
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
 use quintray_core::arrivals;
@@ -28,6 +32,8 @@ use crate::wire::{
 const PAST: u32 = 500;
 /// The page asks for small pictures a few at a time, as the person scrolls.
 const MOST_SMALL: usize = 24;
+/// So long the clipboard may take.
+const PATIENCE: Duration = Duration::from_secs(3);
 
 /// The page has loaded and wants to hear of everything from now on.
 #[tauri::command]
@@ -169,12 +175,17 @@ pub fn show_languages(desk: State<Desk>) {
     }
 }
 
-/// False when another program holds the clipboard.
+/// False when another program holds the clipboard. Windows asks its last owner first, and if that one
+/// hangs, the question takes for ever. So it is asked from a thread of its own.
 #[tauri::command(async)]
 pub fn copy_text(text: String) -> bool {
-    arboard::Clipboard::new()
-        .and_then(|mut clipboard| clipboard.set_text(text))
-        .is_ok()
+    let (done, copied) = mpsc::channel();
+    thread::spawn(move || {
+        let result = Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text));
+        // Nobody listens any more when it took too long.
+        let _ = done.send(result.is_ok());
+    });
+    copied.recv_timeout(PATIENCE).unwrap_or(false)
 }
 
 #[tauri::command(async)]

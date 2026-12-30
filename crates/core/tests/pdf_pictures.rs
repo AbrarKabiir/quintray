@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use common::{Workplace, close, fixture, qpdf};
 use quintray_core::convert::{Done, Problem, Stage};
 use quintray_core::formats::Format::{self, Jpg, Png};
-use quintray_core::pdf_pictures::PagePictures;
+use quintray_core::pdf_pictures::{PagePictures, small};
 use quintray_core::process::Cancel;
 
 fn task(work: &Workplace, input: &Path, to: Format, pages: Option<Vec<usize>>) -> PagePictures {
@@ -102,6 +102,22 @@ fn only_the_chosen_pages_are_drawn_and_the_numbers_sort_well() {
     );
     let hoped = ["01", "02", "07", "12"].map(|n| format!("long page {n}.jpg"));
     assert_eq!(names(&done.path), hoped);
+}
+
+/// The window asks for twelve at a time, without counting first.
+#[test]
+fn small_pictures_end_where_the_pages_end() {
+    let work = Workplace::new();
+    let input = fixture("notes.pdf");
+    let count = |first, count| {
+        small(&work.engines, &input, first, count, 30)
+            .unwrap()
+            .len()
+    };
+    assert_eq!(count(0, 12), 3);
+    assert_eq!(count(2, 12), 1);
+    assert_eq!(count(1, 1), 1);
+    assert_eq!(count(3, 12), 0);
 }
 
 #[test]

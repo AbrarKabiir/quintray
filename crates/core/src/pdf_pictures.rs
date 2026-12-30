@@ -176,7 +176,8 @@ impl PagePictures {
     }
 }
 
-/// Small pictures of some pages, to look at. `first` counts from 0. Each one is a JPG.
+/// Small pictures of some pages, to look at. `first` counts from 0. Each one is a JPG. They end where
+/// the PDF ends, so `count` may be too large.
 pub fn small(
     engines: &Engines,
     pdf: &Path,
@@ -194,7 +195,7 @@ pub fn small(
         prefix: String::new(),
     };
     let cancel = Cancel::default();
-    let drawn = draw(engines, pdf, &order, work.path(), &cancel, &mut |_| {})?;
+    let drawn = draw_some(engines, pdf, &order, work.path(), &cancel, &mut |_| {})?;
     let read = |page: &Drawn| Ok(fs::read(work.path().join(&page.name))?);
     drawn.iter().map(read).collect()
 }
@@ -209,8 +210,24 @@ pub(crate) struct Order {
     pub prefix: String,
 }
 
-/// Lets PDFium draw some pages into a folder. `on_page` hears how many are ready.
+/// Lets PDFium draw some pages into a folder, and every one of them. `on_page` hears how many are ready.
 pub(crate) fn draw(
+    engines: &Engines,
+    pdf: &Path,
+    order: &Order,
+    folder: &Path,
+    cancel: &Cancel,
+    on_page: &mut dyn FnMut(usize),
+) -> Result<Vec<Drawn>, Problem> {
+    let drawn = draw_some(engines, pdf, order, folder, cancel, on_page)?;
+    if drawn.len() != order.pages.1 {
+        return Err(Problem::Damaged("a page is missing".into()));
+    }
+    Ok(drawn)
+}
+
+/// The same, but it is no mistake to ask for more pages than there are.
+fn draw_some(
     engines: &Engines,
     pdf: &Path,
     order: &Order,
@@ -238,7 +255,6 @@ pub(crate) fn draw(
         .map_err(from_pdfium)?;
     match trouble {
         Some(why) => Err(Problem::Damaged(why)),
-        None if drawn.len() != count => Err(Problem::Damaged("a page is missing".into())),
         None => Ok(drawn),
     }
 }

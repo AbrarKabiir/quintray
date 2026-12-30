@@ -504,3 +504,17 @@ The house must be drawn again only when something on the desk is different. `onD
 - `placeOnDesk` is a plain function from papers to places. It knows nothing of 3D, so its tests run in a millisecond and need no graphics chip.
 - There are five sheets for three papers, because two may still be shrinking away while new ones come. They are made once and used again. Making a new texture for every file would let the memory of the graphics chip grow.
 - My first test looked at the desk a few milliseconds before the house had drawn it. The fix is a test that waits for what it expects, not a pause with a guessed length.
+
+## 21. What only the real window could show
+
+Until now the page was tested with a stand-in that I wrote myself. It behaves as I believe the program behaves. In the real window two things were different:
+
+- The page asks for twelve small pictures at a time. For a PDF with three pages the program answered "a page is missing" and gave none, so the last pages of nearly every PDF would have stayed blank. The stand-in had simply given three. Now there is a test in Rust for it.
+- "Copy the text" can wait for ever. Windows asks the last owner of the clipboard before another program may write to it, and a program that hangs never answers.
+
+The second one is a good Rust question: "How do you put a time limit on a call that has none?"
+
+- `thread::spawn(move || ...)` does the work, and `let (done, copied) = mpsc::channel()` carries the answer back. `copied.recv_timeout(3 seconds)` waits for the answer or for the clock, whichever comes first.
+- `move` gives `text` and `done` to the thread. It has to own them, because the function may have returned long before the thread ends. Without `move` the compiler refuses.
+- When nobody listens any more, `done.send(..)` returns an error and does not panic. Here that is no mistake, and `let _ =` says so.
+- The thread itself cannot be stopped from outside. Rust has no "kill thread", because the thread could hold a lock or half-written data. For an engine I use a process, because a process can be ended safely.

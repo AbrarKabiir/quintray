@@ -24,6 +24,8 @@ interface Options {
   settings?: Partial<Settings>;
   engines?: string;
   port?: number;
+  /** Where LibreOffice is, if it is not installed. */
+  libre?: string;
   /** A program from the installer. It has its own engines. */
   installed?: string;
 }
@@ -55,6 +57,7 @@ export class Quintray {
       ...process.env,
       QUINTRAY_ENGINES: options.engines ?? ENGINES,
       QUINTRAY_DATA_DIR: data,
+      ...(options.libre && { QUINTRAY_LIBREOFFICE: options.libre }),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: orders.join(' '),
     };
     if (options.installed) delete env.QUINTRAY_ENGINES;

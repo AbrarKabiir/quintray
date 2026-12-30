@@ -6,6 +6,8 @@ export default defineConfig({
   testMatch: ['app/*.spec.ts', 'offline/*.spec.ts'],
   outputDir: './test-results/offline',
   globalSetup: './tests/offline/setup.ts',
+  // Microsoft Office goes online by itself (ADR 17). `npm run watch-office` looks at it apart.
+  grepInvert: /@office/,
   workers: 1,
   timeout: 60_000,
   reporter: [['list']],

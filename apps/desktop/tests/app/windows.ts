@@ -33,7 +33,7 @@ export const answerFolder = async (app: Quintray, folder: string) =>
 
 /** Has something on the clipboard while `use` runs. What you had copied comes back after it. */
 export async function whileCopied(
-  what: { paths: string[] } | { picture: string } | { text: string },
+  what: { paths: string[] } | { picture: string } | { text: string; hangs?: boolean },
   use: () => Promise<void>,
 ): Promise<void> {
   const holder: ChildProcess = spawn('powershell', command({ do: 'copy', ...what }), {
@@ -52,6 +52,9 @@ export async function whileCopied(
     await gone;
   }
 }
+
+/** The words that are on the clipboard now. Only for use inside `whileCopied`. */
+export const copiedText = (): string => run({ do: 'copied' }).join('\n');
 
 /** The cross at the top right. */
 export const closeWindow = (app: Quintray) => void run({ do: 'close', id: app.id });
