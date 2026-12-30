@@ -17,6 +17,8 @@ use crate::settings::{Season, Settings};
 #[derive(Debug, Serialize, TS)]
 pub struct Start {
     pub settings: Settings,
+    /// The page before this one stopped working, and its jobs were stopped.
+    pub crashed: bool,
 }
 
 #[derive(Debug, Serialize, TS)]

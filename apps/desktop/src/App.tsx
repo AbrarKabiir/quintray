@@ -58,6 +58,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     settings.folder,
     useCallback(() => open('convert'), [open]),
     useCallback((folder: string) => change({ folder }), [change]),
+    start.crashed,
   );
   const closing = useClosing(core, convert.rows);
   useSound(settings, convert.busy, convert.rows);

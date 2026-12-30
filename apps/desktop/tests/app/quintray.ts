@@ -35,6 +35,7 @@ export class Quintray {
     readonly started: number,
     private readonly program: ChildProcess,
     private readonly browser: Browser,
+    private readonly port: number,
   ) {}
 
   static async open(options: Options = {}): Promise<Quintray> {
@@ -63,7 +64,7 @@ export class Quintray {
     // The window shows an empty page for a moment before Quintray's own.
     await page.waitForURL(/tauri\.localhost/);
     await page.waitForFunction(() => (Reflect.get(window, 'quintray')?.house.frames ?? 0) > 0);
-    return new Quintray(page, data, started, program, browser);
+    return new Quintray(page, data, started, program, browser, port);
   }
 
   /** Lets a test go on while another window is in front, for example yours. */
@@ -125,6 +126,34 @@ export class Quintray {
       ]);
     }
     return this.program.exitCode;
+  }
+
+  /** After the page has crashed, Playwright gives up on it. This looks at the window anew. */
+  async pageAfterCrash(): Promise<Page> {
+    for (let i = 0; i < 40; i++) {
+      const browser = await connect(`http://127.0.0.1:${this.port}`);
+      const page = browser.contexts()[0]?.pages()[0];
+      if (page?.url().includes('tauri.localhost')) return page;
+      await browser.close();
+      await new Promise((later) => setTimeout(later, 250));
+    }
+    throw new Error('the page has not come back');
+  }
+
+  /** Ends one process of the browser engine, as if it had crashed. */
+  killEngine(kind: 'page' | 'graphics' | 'all'): void {
+    const which = {
+      page: "$_.CommandLine -like '*--type=renderer*'",
+      graphics: "$_.CommandLine -like '*--type=gpu-process*'",
+      all: `$_.ParentProcessId -eq ${this.id}`,
+    }[kind];
+    const kill = `
+      $all = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'"
+      $top = ($all | Where-Object ParentProcessId -eq ${this.id}).ProcessId
+      $it = @($all | Where-Object { $_.ProcessId -eq $top -or $_.ParentProcessId -eq $top } | Where-Object { ${which} })
+      if ($it.Count -ne 1) { throw "found $($it.Count)" }
+      Stop-Process -Id $it.ProcessId -Force`;
+    execFileSync('powershell', ['-NoProfile', '-Command', kill]);
   }
 
   /** As if Windows had ended it in the Task Manager. */

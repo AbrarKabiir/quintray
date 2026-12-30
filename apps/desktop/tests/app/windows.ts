@@ -66,5 +66,15 @@ export const minimise = (app: Quintray) => void run({ do: 'minimise', id: app.id
 export const restore = (app: Quintray) => void run({ do: 'restore', id: app.id });
 export const isMinimised = (app: Quintray) => run({ do: 'look', id: app.id })[0] === 'True';
 
+/** Closes all dialogs of Windows that this program has open. Gives back how many there were. */
+export const dismissDialogs = (app: Quintray): number =>
+  Number(run({ do: 'dismiss', id: app.id })[0]);
+
+/** Waits for a plain message of Windows from this program, reads it and presses OK. */
+export function readMessage(id: number): { title: string; text: string } {
+  const [title = '', ...text] = run({ do: 'message', id });
+  return { title, text: text.join(' ') };
+}
+
 /** The files that Explorer has marked in this folder. Closes that Explorer window again. */
 export const markedInExplorer = (folder: string): string[] => run({ do: 'explorer', folder });

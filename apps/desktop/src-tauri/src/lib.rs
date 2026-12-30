@@ -1,15 +1,18 @@
 //! Quintray's window. It shows what `quintray-core` does and passes on what the person asks for.
 
-use std::env;
+use std::error::Error;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::Path;
 use std::sync::mpsc;
+use std::{env, process, thread};
 
 use quintray_core::session::data_folder;
 use tauri::window::Color;
 use tauri::{
-    AppHandle, DragDropEvent, Manager, PhysicalSize, RunEvent, Url, Webview, WebviewUrl,
+    App, AppHandle, DragDropEvent, Manager, PhysicalSize, RunEvent, Url, Webview, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
+use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Environment;
 use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::UISettings;
 
@@ -20,6 +23,7 @@ use crate::wire::{Drag, text};
 mod browser;
 mod commands;
 mod desk;
+mod message;
 mod news;
 mod settings;
 pub mod wire;
@@ -47,30 +51,16 @@ pub fn run() -> tauri::Result<()> {
         }))
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
-            let pictures = app
-                .path()
-                .picture_dir()
-                .or_else(|_| app.path().home_dir())?;
-            app.manage(Desk::new(page, data.clone(), pictures)?);
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                .title("Quintray")
-                // Everything that Quintray keeps on this PC is in one folder.
-                .with_environment(browser::environment(&data.join("webview"))?)
-                .on_navigation(is_our_page)
-                .inner_size(1440.0, 860.0)
-                .min_inner_size(960.0, 640.0)
-                .prevent_overflow()
-                .center()
-                .zoom_hotkeys_enabled(true)
-                .background_color(NIGHT)
-                .build()?;
-            let (sender, refuses) = mpsc::channel();
-            window.with_webview(move |view| {
-                // The other end is two lines below.
-                let _ = sender.send(browser::refuse_strangers(&view));
-            })?;
-            refuses.recv()??;
-            app.manage(follow_text_size(window)?);
+            // Without a window nobody would hear of an error, so it is told here.
+            let Ok(engine) = browser::environment(&data.join("webview")) else {
+                message::tell(message::NO_WEBVIEW);
+                process::exit(1);
+            };
+            if let Err(error) = open(app, page, &data, engine) {
+                eprintln!("Quintray could not start: {error}");
+                message::tell(message::NO_START);
+                process::exit(1);
+            }
             Ok(())
         })
         .on_window_event(move |window, event| match event {
@@ -114,6 +104,52 @@ pub fn run() -> tauri::Result<()> {
             }
         });
     Ok(())
+}
+
+/// Makes everything that lives as long as the window, and then the window.
+fn open(
+    app: &App,
+    page: Page,
+    data: &Path,
+    engine: ICoreWebView2Environment,
+) -> Result<(), Box<dyn Error>> {
+    let pictures = app
+        .path()
+        .picture_dir()
+        .or_else(|_| app.path().home_dir())?;
+    app.manage(Desk::new(page, data.to_owned(), pictures)?);
+    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .title("Quintray")
+        // Everything that Quintray keeps on this PC is in one folder.
+        .with_environment(engine)
+        .on_navigation(is_our_page)
+        .inner_size(1440.0, 860.0)
+        .min_inner_size(960.0, 640.0)
+        .prevent_overflow()
+        .center()
+        .zoom_hotkeys_enabled(true)
+        .background_color(NIGHT)
+        .build()?;
+    let (sender, prepared) = mpsc::channel();
+    let handle = app.handle().clone();
+    window.with_webview(move |view| {
+        let ready = browser::refuse_strangers(&view)
+            .and_then(|()| browser::survive_crashes(&view, move || give_up(handle.clone())));
+        // The other end is two lines below.
+        let _ = sender.send(ready);
+    })?;
+    prepared.recv()??;
+    app.manage(follow_text_size(window)?);
+    Ok(())
+}
+
+/// The window is gone for good. Whoever calls this must not wait, so a thread does it.
+fn give_up(app: AppHandle) {
+    thread::spawn(move || {
+        app.state::<Desk>().queue.stop();
+        message::tell(message::ENGINE_GONE);
+        app.exit(1);
+    });
 }
 
 /// The window shows Quintray and nothing else.

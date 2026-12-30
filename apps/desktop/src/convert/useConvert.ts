@@ -20,6 +20,8 @@ import {
 import { looksTheSame, Pace } from './pace';
 
 const NONE: readonly Row[] = [];
+const CRASHED =
+  'The window stopped working and was opened again. Files that were being converted were stopped. History shows them.';
 const NOTHING_COPIED = 'Nothing to paste. Copy a file or a picture first.';
 
 /** Holds the person's files while the window is open, whichever room is shown. */
@@ -28,10 +30,11 @@ export function useConvert(
   folder: string | null,
   onBring: () => void,
   onFolder: (folder: string) => void,
+  crashed: boolean,
 ) {
   const [rows, setRows] = useState(NONE);
-  const [leftOut, setLeftOut] = useState('');
-  const [said, setSaid] = useState('');
+  const [leftOut, setLeftOut] = useState(crashed ? CRASHED : '');
+  const [said, setSaid] = useState(crashed ? CRASHED : '');
   const [smallest, setSmallest] = useState(false);
   const [looking, setLooking] = useState(0);
   const [over, setOver] = useState(false);

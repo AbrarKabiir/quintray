@@ -27,7 +27,11 @@ volume: number,
  */
 welcomed: boolean, };
 
-export type Start = { settings: Settings, };
+export type Start = { settings: Settings, 
+/**
+ * The page before this one stopped working, and its jobs were stopped.
+ */
+crashed: boolean, };
 
 export type Trouble = "empty" | "unknown" | "folder" | "gone" | "too-many";
 

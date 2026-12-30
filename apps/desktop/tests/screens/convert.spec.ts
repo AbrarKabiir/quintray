@@ -142,6 +142,20 @@ test('files come from the dialog, a drop or Ctrl V', async ({ page }) => {
   await expect(page.getByRole('listitem')).toHaveCount(5);
 });
 
+for (const season of ['winter', 'summer']) {
+  test(`after a crash the room says so, in ${season}`, async ({ page }) => {
+    await open(page, season, '&crashed');
+    const words =
+      'The window stopped working and was opened again. Files that were being converted were stopped. History shows them.';
+    await expect(page.locator('.left-out')).toHaveText(words);
+    await expect(page.getByRole('status')).toHaveText(words);
+    await look(page, `convert-crashed-${season}`);
+    // The sentence has done its work when the next files come.
+    await page.evaluate(() => window.standIn.drop('a.heic'));
+    await expect(page.locator('.left-out')).toHaveCount(0);
+  });
+}
+
 test('files dropped on another room open the workshop', async ({ page }) => {
   await open(page);
   await page.getByRole('navigation').getByRole('button', { name: 'Study' }).click();

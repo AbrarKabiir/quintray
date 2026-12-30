@@ -109,6 +109,7 @@ const good = (path: string, to: string): JobState => ({
 
 export const core: Core = {
   start: async () => ({
+    crashed: asked.has('crashed'),
     settings: {
       season: asked.get('season') === 'summer' ? 'summer' : 'winter',
       folder: asked.get('folder'),

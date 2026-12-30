@@ -194,6 +194,25 @@ switch ($order.do) {
         [void](Wait-For { -not (Get-Dialog $order.id) } 'the dialog to close')
         $title
     }
+    # Closes every dialog that is open and says how many there were.
+    'dismiss' {
+        $count = 0
+        while ($dialog = Get-Dialog $order.id) {
+            $count++
+            $window = $dialog.Current.NativeWindowHandle
+            [void][Hand]::PostMessageW($window, 0x10, 0, 0)
+            [void](Wait-For { $now = Get-Dialog $order.id; -not $now -or $now.Current.NativeWindowHandle -ne $window } 'the dialog to close')
+        }
+        $count
+    }
+    # Reads a message of Windows and presses its only button.
+    'message' {
+        $dialog = Wait-For { Get-Dialog $order.id } 'the message'
+        $ok = Wait-For { Get-Part $dialog '2' 'Button' } 'its button'
+        $dialog.Current.Name
+        (Get-Part $dialog '65535' 'Static').Current.Name
+        [void][Hand]::PostMessageW($ok.Current.NativeWindowHandle, 0xF5, 0, 0)
+    }
     # Copies something, waits until the test has used it, then puts back what was there.
     'copy' {
         $before = New-Object Windows.Forms.DataObject

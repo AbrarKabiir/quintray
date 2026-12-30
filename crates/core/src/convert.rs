@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::engines::{Engine, Engines};
 use crate::formats::{Format, Kind, Recognised, recognise};
-use crate::output::{Output, SaveError, check_space};
+use crate::output::{Output, SaveError, check_space, in_words};
 use crate::process::{Cancel, RunError};
 use crate::{media, pictures};
 
@@ -94,7 +94,7 @@ pub enum Problem {
     Save(#[from] SaveError),
     #[error("Cancelled.")]
     Cancelled,
-    #[error("Something in Windows went wrong: {0}")]
+    #[error("Something in Windows went wrong: {}", in_words(.0))]
     Windows(#[from] io::Error),
 }
 

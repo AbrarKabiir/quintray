@@ -24,13 +24,20 @@ struct Lines {
 }
 
 impl Page {
-    /// A page that was loaded again takes the place of the old one.
-    pub fn listens(&self, jobs: Channel<Vec<JobNews>>, drags: Channel<Drag>, closing: Channel<()>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(Lines {
+    /// A page that was loaded again takes the place of the old one. Says whether there was one.
+    pub fn listens(
+        &self,
+        jobs: Channel<Vec<JobNews>>,
+        drags: Channel<Drag>,
+        closing: Channel<()>,
+    ) -> bool {
+        let lines = Lines {
             jobs,
             drags,
             closing,
-        });
+        };
+        let mut place = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        place.replace(lines).is_some()
     }
 
     /// Says whether there is a page that can hear it.

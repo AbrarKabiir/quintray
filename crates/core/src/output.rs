@@ -19,7 +19,7 @@ pub enum SaveError {
     NoSpace { needed: u64, free: u64 },
     #[error("The drive is full.")]
     Full,
-    #[error("The file could not be saved: {0}")]
+    #[error("The file could not be saved: {}", in_words(.0))]
     Other(io::Error),
 }
 
@@ -32,6 +32,13 @@ impl SaveError {
             _ => SaveError::Other(error),
         }
     }
+}
+
+/// What Windows says about an error, without the number that the standard library adds.
+pub(crate) fn in_words(error: &io::Error) -> String {
+    let text = error.to_string();
+    let words = text.split(" (os error").next().unwrap_or_default().trim();
+    format!("{}.", words.trim_end_matches('.'))
 }
 
 /// A size as people read it: "812 MB".
@@ -336,6 +343,28 @@ mod tests {
         let folder = folder();
         let result = Output::new(&folder.path().join("gone"), "photo", "jpg");
         assert!(matches!(result, Err(SaveError::NoFolder(_))), "{result:?}");
+    }
+
+    #[test]
+    fn a_folder_that_goes_during_the_job_says_so_too() {
+        let folder = folder();
+        let place = folder.path().join("out");
+        fs::create_dir(&place).unwrap();
+        let output = Output::new(&place, "photo", "jpg").unwrap();
+        let error = sys::rename_without_replacing(&place.join("gone"), &place.join("new"));
+        assert_eq!(error.unwrap_err().kind(), io::ErrorKind::NotFound);
+        fs::remove_dir_all(&place).unwrap();
+        let error = check_space(&place, 1).unwrap_err();
+        assert!(matches!(error, SaveError::NoFolder(_)), "{error:?}");
+        assert!(matches!(output.finish(), Err(SaveError::NoFolder(_))));
+    }
+
+    #[test]
+    fn a_rare_error_is_told_without_its_number() {
+        // The network path was not found.
+        let error = SaveError::Other(io::Error::from_raw_os_error(53));
+        let text = error.to_string();
+        assert!(text.ends_with('.') && !text.contains("os error"), "{text}");
     }
 
     #[test]

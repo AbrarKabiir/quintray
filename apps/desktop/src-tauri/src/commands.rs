@@ -28,8 +28,9 @@ pub fn start(
 ) -> Start {
     // A page that was loaded again knows nothing about the jobs of the one before.
     desk.queue.cancel_all();
-    desk.page.listens(jobs, drags, closing);
+    let crashed = desk.page.listens(jobs, drags, closing);
     Start {
+        crashed,
         settings: settings::load(&desk.data),
     }
 }
@@ -53,7 +54,10 @@ pub fn look(paths: Vec<PathBuf>) -> Vec<FoundFile> {
 }
 
 #[tauri::command(async)]
-pub fn choose_files(window: WebviewWindow) -> Vec<String> {
+pub fn choose_files(desk: State<Desk>, window: WebviewWindow) -> Vec<String> {
+    let Ok(_only_one) = desk.dialog.try_lock() else {
+        return Vec::new();
+    };
     let known: Vec<_> = Format::ALL
         .into_iter()
         .filter(|format| !format.targets().is_empty())
@@ -69,7 +73,8 @@ pub fn choose_files(window: WebviewWindow) -> Vec<String> {
 }
 
 #[tauri::command(async)]
-pub fn choose_folder(window: WebviewWindow) -> Option<String> {
+pub fn choose_folder(desk: State<Desk>, window: WebviewWindow) -> Option<String> {
+    let _only_one = desk.dialog.try_lock().ok()?;
     let chosen = dialog(&window, "Choose where new files go").blocking_pick_folder();
     Some(text(&path_of(chosen?)?))
 }

@@ -26,6 +26,8 @@ pub struct Desk {
     /// Where a converted picture goes that was pasted and has no original to lie next to.
     pictures: PathBuf,
     pub page: Page,
+    /// Held while a dialog of Windows is open. A double click must not open two.
+    pub dialog: Mutex<()>,
     /// When the person was asked whether the jobs may be stopped, until there is an answer.
     asked: Mutex<Option<Instant>>,
 }
@@ -53,6 +55,7 @@ impl Desk {
             data,
             pictures,
             page,
+            dialog: Mutex::default(),
             asked: Mutex::default(),
         })
     }

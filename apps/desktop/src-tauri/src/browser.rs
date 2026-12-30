@@ -7,19 +7,22 @@
 //! Windows Update and may need other orders, so that test belongs to every release.
 #![allow(unsafe_code)]
 
+use std::cell::Cell;
 use std::path::Path;
 use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
 use tauri::Url;
 use tauri::webview::PlatformWebview;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
-    CreateCoreWebView2EnvironmentWithOptions, ICoreWebView2_22, ICoreWebView2Environment,
-    ICoreWebView2EnvironmentOptions,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+    COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL, CreateCoreWebView2EnvironmentWithOptions,
+    ICoreWebView2_22, ICoreWebView2Environment, ICoreWebView2EnvironmentOptions,
 };
 use webview2_com::{
     CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler,
-    WebResourceRequestedEventHandler, take_pwstr, wait_with_pump,
+    ProcessFailedEventHandler, WebResourceRequestedEventHandler, take_pwstr, wait_with_pump,
 };
 use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -104,6 +107,44 @@ pub fn refuse_strangers(view: &PlatformWebview) -> Result<()> {
                 COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
             )?;
         page.add_WebResourceRequested(&refuse, &mut 0)
+    }
+}
+
+/// A page that crashes again so soon will not get better.
+const SOON: Duration = Duration::from_secs(10);
+
+/// The page and the engine run in processes of their own and can crash without us. The page is
+/// loaded again. `gone` hears of it when that is no use. It must not wait for anything.
+pub fn survive_crashes(view: &PlatformWebview, gone: impl Fn() + 'static) -> Result<()> {
+    let last = Cell::new(None::<Instant>);
+    let look = ProcessFailedEventHandler::create(Box::new(move |page, args| {
+        let (Some(page), Some(args)) = (page, args) else {
+            return Ok(());
+        };
+        let mut what = COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+        // SAFETY: the engine gives us both, and `what` outlives the call.
+        unsafe { args.ProcessFailedKind(&mut what) }?;
+        match what {
+            COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => gone(),
+            COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => {
+                let again = last.replace(Some(Instant::now()));
+                if again.is_some_and(|at| at.elapsed() < SOON) {
+                    gone();
+                } else {
+                    // SAFETY: this is the thread of the window.
+                    unsafe { page.Reload() }?;
+                }
+            }
+            // The others are started again by the engine itself.
+            _ => {}
+        }
+        Ok(())
+    }));
+    // SAFETY: Tauri calls this on the thread of the window. The engine keeps `look` alive.
+    unsafe {
+        view.controller()
+            .CoreWebView2()?
+            .add_ProcessFailed(&look, &mut 0)
     }
 }
 

@@ -277,3 +277,15 @@ The browser engine is a Windows component written in C++. The compiler cannot lo
 - COM has to be started on each thread that uses it. The first version forgot that, compiled without a warning and stopped at the first start with "CoInitialize has not been called". An API can have rules that no type expresses.
 - The engine answers through a callback. An `mpsc` channel turns that into a value to wait for: the callback sends, the function receives. The wait has to go on handling window messages, because the answer itself arrives as one.
 - Trust a measurement, not a list of settings. The first order to the engine was spelled as in most guides, `~NOTFOUND`, and today's engine silently takes that for the name of a computer. Only its log showed it.
+
+## 25. Error types, and turning one into another
+
+`Result<T, E>` makes an error an ordinary value with a type. Each layer has its own: the `windows` crate answers with `windows::core::Error`, the standard library with `io::Error`, and Quintray with `Problem`, which is what a person reads. `map_err` and the `From` trait turn one into the next, and `?` calls `From` by itself.
+
+A conversion that compiles can still lose something. When the output folder was deleted during a job, the message was "os error -2147024893". Windows packs its error number 3 into a larger one, `0x80070003`. The ready-made `From` copied the large number, so the standard library did not know it, `kind()` said "something else", and the code that recognises a missing folder never ran. The function `as_io` takes the packing off, and three messages became right at once.
+
+- Likely question: "What does `?` do?" It returns early with the error, after `From::from`. So a function can use several libraries and have one error type.
+- The bug was found by an attack and not by reading. The test deletes the folder at the worst moment and then checks the sentence, not only that there was an error.
+- `Mutex::try_lock` answers at once instead of waiting. A double click on "Choose files" had opened two dialogs. Now the second call finds the lock taken and leaves. The guard is named `_only_one`, because a plain `_` would drop it immediately and lock nothing.
+- `Cell` changes a value through a shared reference, without a lock, in one thread. The crash handler must be a `Fn`, which may not change what it has captured, and still it has to remember when the last crash was.
+- A crash is a state like any other. The page runs in a process of its own, so the program survives it, loads the page again and says what happened. If it crashes twice in ten seconds, loading again would go on for ever, so the program stops its work, says so and ends.

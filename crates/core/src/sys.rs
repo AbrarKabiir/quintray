@@ -24,14 +24,22 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::HSTRING;
 
+/// The `windows` crate wraps the number of an error in a larger one, which the standard library does
+/// not know. Unpacked, it can tell a full drive from a folder that is gone.
+fn as_io(error: windows::core::Error) -> io::Error {
+    match error.code().0.cast_unsigned() {
+        code if code >> 16 == 0x8007 => io::Error::from_raw_os_error((code & 0xffff) as i32),
+        _ => error.into(),
+    }
+}
+
 /// Renames a file inside its folder. If the new name is taken, this fails and changes nothing.
 ///
 /// `std::fs::rename` would replace the other file.
 pub fn rename_without_replacing(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (long(from)?, long(to)?);
     // SAFETY: both strings end with a zero and live until the call returns.
-    unsafe { MoveFileExW(&from, &to, MOVEFILE_WRITE_THROUGH) }?;
-    Ok(())
+    unsafe { MoveFileExW(&from, &to, MOVEFILE_WRITE_THROUGH) }.map_err(as_io)
 }
 
 /// Bytes this person may still write on the drive that holds `folder`.
@@ -39,7 +47,7 @@ pub fn free_space(folder: &Path) -> io::Result<u64> {
     let folder = long(folder)?;
     let mut free = 0;
     // SAFETY: the string ends with a zero, and `free` outlives the call.
-    unsafe { GetDiskFreeSpaceExW(&folder, Some(&raw mut free), None, None) }?;
+    unsafe { GetDiskFreeSpaceExW(&folder, Some(&raw mut free), None, None) }.map_err(as_io)?;
     Ok(free)
 }
 
