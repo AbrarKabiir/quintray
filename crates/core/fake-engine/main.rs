@@ -16,6 +16,7 @@ use quintray_core::process::{Cancel, Run, stop_engines_with_us};
 use quintray_core::queue::{Limits, Queue, State};
 use quintray_core::session::Session;
 
+mod fill;
 mod lie;
 
 fn main() -> io::Result<ExitCode> {
@@ -106,6 +107,20 @@ fn main() -> io::Result<ExitCode> {
                 smallest: false,
             };
             queue.add(vec![request; 2]);
+            queue.wait();
+        }
+        // A job with many new files, stopped in the middle: "fill-a-folder data folder".
+        "fill-a-folder" => {
+            let session = Session::start(args[1].as_ref())?;
+            let queue = Queue::new(
+                Engines::find(),
+                Limits::for_this_pc(),
+                session.history(),
+                |_| {},
+            );
+            queue.add(vec![fill::Fill {
+                folder: args[2].clone().into(),
+            }]);
             queue.wait();
         }
         other => {

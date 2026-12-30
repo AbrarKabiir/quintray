@@ -5,17 +5,19 @@ mod common;
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{Workplace, ffmpeg, fixture};
-use quintray_core::convert::{NextStep, Request};
+use quintray_core::convert::{Done, NextStep, Problem, Request, Stage};
 use quintray_core::engines::Engines;
 use quintray_core::formats::Format::{self, Mp3, Mp4, Png, Webm, Webp};
-use quintray_core::history::History;
-use quintray_core::queue::{Job, JobId, Limits, Queue, State};
+use quintray_core::history::{History, Outcome};
+use quintray_core::output::Output;
+use quintray_core::process::Cancel;
+use quintray_core::queue::{Job, JobId, Lane, Limits, Queue, State, Task};
 
 /// What the queue told us, in the order in which it did.
 #[derive(Clone, Default)]
@@ -403,4 +405,116 @@ fn a_queue_that_stopped_has_nothing_left_and_starts_nothing() {
     queue.add(vec![ask(&work, &fixture("photo.jpg"), Webp)]);
     assert_eq!(states(&queue).last(), Some(&"cancelled"));
     queue.stop();
+}
+
+/// The smallest job with many files: puts a copy of each into one new folder.
+#[derive(Debug, Clone)]
+struct Gather {
+    inputs: Vec<PathBuf>,
+    folder: PathBuf,
+    /// Ends like this after the last file.
+    ending: fn(&Cancel) -> Option<Problem>,
+}
+
+impl Task for Gather {
+    fn inputs(&self) -> &[PathBuf] {
+        &self.inputs
+    }
+
+    fn lane(&self) -> Lane {
+        Lane::Small
+    }
+
+    fn run(
+        &self,
+        _: &Engines,
+        cancel: &Cancel,
+        on_stage: &mut dyn FnMut(Stage),
+    ) -> Result<Done, Problem> {
+        let output = Output::announced_folder(&self.folder, "All of them", &mut |partial| {
+            on_stage(Stage::Naming(partial.to_owned()));
+        })?;
+        for input in &self.inputs {
+            let name = input.file_name().unwrap();
+            fs::copy(input, output.partial().join(name))?;
+        }
+        on_stage(Stage::Checking);
+        assert!(
+            !self.folder.join("All of them").exists(),
+            "it came too early"
+        );
+        if let Some(problem) = (self.ending)(cancel) {
+            return Err(problem);
+        }
+        Ok(Done {
+            path: output.finish()?,
+            from: None,
+            proof: "All copied.".into(),
+            notes: Vec::new(),
+        })
+    }
+}
+
+fn gather(work: &Workplace, ending: fn(&Cancel) -> Option<Problem>) -> Gather {
+    let names = ["photo.jpg", "clip.mp4", "notes.pdf"];
+    Gather {
+        inputs: names.map(fixture).to_vec(),
+        folder: work.folder().to_owned(),
+        ending,
+    }
+}
+
+#[test]
+fn many_files_go_in_and_many_come_out_in_one_folder() {
+    let work = Workplace::new();
+    let history = Arc::new(History::in_memory());
+    let queue = Queue::new(
+        work.engines.clone(),
+        limits(2),
+        Arc::clone(&history),
+        |_| {},
+    );
+    // Two at once, and a photo beside them: each finds a name of its own.
+    queue.add(vec![gather(&work, |_| None); 2]);
+    queue.add(vec![ask(&work, &fixture("photo.jpg"), Png)]);
+    queue.wait();
+    assert_eq!(states(&queue), ["done"; 3]);
+    let folders = ["All of them", "All of them (2)"].map(|name| work.folder().join(name));
+    assert_eq!(work.files()[..2], folders);
+    for folder in &folders {
+        assert_eq!(fs::read_dir(folder).unwrap().count(), 3);
+    }
+
+    let past = history.recent(10);
+    let gathered = past
+        .iter()
+        .find(|r| r.outcome == Outcome::Done(folders[0].clone()));
+    let gathered = gathered.expect("the folder is in the history");
+    assert_eq!(gathered.input, fixture("photo.jpg"));
+    assert_eq!(gathered.others, 2, "and two more files");
+    let photo = past.iter().find(|r| r.others == 0);
+    assert!(photo.is_some(), "{past:?}");
+}
+
+#[test]
+fn a_folder_that_did_not_pass_never_appears() {
+    let work = Workplace::new();
+    let (queue, _) = start(&work, limits(2));
+    queue.add(vec![
+        gather(&work, |_| Some(Problem::CheckFailed("one is wrong".into()))),
+        gather(&work, |cancel| {
+            while !cancel.is_cancelled() {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Some(Problem::Cancelled)
+        }),
+        gather(&work, |_| panic!("a mistake")),
+    ]);
+    until("one is left", || {
+        states(&queue).iter().filter(|s| **s == "failed").count() == 2
+    });
+    queue.cancel_all();
+    queue.wait();
+    assert_eq!(states(&queue), ["failed", "cancelled", "failed"]);
+    assert_eq!(work.files(), Vec::<PathBuf>::new());
 }

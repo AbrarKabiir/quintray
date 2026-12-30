@@ -1,13 +1,14 @@
 //! Runs many jobs, a few at a time, and says what happens to each.
 
+use std::fmt::Debug;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::convert::{Done, NextStep, Problem, Request, Stage, convert};
+use crate::convert::{Done, NextStep, Problem, Stage};
 use crate::engines::Engines;
-use crate::formats::{Kind, Recognised, recognise};
 use crate::history::History;
 use crate::process::Cancel;
 use crate::sys;
@@ -18,6 +19,35 @@ const ENOUGH_MEMORY: u64 = 2 << 30;
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
 
 pub type JobId = u64;
+
+/// Work that takes files and makes new ones. The queue does not know which work it is.
+pub trait Task: Debug + Send + Sync {
+    /// At least one. They are only ever read.
+    fn inputs(&self) -> &[PathBuf];
+
+    fn lane(&self) -> Lane;
+
+    /// Makes one new file or one new folder, or nothing at all.
+    fn run(
+        &self,
+        engines: &Engines,
+        cancel: &Cancel,
+        on_stage: &mut dyn FnMut(Stage),
+    ) -> Result<Done, Problem>;
+}
+
+/// Jobs in different lanes do not wait for each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lane {
+    /// Pictures, sounds, pages: work for one core.
+    Small,
+    /// Each takes the graphics chip or all cores.
+    Videos,
+    /// Each reads several pages at once.
+    Scans,
+    /// Word, PowerPoint, Excel and LibreOffice do not like company.
+    Office,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum State {
@@ -50,14 +80,14 @@ impl State {
 #[derive(Debug, Clone)]
 pub struct Job {
     pub id: JobId,
-    pub request: Request,
+    pub task: Arc<dyn Task>,
     pub state: State,
 }
 
 /// How much may happen at once.
 #[derive(Clone)]
 pub struct Limits {
-    /// Pictures and sounds.
+    /// Everything small, such as pictures, sounds and pages.
     pub pictures: usize,
     pub videos: usize,
     pub free_memory: Arc<dyn Fn() -> u64 + Send + Sync>,
@@ -83,12 +113,6 @@ impl Limits {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Lane {
-    Pictures,
-    Videos,
-}
-
 struct Entry {
     job: Job,
     /// The line in the history.
@@ -101,7 +125,7 @@ struct Entry {
 struct Work {
     id: JobId,
     record: i64,
-    request: Request,
+    task: Arc<dyn Task>,
     cancel: Cancel,
 }
 
@@ -144,8 +168,9 @@ impl Queue {
         on_change: impl Fn(&Job) + Send + Sync + 'static,
     ) -> Self {
         let lanes = [
-            vec![Lane::Pictures; limits.pictures],
+            vec![Lane::Small; limits.pictures],
             vec![Lane::Videos; limits.videos],
+            vec![Lane::Scans, Lane::Office],
         ]
         .concat();
         let shared = Arc::new(Shared {
@@ -164,31 +189,31 @@ impl Queue {
         Queue { shared, workers }
     }
 
-    pub fn add(&self, requests: Vec<Request>) -> Vec<JobId> {
+    pub fn add<T: Task + 'static>(&self, tasks: Vec<T>) -> Vec<JobId> {
         let first = {
             let mut list = self.shared.list();
             let first = list.last_id + 1;
-            list.last_id += requests.len() as JobId;
+            list.last_id += tasks.len() as JobId;
             first
         };
-        let ids: Vec<_> = (first..).take(requests.len()).collect();
-        self.add_as(ids.iter().copied().zip(requests).collect());
+        let ids: Vec<_> = (first..).take(tasks.len()).collect();
+        self.add_as(ids.iter().copied().zip(tasks).collect());
         ids
     }
 
     /// The same with numbers that somebody else has chosen. No number may be used twice.
-    pub fn add_as(&self, numbered: Vec<(JobId, Request)>) {
-        let (ids, requests): (Vec<_>, Vec<_>) = numbered.into_iter().unzip();
+    pub fn add_as<T: Task + 'static>(&self, numbered: Vec<(JobId, T)>) {
+        let (ids, tasks): (Vec<_>, Vec<_>) = numbered.into_iter().unzip();
         // The files are looked at before the list is locked, because a drive can be slow.
-        let lanes: Vec<Lane> = requests.iter().map(lane_of).collect();
-        let records = self.shared.history.add(&requests);
+        let lanes: Vec<Lane> = tasks.iter().map(Task::lane).collect();
+        let records = self.shared.history.add(&tasks);
         let mut list = self.shared.list();
-        let work = ids.into_iter().zip(requests).zip(lanes).zip(records);
-        for (((id, request), lane), record) in work {
+        let work = ids.into_iter().zip(tasks).zip(lanes).zip(records);
+        for (((id, task), lane), record) in work {
             list.last_id = list.last_id.max(id);
             let job = Job {
                 id,
-                request,
+                task: Arc::new(task),
                 state: State::Queued,
             };
             (self.shared.on_change)(&job);
@@ -235,7 +260,7 @@ impl Queue {
             .find(|e| e.job.id == id && again(&e.job.state))
         {
             entry.cancel = Cancel::default();
-            entry.lane = lane_of(&entry.job.request);
+            entry.lane = entry.job.task.lane();
             self.shared.set(entry, State::Queued);
             self.shared.bell.notify_all();
         }
@@ -284,14 +309,6 @@ impl Drop for Queue {
     }
 }
 
-/// A file that cannot be recognised fails at once, so it does not have to wait behind a video.
-fn lane_of(request: &Request) -> Lane {
-    match recognise(&request.input) {
-        Ok(Recognised::Known { format, .. }) if format.kind() == Kind::Video => Lane::Videos,
-        _ => Lane::Pictures,
-    }
-}
-
 impl Shared {
     /// A panic in another thread does not make the list wrong, so it is used anyway.
     fn list(&self) -> MutexGuard<'_, List> {
@@ -331,7 +348,7 @@ impl Shared {
                 };
                 self.set_by_id(id, state);
             };
-            let job = || convert(&self.engines, &work.request, &work.cancel, &mut on_stage);
+            let job = || work.task.run(&self.engines, &work.cancel, &mut on_stage);
             let state = match catch_unwind(AssertUnwindSafe(job)) {
                 Ok(Ok(done)) => State::Done(done),
                 Ok(Err(Problem::Cancelled)) => State::Cancelled,
@@ -374,7 +391,7 @@ impl Shared {
             return Some(Work {
                 id: entry.job.id,
                 record: entry.record,
-                request: entry.job.request.clone(),
+                task: Arc::clone(&entry.job.task),
                 cancel: entry.cancel.clone(),
             });
         }

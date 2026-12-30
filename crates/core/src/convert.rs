@@ -7,6 +7,7 @@ use crate::engines::{Engine, Engines};
 use crate::formats::{Format, Kind, Recognised, recognise};
 use crate::output::{Output, SaveError, check_space, in_words};
 use crate::process::{Cancel, RunError};
+use crate::queue::{Lane, Task};
 use crate::{media, pictures};
 
 #[derive(Debug, Clone)]
@@ -16,6 +17,29 @@ pub struct Request {
     pub folder: PathBuf,
     /// Take more time to make a smaller video.
     pub smallest: bool,
+}
+
+impl Task for Request {
+    fn inputs(&self) -> &[PathBuf] {
+        std::slice::from_ref(&self.input)
+    }
+
+    /// A file that cannot be recognised fails at once, so it does not have to wait behind a video.
+    fn lane(&self) -> Lane {
+        match recognise(&self.input) {
+            Ok(Recognised::Known { format, .. }) if format.kind() == Kind::Video => Lane::Videos,
+            _ => Lane::Small,
+        }
+    }
+
+    fn run(
+        &self,
+        engines: &Engines,
+        cancel: &Cancel,
+        on_stage: &mut dyn FnMut(Stage),
+    ) -> Result<Done, Problem> {
+        convert(engines, self, cancel, on_stage)
+    }
 }
 
 /// What a running job is doing.
@@ -31,8 +55,10 @@ pub enum Stage {
 /// A file that was made and has passed its check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Done {
+    /// The new file, or the folder with the new files.
     pub path: PathBuf,
-    pub from: Format,
+    /// What the original was. Only `convert` says it.
+    pub from: Option<Format>,
     /// What the check saw, in a full sentence.
     pub proof: String,
     /// What the person should know about the new file, in full sentences.
@@ -214,7 +240,7 @@ pub fn convert(
     }
     Ok(Done {
         path: output.finish()?,
-        from,
+        from: Some(from),
         proof,
         notes,
     })

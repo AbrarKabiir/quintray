@@ -330,3 +330,13 @@ Letters stand on an invisible line, the *baseline*. "Quintray" and "Good evening
 - The fixtures are tested before anything else uses them. "This PDF needs a password" is a claim, and qpdf answers it with an exit code. A test that uses a wrong fixture proves nothing.
 - The PDF library crashed at the first page. The first idea, a wrong version of PDFium, was wrong too: the version it was made for crashed in the same way. The reason was a *feature* that I had switched off. Features are parts of a crate that Cargo leaves out unless you ask for them, and few people test a crate without its default ones.
 - Every download is compared with a SHA-256 that stands in the script. If one byte is different, the script stops. It protects against a broken download and against a file that somebody has replaced.
+
+## 3. A `trait`, so that the queue need not know the work
+
+The queue could only do one thing: turn one file into another. Now it holds `Arc<dyn Task>`. `Task` is a *trait*, a list of functions that a type promises to have. `dyn` means that the queue finds out while the program runs whose `run` it has to call. A job that joins PDFs and a job that converts a photo stand in the same list, although they are different types.
+
+- Likely question: "What is the difference between `fn add<T: Task>(..)` and `Vec<Arc<dyn Task>>`?" The first is *static*: the compiler writes one copy of the function for each type, and the call is direct. The second is *dynamic*: one copy, and a small table of addresses (a *vtable*) travels with the pointer. A list of mixed types needs the second. `add` uses the first at the door, because one batch has one type, and the list behind it uses the second.
+- Why `Arc` and not `Box`? A worker takes the task with it and works for minutes, and meanwhile the list still shows it. Both own it. `Box` has one owner.
+- `Task: Debug + Send + Sync` are promises about the promise: every task can be printed and may be used from several threads. Without `Send + Sync` the compiler would refuse to give it to a worker.
+- The test brings a task of its own that is ten lines long and copies three files. So the test is about the queue and not about PDFs.
+- An old database gets its new column with `ALTER TABLE ... DEFAULT 0`. The test writes a database word for word as version 0.1 did, and opens it three times. A change to stored data that is tried only on new data is not tested.

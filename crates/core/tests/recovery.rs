@@ -213,3 +213,90 @@ fn a_long_batch_is_written_down_quickly() {
     assert_eq!(session.history().recent(1000).len(), 500);
     let _: Arc<_> = session.history();
 }
+
+#[test]
+fn a_half_made_folder_is_removed_after_the_next_start() {
+    let work = Workplace::new();
+    let data = tempfile::tempdir().unwrap();
+    let mut quintray = Command::new(env!("CARGO_BIN_EXE_fake-engine"))
+        .arg("fill-a-folder")
+        .args([data.path(), work.folder()])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    let mut says = BufReader::new(quintray.stdout.take().unwrap());
+    says.read_line(&mut line).unwrap();
+    assert_eq!(line.trim(), "filled");
+    quintray.kill().unwrap();
+    quintray.wait().unwrap();
+    let half_made = work.folder().join("Pages.partial");
+    assert_eq!(fs::read_dir(&half_made).unwrap().count(), 3);
+
+    // Nothing that Quintray makes has a folder inside. So this one is somebody else's, and stays.
+    let theirs = half_made.join("theirs");
+    fs::create_dir(&theirs).unwrap();
+    fs::write(theirs.join("mine.txt"), "mine").unwrap();
+    drop(Session::start(data.path()).unwrap());
+    assert_eq!(
+        everything_in(work.folder()).len(),
+        3,
+        "the folders and one file"
+    );
+    assert_eq!(fs::read(theirs.join("mine.txt")).unwrap(), b"mine");
+
+    // The same without it: nothing is left.
+    let data = tempfile::tempdir().unwrap();
+    let other = Workplace::new();
+    let mut quintray = Command::new(env!("CARGO_BIN_EXE_fake-engine"))
+        .arg("fill-a-folder")
+        .args([data.path(), other.folder()])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut says = BufReader::new(quintray.stdout.take().unwrap());
+    says.read_line(&mut line).unwrap();
+    quintray.kill().unwrap();
+    quintray.wait().unwrap();
+    drop(Session::start(data.path()).unwrap());
+    assert_eq!(other.files(), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn a_history_written_by_0_1_still_opens() {
+    let (work, data) = (Workplace::new(), tempfile::tempdir().unwrap());
+    // Word for word what version 0.1.0 wrote.
+    let old = rusqlite::Connection::open(data.path().join("history.db")).unwrap();
+    old.execute_batch(
+        r"CREATE TABLE IF NOT EXISTS jobs (
+             id      INTEGER PRIMARY KEY,
+             session TEXT NOT NULL,
+             input   TEXT NOT NULL,
+             state   TEXT NOT NULL,
+             partial TEXT,
+             output  TEXT,
+             reason  TEXT,
+             log     TEXT,
+             changed INTEGER NOT NULL DEFAULT 0
+         );
+         CREATE INDEX IF NOT EXISTS by_state ON jobs (state, changed);
+         INSERT INTO jobs (session, input, state, output, changed)
+             VALUES ('7-1', 'D:\trip\a.heic', 'done', 'D:\trip\a.jpg', 1766000000);",
+    )
+    .unwrap();
+    drop(old);
+
+    for _ in 0..2 {
+        let session = Session::start(data.path()).unwrap();
+        run(&session, requests(&work, &fixture("photo.jpg"), 1));
+    }
+    let session = Session::start(data.path()).unwrap();
+    let past = session.history().recent(10);
+    assert_eq!(past.len(), 3);
+    assert_eq!(past[2].input, Path::new(r"D:\trip\a.heic"));
+    assert_eq!(past[2].outcome, Outcome::Done(r"D:\trip\a.jpg".into()));
+    assert_eq!(past[2].others, 0);
+    let kept = everything_in(data.path());
+    let aside = |p: &&PathBuf| p.to_string_lossy().contains("broken");
+    assert_eq!(kept.iter().filter(aside).count(), 0);
+}

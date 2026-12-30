@@ -166,8 +166,8 @@ fn convert(files: &[PathBuf], request: impl Fn(PathBuf) -> Request) -> io::Resul
 
 /// One line when a job ends, and on a screen also how far it is.
 fn report(job: &Job, tells: bool) {
-    let name = job.request.input.file_name().unwrap_or_default();
-    let name = name.to_string_lossy();
+    let first = job.task.inputs().first().and_then(|path| path.file_name());
+    let name = first.unwrap_or_default().to_string_lossy();
     // Wipes the line that shows the progress.
     let wipe = if tells { "\r\x1b[K" } else { "" };
     match &job.state {

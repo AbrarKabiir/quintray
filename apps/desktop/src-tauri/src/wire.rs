@@ -219,7 +219,7 @@ impl From<Record> for PastJob {
             ended: record.ended,
             end: match record.outcome {
                 Outcome::Done(path) => PastEnd::Done {
-                    there: path.is_file(),
+                    there: path.exists(),
                     path: text(&path),
                 },
                 Outcome::Failed(reason) => PastEnd::Failed { reason },

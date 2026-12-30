@@ -10,15 +10,15 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, params};
 
-use crate::convert::Request;
-use crate::queue::State;
+use crate::output;
+use crate::queue::{State, Task};
 
 /// Older jobs are dropped at the next start.
 const KEEP: u32 = 5000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// Where the new file is.
+    /// Where the new file is, or the folder with the new files.
     Done(PathBuf),
     /// Why there is none.
     Failed(String),
@@ -30,7 +30,10 @@ pub enum Outcome {
 pub struct Record {
     /// Stays the same as long as the line is there.
     pub id: i64,
+    /// The first file that went in.
     pub input: PathBuf,
+    /// How many more there were.
+    pub others: u32,
     pub outcome: Outcome,
     /// Seconds since 1970.
     pub ended: i64,
@@ -81,22 +84,26 @@ impl History {
     }
 
     /// Writes down all jobs of a batch in one go. The numbers are for `set` and `reserve`.
-    pub(crate) fn add(&self, requests: &[Request]) -> Vec<i64> {
+    pub(crate) fn add<T: Task>(&self, tasks: &[T]) -> Vec<i64> {
         self.with(|db| {
             let batch = db.transaction()?;
             let mut ids = Vec::new();
-            for request in requests {
+            for task in tasks {
+                let first = task.inputs().first().map(|path| path.to_string_lossy());
+                let others = task.inputs().len().saturating_sub(1);
+                let others = u32::try_from(others).unwrap_or(u32::MAX);
                 batch
                     .prepare_cached(
-                        "INSERT INTO jobs (session, input, state) VALUES (?1, ?2, 'queued')",
+                        "INSERT INTO jobs (session, input, others, state)
+                             VALUES (?1, ?2, ?3, 'queued')",
                     )?
-                    .execute(params![self.session, request.input.to_string_lossy()])?;
+                    .execute(params![self.session, first.unwrap_or_default(), others])?;
                 ids.push(batch.last_insert_rowid());
             }
             batch.commit()?;
             Ok(ids)
         })
-        .unwrap_or_else(|| vec![0; requests.len()])
+        .unwrap_or_else(|| vec![0; tasks.len()])
     }
 
     pub(crate) fn set(&self, id: i64, state: &State) {
@@ -135,7 +142,7 @@ impl History {
     pub fn recent(&self, most: u32) -> Vec<Record> {
         self.with(|db| {
             db.prepare(
-                "SELECT input, state, output, reason, changed, id FROM jobs
+                "SELECT input, state, output, reason, changed, id, others FROM jobs
                  WHERE state IN ('done', 'failed', 'cancelled')
                  ORDER BY changed DESC, id DESC LIMIT ?1",
             )?
@@ -147,6 +154,7 @@ impl History {
                 Ok(Record {
                     id: row.get(5)?,
                     input: text(0)?.into(),
+                    others: row.get(6)?,
                     outcome: match text(1)?.as_str() {
                         "done" => Outcome::Done(text(2)?.into()),
                         "failed" => Outcome::Failed(text(3)?),
@@ -192,9 +200,9 @@ impl History {
                 .collect::<Sql<_>>()?;
             for (partial, started) in half_made {
                 let partial = Path::new(&partial);
-                if is_ours(partial, started) && !is_in_use(db, session, partial)? {
-                    // If another program holds it open, nothing more can be done.
-                    let _ = fs::remove_file(partial);
+                let is_partial = partial.to_string_lossy().ends_with(output::PARTIAL);
+                if is_partial && is_ours(partial, started) && !is_in_use(db, session, partial)? {
+                    output::remove(partial, |file| is_ours(file, started));
                 }
             }
             db.execute(
@@ -209,10 +217,9 @@ impl History {
 
 /// The name was written down just before the file was made. A file that is older than the job
 /// belongs to the person and only has the same name.
-fn is_ours(partial: &Path, started: i64) -> bool {
-    let made = fs::metadata(partial).and_then(|m| m.created());
-    let made = made.map_or(0, seconds);
-    partial.to_string_lossy().ends_with(crate::output::PARTIAL) && made >= started
+fn is_ours(made: &Path, started: i64) -> bool {
+    let created = fs::metadata(made).and_then(|m| m.created());
+    created.map_or(0, seconds) >= started
 }
 
 fn is_in_use(db: &Connection, session: &str, partial: &Path) -> Sql<bool> {
@@ -243,6 +250,17 @@ fn prepare(db: &Connection) -> Sql<()> {
          );
          CREATE INDEX IF NOT EXISTS by_state ON jobs (state, changed);",
     )?;
+    // Version 0.1 had one file for each job. A program of that version can still use the table.
+    let columns = "SELECT count(*) FROM pragma_table_info('jobs') WHERE name = 'others'";
+    if db.query_row(columns, [], |row| row.get::<_, u32>(0))? == 0 {
+        let add = "ALTER TABLE jobs ADD COLUMN others INTEGER NOT NULL DEFAULT 0";
+        // Another Quintray may have added it a moment ago, which is as good.
+        if let Err(error) = db.execute(add, [])
+            && !error.to_string().contains("duplicate column")
+        {
+            return Err(error);
+        }
+    }
     db.execute(
         "DELETE FROM jobs WHERE state NOT IN ('queued', 'running')
              AND id <= (SELECT max(id) FROM jobs) - ?1",

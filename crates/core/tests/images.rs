@@ -254,7 +254,7 @@ fn a_wrong_ending_does_not_matter() {
     let work = Workplace::new();
     let png = work.input("holiday.jpg", &fs::read(fixture("photo.png")).unwrap());
     let done = work.convert(&png, Webp).unwrap();
-    assert_eq!(done.from, Png);
+    assert_eq!(done.from, Some(Png));
     assert_eq!(done.path.file_name().unwrap(), "holiday.webp");
 }
 

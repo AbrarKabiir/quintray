@@ -1,10 +1,13 @@
 //! Saving without ever touching a file that is already there.
 //!
 //! A job writes to `<name>.partial`. Only when its check has passed is that renamed to its real name.
+//! A job that makes many files does the same with one new folder, so they appear all at once.
 
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use crate::sys;
 
@@ -66,12 +69,13 @@ pub fn check_space(folder: &Path, needed: u64) -> Result<(), SaveError> {
     Ok(())
 }
 
-/// A file that is being made. Dropping it before `finish` removes it.
+/// A file, or a folder with files, that is being made. Dropping it before `finish` removes it.
 #[derive(Debug)]
 pub struct Output {
     folder: PathBuf,
     stem: String,
-    extension: &'static str,
+    /// `None` for a folder.
+    extension: Option<&'static str>,
     number: u32,
     partial: PathBuf,
     finished: bool,
@@ -90,9 +94,27 @@ impl Output {
         extension: &'static str,
         before: &mut dyn FnMut(&Path),
     ) -> Result<Self, SaveError> {
+        Output::take_name(folder, stem, Some(extension), before)
+    }
+
+    /// The same for a folder with this name. Only files may be put into it, no other folders.
+    pub fn announced_folder(
+        folder: &Path,
+        name: &str,
+        before: &mut dyn FnMut(&Path),
+    ) -> Result<Self, SaveError> {
+        Output::take_name(folder, name, None, before)
+    }
+
+    fn take_name(
+        folder: &Path,
+        stem: &str,
+        extension: Option<&'static str>,
+        before: &mut dyn FnMut(&Path),
+    ) -> Result<Self, SaveError> {
         let mut output = Output {
             folder: folder.to_owned(),
-            stem: shorten(stem, extension),
+            stem: shorten(stem, extension.unwrap_or_default()),
             extension,
             number: 1,
             partial: PathBuf::new(),
@@ -102,8 +124,12 @@ impl Output {
             let partial = output.folder.join(format!("{}{PARTIAL}", output.name()));
             if !exists(&output.folder.join(output.name())) && !exists(&partial) {
                 before(&partial);
-                match File::create_new(&partial) {
-                    Ok(_) => {
+                let made = match extension {
+                    Some(_) => File::create_new(&partial).map(drop),
+                    None => fs::create_dir(&partial),
+                };
+                match made {
+                    Ok(()) => {
                         output.partial = partial;
                         return Ok(output);
                     }
@@ -118,7 +144,7 @@ impl Output {
         }
     }
 
-    /// Where the engine writes.
+    /// Where the engine writes: into this file, or files into this folder.
     pub fn partial(&self) -> &Path {
         &self.partial
     }
@@ -127,11 +153,15 @@ impl Output {
     pub fn finish(mut self) -> Result<PathBuf, SaveError> {
         let failed = |e| SaveError::from_io(e, &self.folder);
         // Everything has to be on the drive before the name says that the file is complete.
-        File::options()
-            .write(true)
-            .open(&self.partial)
-            .and_then(|file| file.sync_all())
-            .map_err(failed)?;
+        let on_drive = |path: &Path| File::options().write(true).open(path)?.sync_all();
+        if self.extension.is_some() {
+            on_drive(&self.partial).map_err(failed)?;
+        } else {
+            for file in fs::read_dir(&self.partial).map_err(failed)? {
+                on_drive(&file.map_err(failed)?.path()).map_err(failed)?;
+            }
+        }
+        let mut tries = 0;
         loop {
             let path = self.folder.join(self.name());
             match sys::rename_without_replacing(&self.partial, &path) {
@@ -140,32 +170,56 @@ impl Output {
                     return Ok(path);
                 }
                 Err(_) if exists(&path) => self.number += 1,
+                // Windows does not rename a folder while a virus scanner reads a file in it.
+                Err(e)
+                    if self.extension.is_none()
+                        && e.kind() == io::ErrorKind::PermissionDenied
+                        && tries < 40 =>
+                {
+                    tries += 1;
+                    thread::sleep(Duration::from_millis(50));
+                }
                 Err(e) => return Err(SaveError::from_io(e, &self.folder)),
             }
         }
     }
 
     fn name(&self) -> String {
-        let Output {
-            stem, extension, ..
-        } = self;
-        match self.number {
-            1 => format!("{stem}.{extension}"),
-            n => format!("{stem} ({n}).{extension}"),
-        }
+        let number = match self.number {
+            1 => String::new(),
+            n => format!(" ({n})"),
+        };
+        let extension = self.extension.map(|e| format!(".{e}"));
+        format!("{}{number}{}", self.stem, extension.unwrap_or_default())
     }
 }
 
 impl Drop for Output {
     fn drop(&mut self) {
         if !self.finished {
-            // Nothing can be done if this fails. The next start removes leftovers as well.
-            let _ = fs::remove_file(&self.partial);
+            remove(&self.partial, |_| true);
         }
     }
 }
 
 pub const PARTIAL: &str = ".partial";
+
+/// Removes what a job has left: a file, or a folder and the files in it that are `ours`. A folder
+/// inside that folder is never ours, so it stays with everything in it.
+///
+/// Nothing can be done if this fails. The next start tries again.
+pub(crate) fn remove(partial: &Path, ours: impl Fn(&Path) -> bool) {
+    if !partial.is_dir() {
+        let _ = fs::remove_file(partial);
+        return;
+    }
+    let files = fs::read_dir(partial).into_iter().flatten().flatten();
+    for file in files.map(|entry| entry.path()).filter(|path| ours(path)) {
+        let _ = fs::remove_file(file);
+    }
+    // Only works on an empty folder.
+    let _ = fs::remove_dir(partial);
+}
 
 /// A link that leads nowhere is still a taken name.
 fn exists(path: &Path) -> bool {
@@ -376,5 +430,46 @@ mod tests {
             panic!("{result:?}");
         };
         assert!(needed > free && free > 0);
+    }
+
+    #[test]
+    fn a_folder_of_files_appears_at_once_and_never_replaces_another() {
+        let folder = folder();
+        fs::create_dir(folder.path().join("Pages")).unwrap();
+        fs::write(folder.path().join("Pages").join("1.pdf"), "yours").unwrap();
+        let output = Output::announced_folder(folder.path(), "Pages", &mut |_| {}).unwrap();
+        assert_eq!(output.partial(), folder.path().join("Pages (2).partial"));
+        fs::write(output.partial().join("1.pdf"), "new").unwrap();
+        assert!(!folder.path().join("Pages (2)").exists());
+        let saved = output.finish().unwrap();
+        assert_eq!(saved, folder.path().join("Pages (2)"));
+        assert_eq!(fs::read_to_string(saved.join("1.pdf")).unwrap(), "new");
+        let yours = folder.path().join("Pages").join("1.pdf");
+        assert_eq!(fs::read_to_string(yours).unwrap(), "yours");
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn a_folder_that_is_not_finished_leaves_nothing_behind() {
+        let folder = folder();
+        let output = Output::announced_folder(folder.path(), "Pages", &mut |_| {}).unwrap();
+        fs::write(output.partial().join("1.pdf"), "half").unwrap();
+        drop(output);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_folder_waits_for_a_program_that_reads_a_new_file() {
+        let folder = folder();
+        let output = Output::announced_folder(folder.path(), "Pages", &mut |_| {}).unwrap();
+        let file = output.partial().join("1.pdf");
+        fs::write(&file, "new").unwrap();
+        let reader = File::open(&file).unwrap();
+        let read = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(reader);
+        });
+        assert_eq!(output.finish().unwrap(), folder.path().join("Pages"));
+        read.join().unwrap();
     }
 }
