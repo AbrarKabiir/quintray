@@ -1,6 +1,6 @@
 # Plan for release 0.2: Documents
 
-Written on 30 December 2026. **Waiting for approval. Nothing is built and nothing is downloaded yet.** Steps are ticked when their command passes. The checks named here come from sections 5 and 6 of `SPEC.md`.
+Written on 30 December 2026. Approved the same day, see section 10. Steps are ticked when their command passes. The checks named here come from sections 5 and 6 of `SPEC.md`.
 
 ## 1. What I found on this PC
 
@@ -149,7 +149,7 @@ The admin script gets the new engines too. You run it once at the end, as before
 
 ## 8. Downloads
 
-About 80 MB and a few more for the Rust crates, all to D:. **None starts before you say yes.**
+About 80 MB and a few more for the Rust crates, all to D:. Approved on 30 December 2026, with LibreOffice. 7-Zip is not, I ask first.
 
 | What | Official source | Size | Folder | Check |
 | --- | --- | --- | --- | --- |
@@ -173,3 +173,7 @@ Only if you want LibreOffice tested (question 2): LibreOffice 26.8.4 from docume
 6. **One start screen: bring files in, then Quintray shows only what fits them?** For three PDFs: join, order, shrink. For a scan: read it. I suggest yes, because nine tabs do not fit the panel.
 7. **Shrinking: only what qpdf can do now, and "make it fit 10 MB" in 0.3 as the spec says?** I suggest yes.
 8. **All of it in one release?** It is a lot. I suggest yes, with Office late, so that the rest can go out alone if Word is not safe enough.
+
+## 10. Your answers
+
+Approved on 30 December 2026: the suggested answer to all 8 questions, the downloads of section 8 including LibreOffice, and building step by step with a commit after each step. Nothing is pushed or published without a new yes. As in 0.1, there are no system changes during the build, and the admin script runs once at the end.
