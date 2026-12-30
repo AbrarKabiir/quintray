@@ -27,7 +27,7 @@ Good to know:
 
 ## Install
 
-You need Windows 10 or 11 with 64 bits. There are two installers:
+You need Windows 10 or 11 with 64 bits. There are two installers on the [release page](https://github.com/AbrarKabiir/quintray/releases):
 
 | File | For whom |
 | --- | --- |
@@ -82,4 +82,4 @@ npm run release                              # both installers, in target/instal
 
 ## Licence
 
-Quintray is free software under the GNU General Public License, version 3 or later. FFmpeg (GPL 3) and ImageMagick (ImageMagick licence) are programs of their own that come with it. The installer brings all licences along, in the folder `licences`.
+Quintray is free software under the GNU General Public License, version 3 or later. FFmpeg (GPL 3) and ImageMagick (ImageMagick licence) are programs of their own that come with it. The installer brings all licences along, in the folder `licences`. [Where the source code of each part is](docs/SOURCES.md).
