@@ -127,6 +127,7 @@ fn another_folder_can_be_chosen() {
     let said = desk.run(&["convert", "photo.jpg", "--to", "webp", "--folder", "new"]);
     assert_eq!(said.code, Some(0), "{}", said.err);
     assert!(desk.path("new/photo.webp").is_file());
+    assert_eq!(said.err, "Your file is ready.\n");
 
     let said = desk.run(&[
         "convert",
@@ -138,6 +139,11 @@ fn another_folder_can_be_chosen() {
     ]);
     assert_eq!((said.code, said.out.as_str()), (Some(1), ""));
     assert!(said.err.contains("photo.jpg: "), "{}", said.err);
+    assert!(
+        said.err.ends_with("Your file is not ready.\n"),
+        "{}",
+        said.err
+    );
 }
 
 #[test]

@@ -14,6 +14,8 @@
     "test:app": "node scripts/window.mjs app",
     "test:offline": "node scripts/window.mjs offline",
     "measure": "node scripts/window.mjs measure",
+    "release": "node scripts/release.mjs",
+    "release:check": "node scripts/release.mjs check",
     "tauri": "tauri"
   },
   "dependencies": {

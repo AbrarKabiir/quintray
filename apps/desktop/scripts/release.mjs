@@ -1,0 +1,61 @@
+// `npm run release` builds both installers into `target/installers`.
+// `npm run release:check` installs each of them, converts files with it and uninstalls it again.
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { writeLicences } from './licences.mjs';
+
+const APP = path.resolve(import.meta.dirname, '..');
+const ROOT = path.resolve(APP, '../..');
+const TARGET = path.join(ROOT, 'target');
+const ENGINES = path.resolve(ROOT, '../tools/engines');
+const RELEASE = path.join(TARGET, 'release');
+const LICENCES = path.join(TARGET, 'licences');
+
+const { version } = JSON.parse(readFileSync(path.join(APP, 'src-tauri/tauri.conf.json'), 'utf8'));
+
+function run(program, args, cwd = APP) {
+  const { status, error } = spawnSync(program, args, { cwd, stdio: 'inherit' });
+  if (error) throw error;
+  if (status !== 0) process.exit(status ?? 1);
+}
+const tauri = (...args) =>
+  run(process.execPath, ['node_modules/@tauri-apps/cli/tauri.js', ...args, '--ci']);
+
+const resources = {
+  [path.join(RELEASE, 'quintray.exe')]: 'quintray.exe',
+  [`${path.join(ENGINES, 'ffmpeg')}/`]: 'engines/ffmpeg/',
+  [`${path.join(ENGINES, 'imagemagick')}/`]: 'engines/imagemagick/',
+  [`${LICENCES}/`]: 'licences/',
+};
+
+/** The first one brings WebView2 along, for a PC that is never online. The other one fetches it. */
+const INSTALLERS = [
+  { name: `Quintray-${version}-setup.exe`, webview: 'offlineInstaller' },
+  { name: `Quintray-${version}-setup-online.exe`, webview: 'downloadBootstrapper' },
+];
+
+function build() {
+  rmSync(LICENCES, { recursive: true, force: true });
+  writeLicences(LICENCES, ENGINES);
+  run('cargo', ['build', '--release', '--offline', '-p', 'quintray-cli'], ROOT);
+  tauri('build', '--no-bundle');
+  const folder = path.join(TARGET, 'installers');
+  mkdirSync(folder, { recursive: true });
+  for (const { name, webview } of INSTALLERS) {
+    const windows = { webviewInstallMode: { type: webview } };
+    const config = JSON.stringify({ bundle: { resources, windows } });
+    tauri('bundle', '--bundles', 'nsis', '--config', config);
+    const made = path.join(RELEASE, 'bundle/nsis', `Quintray_${version}_x64-setup.exe`);
+    copyFileSync(made, path.join(folder, name));
+    const size = Math.round(statSync(path.join(folder, name)).size / 1e6);
+    console.log(`\n${path.join(folder, name)}  ${size} MB\n`);
+  }
+}
+
+if (process.argv[2] === 'check') {
+  const config = ['--config', 'playwright.release.config.ts'];
+  run(process.execPath, ['node_modules/@playwright/test/cli.js', 'test', ...config]);
+} else {
+  build();
+}

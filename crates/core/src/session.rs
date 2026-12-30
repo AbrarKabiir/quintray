@@ -24,8 +24,12 @@ pub struct Session {
 pub fn data_folder() -> PathBuf {
     env::var_os("QUINTRAY_DATA_DIR")
         .map(PathBuf::from)
-        .or_else(|| Some(Path::new(&env::var_os("LOCALAPPDATA")?).join("Quintray")))
+        .or_else(usual_data_folder)
         .unwrap_or_else(|| env::temp_dir().join("Quintray"))
+}
+
+fn usual_data_folder() -> Option<PathBuf> {
+    Some(Path::new(&env::var_os("LOCALAPPDATA")?).join("app.quintray.desktop"))
 }
 
 impl Session {
@@ -122,5 +126,23 @@ fn clean_up(sessions: &Path, history: &History) {
             let _ = fs::remove_dir_all(sessions.join(name));
             let _ = fs::remove_file(&lock);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The installer puts the program into `%LOCALAPPDATA%\Quintray`, and the uninstaller offers to
+    /// delete the folder with this identifier. So the data belongs there, and nowhere else.
+    #[test]
+    fn the_data_has_the_folder_that_the_uninstaller_knows() {
+        let config = include_str!("../../../apps/desktop/src-tauri/tauri.conf.json");
+        let folder = usual_data_folder().unwrap();
+        let name = folder.file_name().unwrap().to_str().unwrap();
+        assert!(
+            config.contains(&format!(r#""identifier": "{name}""#)),
+            "{name}"
+        );
     }
 }

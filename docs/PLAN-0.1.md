@@ -128,7 +128,7 @@ Screens are tested in the installed Edge at 1000 x 640, 1366 x 720, 1440 x 860 a
 
 - [x] **25. Attack it.** Corrupt files, odd names, cancel at every stage, clashing names, a lying engine, too little space. Each real failure gets a test first, then a fix. `scripts/verify.ps1` and `npm run test:app -- attack`
 - [x] **26. Review every screen and state** in both seasons, by keyboard only, and with reduced motion. Findings go in `docs/REVIEW-0.1.md`. `npm test`
-- [ ] **27. README, licences and installers.** Install, convert one file and uninstall, as a test. `npm run release:check`
+- [x] **27. README, licences and installers.** Install, convert one file and uninstall, as a test. `npm run release:check`
 
 Each step also adds its Rust idea to `docs/LEARNING.md`. Steps with no Rust explain a React or browser idea instead.
 

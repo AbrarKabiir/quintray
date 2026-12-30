@@ -24,6 +24,8 @@ interface Options {
   settings?: Partial<Settings>;
   engines?: string;
   port?: number;
+  /** A program from the installer. It has its own engines. */
+  installed?: string;
 }
 
 /** A running Quintray with its own empty data folder, so tests never touch yours. */
@@ -49,15 +51,14 @@ export class Quintray {
     const logs = process.env.QUINTRAY_NET_LOGS;
     if (logs) orders.push(`--log-net-log=${path.join(logs, `${port}-${Date.now()}.json`)}`);
     const started = Date.now();
-    const program = spawn(PROGRAM, [], {
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        QUINTRAY_ENGINES: options.engines ?? ENGINES,
-        QUINTRAY_DATA_DIR: data,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: orders.join(' '),
-      },
-    });
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      QUINTRAY_ENGINES: options.engines ?? ENGINES,
+      QUINTRAY_DATA_DIR: data,
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: orders.join(' '),
+    };
+    if (options.installed) delete env.QUINTRAY_ENGINES;
+    const program = spawn(options.installed ?? PROGRAM, [], { stdio: 'inherit', env });
     const browser = await connect(`http://127.0.0.1:${port}`);
     const page = browser.contexts()[0]?.pages()[0];
     if (!page) throw new Error('Quintray opened without a page');

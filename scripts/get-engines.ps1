@@ -55,3 +55,15 @@ foreach ($engine in $engines) {
 foreach ($file in 'policy.xml', 'display-p3.icc', 'srgb.icc') {
     Copy-Item (Join-Path $repository "crates\core\assets\$file") (Join-Path $Tools 'engines\imagemagick') -Force
 }
+
+# ImageMagick cannot start without this file from Microsoft, and a new Windows does not have it.
+# The Visual C++ build tools bring it along, in the folder of files that may be passed on.
+$openmp = Get-ChildItem (Join-Path $Tools 'VSBuildTools\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP\vcomp140.dll') |
+    Sort-Object { [version]$_.VersionInfo.ProductVersion } | Select-Object -Last 1
+if (-not $openmp) { throw 'vcomp140.dll is not in the Visual C++ build tools' }
+$signature = Get-AuthenticodeSignature $openmp.FullName
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {
+    throw "$($openmp.FullName) is not signed by Microsoft"
+}
+Copy-Item $openmp.FullName (Join-Path $Tools 'engines\imagemagick') -Force
+Write-Output "vcomp140.dll $($openmp.VersionInfo.FileVersion): signed by Microsoft"

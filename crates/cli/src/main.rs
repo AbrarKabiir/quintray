@@ -150,7 +150,11 @@ fn convert(files: &[PathBuf], request: impl Fn(PathBuf) -> Request) -> io::Resul
     queue.wait();
     let ready = |job: &Job| matches!(job.state, State::Done(_));
     let ready = queue.jobs().iter().filter(|job| ready(job)).count();
-    eprintln!("{ready} of {all} are ready.");
+    match (ready, all) {
+        (1, 1) => eprintln!("Your file is ready."),
+        (_, 1) => eprintln!("Your file is not ready."),
+        _ => eprintln!("{ready} of {all} are ready."),
+    }
     Ok(if stopped.load(Ordering::Relaxed) {
         ExitCode::from(STOPPED)
     } else if ready == all && missing.is_empty() {

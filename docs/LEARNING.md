@@ -299,3 +299,15 @@ Exactly one element of a page has the focus, and the keyboard talks to that one.
 - Likely question: "What is the difference between `:focus` and `:focus-visible`?" `:focus` is also true after a mouse click. `:focus-visible` is true when the browser thinks that the ring helps, which means mostly after a key.
 - `prefers-reduced-motion` is a setting of Windows that a page can read in CSS and in JavaScript. It can change while the app is open. So the code listens to it and does not only ask at the start.
 - My first version of the test failed, and the app was right: nobody had pressed Tab yet, so there was no focus to lose. A failing test is a question, not a verdict.
+
+## 27. Linking, and what a program needs to start
+
+A Rust program is one file, but it is not alone. Crates are linked *statically*: their machine code is copied into the `.exe`. Libraries of the operating system are linked *dynamically*: the file only has a list with names such as `KERNEL32.dll`, and Windows looks for them when the program starts. If one is missing, the program does not start at all, and no line of its code runs.
+
+That is why "it works on my PC" is not a test. The command line program needed `VCRUNTIME140.dll` and ImageMagick needed `VCOMP140.dll`. Both came to this PC with the build tools. A normal PC does not have them, so every picture would have failed for the people who install Quintray. The release check now reads the list out of every program in the installer.
+
+- Likely question: "What is a build script?" `build.rs` is a small Rust program that Cargo runs before it compiles the crate. It talks to Cargo by printing lines. `cargo:rustc-link-arg=...` gives an order to the linker. Ours is three lines and calls a crate that knows which orders put the Visual C++ runtime into the file.
+- `[dependencies]`, `[dev-dependencies]` and `[build-dependencies]` are three separate worlds. Only the first one ends up in the program. The licence script asks `cargo metadata` for exactly these, so a tool for tests is not listed as part of Quintray.
+- `std::env::current_exe()` finds the engines beside the program, wherever it was installed. The folder that the program was *started from* is something else and can be anywhere.
+- Static or dynamic? Static is simpler to give away. Dynamic saves space and gets security updates from the system. For a small runtime of Microsoft the first counts more, for WebView2 the second.
+- A sentence for one file, "Your file is ready.", needs its own arm in the `match`. `(_, 1)` after `(1, 1)` means "one file, but not ready": arms are tried from top to bottom.
