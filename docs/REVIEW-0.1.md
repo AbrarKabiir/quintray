@@ -55,6 +55,10 @@ Every screen and state of 0.1 was looked at on 30 December 2026, next to `docs/D
 
 ## Not reviewed
 
-- By five people who have never seen it: **not run**.
+- By five people who have never seen it: **not run**. Dropped for 0.1 on 30 December 2026.
 - With a real screen reader: **not run**. Names, roles and what is announced are tested, but nobody has listened to it.
 - On a PC with an NVIDIA or AMD graphics card: **not run**.
+
+## To mend in 0.2
+
+- The greeting stands a little higher than the name Quintray beside it. Both are centred in the header, but their letters should stand on one line (`.header` in `apps/desktop/src/styles.css`).

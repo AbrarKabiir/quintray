@@ -159,7 +159,7 @@ Each step also adds its Rust idea to `docs/LEARNING.md`. Steps with no Rust expl
 | No dead ends | 14 to 17. One test fails if a state listed in DESIGN has no screenshot |
 | It does not drift | 14 to 19 |
 | Work limits on this PC | 9, 10 |
-| Rooms explain themselves, it needs no manual | Need five people each. Not run by me |
+| Rooms explain themselves, it needs no manual | Need five people each. **Not run.** Dropped for 0.1 by your decision of 30 December 2026 |
 
 ## 7. Downloads
 
@@ -187,4 +187,4 @@ Approved on 29 December 2026, with the recommended answers and one change to num
 5. Both installers are built, and the WebView2 size in the spec is corrected.
 6. **No system changes during the build.** The firewall test and the full-disk test are in one script, `scripts/admin-checks.ps1`, which you run at the end through a single Windows admin prompt. It always removes the firewall rules and the virtual disk, even when a test fails, and then proves that they are gone. Until you run it, both checks are "not run".
 7. Converted photos keep their date, camera and location.
-8. 0.1 can count as built while the two five-person checks are "not run". It is not published before they are done.
+8. 0.1 can count as built while the two five-person checks are "not run". It is not published before they are done. Changed on 30 December 2026: you dropped both checks for 0.1, so they no longer hold it back. They were not run, and nobody claims that they passed.
