@@ -3,14 +3,18 @@
 
 use std::ffi::{OsString, c_void};
 use std::io;
-use std::os::windows::io::{AsRawHandle, BorrowedHandle};
+use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::path::{Component, Path, Prefix};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use windows::Win32::Foundation::{FILETIME, HANDLE};
+use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT};
 use windows::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW, MOVEFILE_WRITE_THROUGH,
     MoveFileExW, VS_FIXEDFILEINFO, VerQueryValueW,
+};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
@@ -24,9 +28,15 @@ use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS,
+    GetCurrentProcess, GetProcessIoCounters, GetProcessTimes, IO_COUNTERS, OpenProcess,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    WaitForSingleObject,
 };
-use windows::core::{HSTRING, w};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GWL_STYLE, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
+    IsWindowVisible, WS_MAXIMIZEBOX,
+};
+use windows::core::{BOOL, HSTRING, w};
 
 /// The `windows` crate wraps the number of an error in a larger one, which the standard library does
 /// not know. Unpacked, it can tell a full drive from a folder that is gone.
@@ -113,6 +123,170 @@ pub fn end_children_with_this_process() -> io::Result<()> {
         AssignProcessToJobObject(job, GetCurrentProcess())?;
     }
     Ok(())
+}
+
+/// Ties a process that somebody else has started to this one: it ends when this process ends.
+#[derive(Debug)]
+pub struct Tie {
+    process: u32,
+    open: OwnedHandle,
+    job: OwnedHandle,
+    cut: AtomicBool,
+}
+
+impl Tie {
+    pub fn new(process: u32) -> io::Result<Self> {
+        let rights = PROCESS_SET_QUOTA | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION;
+        // SAFETY: both calls return a handle that is ours alone, so an `OwnedHandle` may close it.
+        let (open, job) = unsafe {
+            (
+                OwnedHandle::from_raw_handle(
+                    OpenProcess(rights | PROCESS_SYNCHRONIZE, false, process)?.0,
+                ),
+                OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0),
+            )
+        };
+        ends_with_its_job(&job, true)?;
+        // SAFETY: both handles are open.
+        unsafe {
+            AssignProcessToJobObject(HANDLE(job.as_raw_handle()), HANDLE(open.as_raw_handle()))?;
+        }
+        Ok(Tie {
+            process,
+            open,
+            job,
+            cut: AtomicBool::new(false),
+        })
+    }
+
+    pub fn process(&self) -> u32 {
+        self.process
+    }
+
+    pub fn is_running(&self) -> bool {
+        // SAFETY: the handle is open.
+        unsafe { WaitForSingleObject(HANDLE(self.open.as_raw_handle()), 0) == WAIT_TIMEOUT }
+    }
+
+    /// From now on the process lives on its own.
+    pub fn cut(&self) {
+        if ends_with_its_job(&self.job, false).is_ok() {
+            self.cut.store(true, Ordering::SeqCst);
+        }
+    }
+
+    pub fn is_cut(&self) -> bool {
+        self.cut.load(Ordering::SeqCst)
+    }
+}
+
+impl AsHandle for Tie {
+    fn as_handle(&self) -> BorrowedHandle<'_> {
+        self.open.as_handle()
+    }
+}
+
+fn ends_with_its_job(job: &OwnedHandle, ends: bool) -> io::Result<()> {
+    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+    if ends {
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    }
+    let size = u32::try_from(size_of_val(&limits)).map_err(io::Error::other)?;
+    // SAFETY: `limits` has the type that this information class asks for, `size` is its length, and
+    // Windows copies it before the call returns.
+    unsafe {
+        SetInformationJobObject(
+            HANDLE(job.as_raw_handle()),
+            JobObjectExtendedLimitInformation,
+            (&raw const limits).cast(),
+            size,
+        )
+    }?;
+    Ok(())
+}
+
+/// The numbers of all running processes of a program, such as "WINWORD.EXE".
+pub fn processes(program: &str) -> io::Result<Vec<u32>> {
+    let mut entry = PROCESSENTRY32W {
+        dwSize: u32::try_from(size_of::<PROCESSENTRY32W>()).map_err(io::Error::other)?,
+        ..PROCESSENTRY32W::default()
+    };
+    let mut found = Vec::new();
+    // SAFETY: the list is ours and is closed at the end. `entry` says how long it is.
+    unsafe {
+        let list = OwnedHandle::from_raw_handle(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)?.0);
+        let list = HANDLE(list.as_raw_handle());
+        let mut more = Process32FirstW(list, &raw mut entry);
+        while more.is_ok() {
+            let name = &entry.szExeFile;
+            let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
+            if String::from_utf16_lossy(&name[..end]).eq_ignore_ascii_case(program) {
+                found.push(entry.th32ProcessID);
+            }
+            more = Process32NextW(list, &raw mut entry);
+        }
+    }
+    Ok(found)
+}
+
+/// Whose window this is. `window` is the number that a program gives for it.
+pub fn process_of_window(window: isize) -> io::Result<u32> {
+    let mut process = 0;
+    let window = HWND(std::ptr::with_exposed_provenance_mut(
+        window.cast_unsigned(),
+    ));
+    // SAFETY: Windows checks the number itself and returns 0 for a wrong one.
+    if unsafe { GetWindowThreadProcessId(window, Some(&raw mut process)) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(process)
+}
+
+/// The process that has a window with this in its title, whether anybody can see it or not.
+pub fn process_with_title(title: &str) -> io::Result<Option<u32>> {
+    for window in windows() {
+        let mut text = [0_u16; 512];
+        // SAFETY: the window may be gone by now, and then the text is empty.
+        let length = unsafe { GetWindowTextW(window, &mut text) };
+        let text = String::from_utf16_lossy(&text[..length.cast_unsigned() as usize]);
+        if text.contains(title) {
+            return process_of_window(window.0.expose_provenance().cast_signed()).map(Some);
+        }
+    }
+    Ok(None)
+}
+
+/// Whether a person can see a main window of this process. Small windows with a question do not
+/// count: those can also come from a job that nobody watches.
+pub fn shows_window(process: u32) -> bool {
+    windows().into_iter().any(|window| {
+        let mut owner = 0;
+        // SAFETY: the window may be gone by now, and then the answers are 0 and "no".
+        unsafe {
+            GetWindowThreadProcessId(window, Some(&raw mut owner));
+            owner == process
+                && IsWindowVisible(window).as_bool()
+                && GetWindowLongPtrW(window, GWL_STYLE) & MAXIMIZE_BOX != 0
+        }
+    })
+}
+
+/// A window that can be made as large as the screen. Windows with a question cannot.
+const MAXIMIZE_BOX: isize = WS_MAXIMIZEBOX.0 as isize;
+
+/// All windows that do not stand in another one.
+fn windows() -> Vec<HWND> {
+    unsafe extern "system" fn collect(window: HWND, all: LPARAM) -> BOOL {
+        // SAFETY: `all` is the address of the list below, and nobody else uses it meanwhile.
+        unsafe { &mut *std::ptr::with_exposed_provenance_mut::<Vec<HWND>>(all.0.cast_unsigned()) }
+            .push(window);
+        true.into()
+    }
+    let mut all: Vec<HWND> = Vec::new();
+    let place = LPARAM((&raw mut all).expose_provenance().cast_signed());
+    // SAFETY: `collect` runs only until this call returns, and `all` lives longer.
+    let _ = unsafe { EnumWindows(Some(collect), place) };
+    all
 }
 
 /// What a process has done since it started.

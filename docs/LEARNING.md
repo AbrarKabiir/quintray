@@ -418,3 +418,13 @@ A searchable scan is the old picture with invisible words in front of it. Each w
 - The checks take less time now. The tests that use Office mostly wait, so they run beside the others. A test that is in no list runs in the large group, so a new one cannot fall through the gap.
 - With more going on at once, a test failed that had always passed: a cancelled scan left a file of ImageMagick behind. Now every run of ImageMagick gets a `TempDir` of its own. It is deleted in `Drop`, so also when the function is left early by a `?`.
 - Another test measures that a glance at a PDF takes less than 1.5 seconds. It failed because the PC was busy. The limit stayed. The tests with a clock now run at the end, when nothing else does. My first idea, two groups that both keep the processor busy, made one test 18 times slower and saved almost nothing.
+
+## 12. A thing that tidies up when it is dropped
+
+Windows starts Word, not Quintray. So Word would go on when Quintray dies, and nobody could see it. A small program, `quintray-office.exe`, holds a `Tie`: a job object of Windows with that Word in it. When the last handle to the job object is closed, Windows ends everything inside.
+
+- Likely question: "What is RAII?" A value owns something, such as a handle, and gives it back in `Drop`. In Rust the compiler decides where a value ends, so nobody can forget it: not at an early `?`, and not at a panic. Here it reaches one step further. When the program itself is killed, no `Drop` runs, but Windows closes all of its handles. That is why the tie is a handle and not a line of code at the end.
+- `OwnedHandle` closes its handle, and `BorrowedHandle<'a>` only looks at one. The lifetime `'a` stops me from using it after the owner is gone.
+- COM asks an object by name: "do you have `ExportAsFixedFormat`, and with which number?" The arguments go as a list of `VARIANT`, a box that can hold a number, a text or another object. All of this `unsafe` code is in one file, `com.rs`, behind a type with safe functions.
+- Office gets a copy of the file. In it, pictures that lie on a server point to nothing. Office would fetch them without asking, and the server would learn who opened the document and when.
+- Two findings of the first run. PowerPoint does not tell the number of its window, but there is only ever one PowerPoint, so its number is easy to find. And LibreOffice ends at once with code 81 on its first start. That means "start me again".

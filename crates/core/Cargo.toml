@@ -21,15 +21,23 @@ name = "quintray-pages"
 path = "pages/main.rs"
 test = false
 
+# Ours, and shipped: the only program that uses Microsoft Office (ADR 16).
+[[bin]]
+name = "quintray-office"
+path = "office/main.rs"
+test = false
+
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "pnm", "tiff", "webp"] }
 # Without `thread_safe` it crashes at the first page (ADR 14).
 pdfium-render = { version = "0.9.8", default-features = false, features = ["image_latest", "pdfium_latest", "thread_safe"] }
+quick-xml = "0.43"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 tempfile = "3.27"
 thiserror.workspace = true
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # The version Tauri uses, so the Windows bindings are compiled once.
 [dependencies.windows]
@@ -38,10 +46,15 @@ features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_JobObjects",
+    "Win32_System_Ole",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_WindowsAndMessaging",
 ]
 
 [dev-dependencies]

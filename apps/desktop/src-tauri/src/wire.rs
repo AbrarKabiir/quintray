@@ -111,6 +111,8 @@ pub enum NextStep {
     OtherFormat,
     OtherCopy,
     OtherFolder,
+    /// Ask whether Microsoft Office may be used.
+    AskFirst,
     Engine,
     None,
 }
@@ -133,6 +135,7 @@ impl From<&State> for JobState {
                     Next::OtherFormat => NextStep::OtherFormat,
                     Next::OtherCopy => NextStep::OtherCopy,
                     Next::OtherFolder => NextStep::OtherFolder,
+                    Next::AskFirst => NextStep::AskFirst,
                     Next::Engine => NextStep::Engine,
                     Next::None => NextStep::None,
                 },

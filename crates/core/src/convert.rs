@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::engines::{Engine, Engines};
 use crate::formats::{Format, Kind, Recognised, recognise};
+use crate::office::App;
 use crate::output::{Output, SaveError, check_space, in_words};
 use crate::process::{Cancel, RunError};
 use crate::queue::{Lane, Task};
@@ -83,6 +84,8 @@ pub enum NextStep {
     /// This copy of the file is broken. Another one may be fine.
     OtherCopy,
     OtherFolder,
+    /// Ask the person whether Microsoft Office may be used.
+    AskFirst,
     /// An engine is missing.
     Engine,
     None,
@@ -122,6 +125,19 @@ pub enum Problem {
     /// One of many files is at fault, and this is its name.
     #[error("{0}: {1}")]
     OneOfThem(String, Box<Problem>),
+    #[error("This file has a password. Open it, save a copy without one, and bring that.")]
+    OfficePassword,
+    #[error(
+        "This file is in the format from before 2007. Open it in Office, save it in the new one, and bring that."
+    )]
+    OldOffice,
+    #[error("{}", needs_office(*app, *or_libre))]
+    NeedsOffice { app: App, or_libre: bool },
+    /// The person has not agreed yet that Office may go online by itself.
+    #[error("Microsoft {} may connect to Microsoft by itself. Quintray asks you before it uses it.", .0.name())]
+    AskFirst(App),
+    #[error("{} is open. Close it first, so that Quintray does not touch your work.", .0.name())]
+    InUse(App),
     #[error("This video has no sound.")]
     NoSound,
     #[error("There is no moving picture in this file.")]
@@ -152,6 +168,15 @@ fn cannot_become(from: Format, to: Format) -> String {
     }
 }
 
+fn needs_office(app: App, or_libre: bool) -> String {
+    let app = app.name();
+    if or_libre {
+        format!("This needs Microsoft {app} or LibreOffice, and neither is on this PC.")
+    } else {
+        format!("This needs Microsoft {app}, and it is not on this PC.")
+    }
+}
+
 fn cannot_open(error: &io::Error) -> &'static str {
     match error.kind() {
         io::ErrorKind::NotFound => "The file is not there any more.",
@@ -163,11 +188,14 @@ impl Problem {
     pub fn next(&self) -> NextStep {
         match self {
             Problem::Empty | Problem::Damaged(_) => NextStep::OtherCopy,
-            Problem::Input(_) | Problem::Stuck(_) | Problem::Windows(_) => NextStep::Again,
+            Problem::Input(_) | Problem::InUse(_) | Problem::Stuck(_) | Problem::Windows(_) => {
+                NextStep::Again
+            }
             Problem::Save(SaveError::Other(_)) => NextStep::Again,
             Problem::Save(_) => NextStep::OtherFolder,
             Problem::EngineMissing(_) => NextStep::Engine,
             Problem::Refused(..) | Problem::CheckFailed(_) => NextStep::OtherFormat,
+            Problem::AskFirst(_) => NextStep::AskFirst,
             Problem::OneOfThem(_, problem) => problem.next(),
             Problem::Unknown
             | Problem::Folder
@@ -180,6 +208,9 @@ impl Problem {
             | Problem::NotSmaller
             | Problem::NoWords
             | Problem::NoLanguage(_)
+            | Problem::OfficePassword
+            | Problem::OldOffice
+            | Problem::NeedsOffice { .. }
             | Problem::NoSound
             | Problem::NoPicture
             | Problem::Unsupported(_)
@@ -206,6 +237,8 @@ impl Problem {
                 | Problem::Input(_)
                 | Problem::Damaged(_)
                 | Problem::Password
+                | Problem::OfficePassword
+                | Problem::OldOffice
                 | Problem::Forbidden
         )
     }

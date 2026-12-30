@@ -6,6 +6,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use std::{env, io};
 
+use crate::office::{App, Office};
 use crate::process::{Cancel, Run, RunError};
 
 /// A program that does the real work.
@@ -18,9 +19,14 @@ pub enum Engine {
     /// Our own small program with the library PDFium inside.
     Pdfium,
     Tesseract,
+    /// Microsoft Office, through our own small program `quintray-office`. Only if it is there.
+    Office(App),
+    /// Only if it is there.
+    LibreOffice,
 }
 
 impl Engine {
+    /// The ones that come with Quintray.
     pub const ALL: [Engine; 6] = [
         Engine::Ffmpeg,
         Engine::Ffprobe,
@@ -39,6 +45,8 @@ impl Engine {
             Engine::Qpdf => "qpdf",
             Engine::Pdfium => "PDFium",
             Engine::Tesseract => "Tesseract",
+            Engine::Office(app) => app.name(),
+            Engine::LibreOffice => "LibreOffice",
         }
     }
 
@@ -50,13 +58,15 @@ impl Engine {
             Engine::Qpdf => r"qpdf\qpdf.exe",
             Engine::Pdfium => r"pdfium\pdfium.dll",
             Engine::Tesseract => r"tesseract\tesseract.exe",
+            // Not in our folder, see `Engines::path`.
+            Engine::Office(_) | Engine::LibreOffice => "",
         }
     }
 
     fn asks_version(self) -> &'static str {
         match self {
             Engine::Ffmpeg | Engine::Ffprobe | Engine::ImageMagick => "-version",
-            Engine::Qpdf | Engine::Pdfium | Engine::Tesseract => "--version",
+            _ => "--version",
         }
     }
 }
@@ -97,6 +107,9 @@ pub struct Engines {
     folder: PathBuf,
     /// Where `quintray-pages` is.
     pages: PathBuf,
+    /// Where `quintray-office` is.
+    office_program: PathBuf,
+    office: Arc<OnceLock<Office>>,
     scratch: PathBuf,
     chip: Arc<OnceLock<Option<Chip>>>,
     chip_hangs: Arc<AtomicBool>,
@@ -118,6 +131,8 @@ impl Engines {
         Engines {
             folder: folder.into(),
             pages: beside_program.with_file_name("quintray-pages.exe"),
+            office_program: beside_program.with_file_name("quintray-office.exe"),
+            office: Arc::default(),
             scratch: env::temp_dir(),
             chip: Arc::default(),
             chip_hangs: Arc::default(),
@@ -160,6 +175,25 @@ impl Engines {
         self
     }
 
+    /// Another program that answers for Office. For tests.
+    #[must_use]
+    pub fn with_office_program(mut self, program: impl Into<PathBuf>) -> Self {
+        self.office_program = program.into();
+        self
+    }
+
+    /// Takes this for what is installed, and does not look.
+    #[must_use]
+    pub fn with_office(mut self, office: Office) -> Self {
+        self.office = Arc::new(OnceLock::from(office));
+        self
+    }
+
+    /// The Office on this PC. The first call looks for it.
+    pub fn office(&self) -> &Office {
+        self.office.get_or_init(Office::find)
+    }
+
     #[must_use]
     pub fn with_scratch(mut self, folder: impl Into<PathBuf>) -> Self {
         self.scratch = folder.into();
@@ -175,18 +209,29 @@ impl Engines {
     }
 
     pub fn path(&self, engine: Engine) -> PathBuf {
-        self.folder.join(engine.file())
+        match engine {
+            Engine::Office(app) => self.office().microsoft(app).map(Path::to_owned),
+            Engine::LibreOffice => self.office().libre.clone(),
+            ours => Some(self.folder.join(ours.file())),
+        }
+        .unwrap_or_default()
     }
 
     /// Every start of an engine begins here.
     pub fn run(&self, engine: Engine) -> Run {
         let run = Run::new(match engine {
             Engine::Pdfium => self.pages.clone(),
+            Engine::Office(_) => self.office_program.clone(),
             _ => self.path(engine),
         });
         match engine {
             Engine::Pdfium => run.env("QUINTRAY_PDFIUM", self.path(engine)),
-            Engine::Ffmpeg | Engine::Ffprobe | Engine::Qpdf | Engine::Tesseract => run,
+            Engine::Ffmpeg
+            | Engine::Ffprobe
+            | Engine::Qpdf
+            | Engine::Tesseract
+            | Engine::Office(_)
+            | Engine::LibreOffice => run,
             // Our own rules, and no search for a graphics chip, which takes longer than most photos.
             Engine::ImageMagick => run
                 .env("MAGICK_CONFIGURE_PATH", self.folder.join("imagemagick"))

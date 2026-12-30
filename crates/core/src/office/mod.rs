@@ -5,6 +5,11 @@ use std::path::{Path, PathBuf};
 
 use crate::sys;
 
+mod com;
+pub mod driver;
+pub mod file;
+pub mod to_pdf;
+
 /// A program of Microsoft Office.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum App {

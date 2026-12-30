@@ -329,6 +329,7 @@ fn sheets<'a>(
                 file,
                 what: What::Photo(format),
             }),
+            Document::Office(_) => return Err(about(Problem::Unknown)),
             Document::Pdf => {
                 let pdf = pdf::look(engines, file, Depth::Glance, cancel, &mut |_| {});
                 let pdf = pdf.map_err(about)?;

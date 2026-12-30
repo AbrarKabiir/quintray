@@ -6,12 +6,14 @@ use std::path::Path;
 
 use crate::convert::Problem;
 use crate::formats::{self, Format, Kind, Recognised};
+use crate::office::{self, App};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Document {
     Pdf,
     /// A photo, perhaps of a page.
     Picture(Format),
+    Office(App),
 }
 
 /// PDF readers accept a little rubbish before the first line, and so do we.
@@ -25,6 +27,9 @@ pub fn recognise(path: &Path) -> Result<Document, Problem> {
     let start = start_of(path).map_err(Problem::Input)?;
     if start.windows(5).any(|part| part == b"%PDF-") {
         return Ok(Document::Pdf);
+    }
+    if let Some(app) = office::file::recognise(path, &start)? {
+        return Ok(Document::Office(app));
     }
     match formats::recognise(path).map_err(Problem::Input)? {
         Recognised::Known { format, .. } if format.kind() == Kind::Picture => {

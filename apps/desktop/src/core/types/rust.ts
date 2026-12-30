@@ -58,7 +58,7 @@ folder: string | null, };
 /**
  * What the person can do after a failure.
  */
-export type NextStep = "again" | "other-format" | "other-copy" | "other-folder" | "engine" | "none";
+export type NextStep = "again" | "other-format" | "other-copy" | "other-folder" | "ask-first" | "engine" | "none";
 
 export type JobState = { "is": "queued" } | { "is": "running", 
 /**

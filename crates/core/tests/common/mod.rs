@@ -32,7 +32,9 @@ pub fn fixture(name: &str) -> PathBuf {
 }
 
 pub fn engines() -> Engines {
-    Engines::find().with_pages(env!("CARGO_BIN_EXE_quintray-pages"))
+    Engines::find()
+        .with_pages(env!("CARGO_BIN_EXE_quintray-pages"))
+        .with_office_program(env!("CARGO_BIN_EXE_quintray-office"))
 }
 
 /// Runs qpdf directly, to change a PDF.
