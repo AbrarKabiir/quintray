@@ -349,3 +349,13 @@ Safe Rust promises that no pointer is wrong. PDFium is C++ and promises nothing.
 - The two programs talk in lines of JSON. Both sides use the same `enum Line` from the same crate, with `#[derive(Serialize, Deserialize)]`. If I change it, both change, and a wrong guess about the format cannot happen.
 - `temporary value dropped while borrowed` was the compiler's word for a real mistake of mine: `text.chars().iter()` made a list, borrowed from it, and threw the list away at the end of the line. In C++ this compiles and sometimes works. The cure is a name: `let letters = text.chars();` keeps the list alive.
 - How do you compare two pages? Not byte by byte, because the same page can be written in many ways. By what a person would notice: size, letters, look. My first version also compared the order of the letters and refused a page that was only turned.
+
+## 5. Who has the file, and until when
+
+The page numbers go to qpdf in a small file, because Windows limits a command line to 32,767 letters. My first version wrote the file, kept it open, and started qpdf. qpdf could not open it, and said "an output file name is required". It had taken the name of the list for the name of a PDF. The message was about something else, because qpdf did not know what had gone wrong.
+
+- In Rust the owner decides how long something lives. `NamedTempFile` owns two things: the open file and its name on the disk. `into_temp_path()` takes `self`, not `&self`. It uses up the old value, closes the file, and gives back a `TempPath` that owns only the name. When that one is dropped, at the end of the function, the file is deleted. After `into_temp_path` nobody can write to the closed file by mistake, because the variable is gone for the compiler too.
+- Likely question: "What does it mean when a method takes `self`?" The value moves in and cannot be used afterwards. This is how a type shows a change of state: open, then closed. The compiler checks it. In most languages it is a line in the manual.
+- `chunk_by` cuts a slice where two neighbours do not belong together. `[1, 2, 3, 7, 5, 6]` becomes `1-3`, `7`, `5-6` with one line of code and without an index that could be wrong by one.
+- `Box<Problem>` inside `Problem::OneOfThem`: a type cannot contain itself, because then its size would have no end. A `Box` is a pointer, and a pointer has a size.
+- A name in Windows may contain half a letter. `to_str()` returns `None` for it, and the person reads what to do. `to_string_lossy()` would have put another letter there, and qpdf would have looked for a file that does not exist.

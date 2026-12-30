@@ -34,6 +34,11 @@ fn as_io(error: windows::core::Error) -> io::Error {
     }
 }
 
+/// The same path in the form that has no limit of 260 letters, for a program that has one.
+pub fn any_length(path: &Path) -> io::Result<OsString> {
+    Ok(long(path)?.to_os_string())
+}
+
 /// Renames a file inside its folder. If the new name is taken, this fails and changes nothing.
 ///
 /// `std::fs::rename` would replace the other file.

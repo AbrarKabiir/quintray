@@ -13,10 +13,11 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::thread;
 
-use quintray_core::convert::{Done, Problem, Request, convert};
+use quintray_core::convert::{Done, Problem, Request, Stage, convert};
 use quintray_core::engines::{Engine, Engines};
 use quintray_core::formats::Format;
 use quintray_core::process::Cancel;
+use quintray_core::queue::Task;
 use tempfile::TempDir;
 
 pub fn fixture(name: &str) -> PathBuf {
@@ -128,6 +129,35 @@ impl Workplace {
         self.job(input, to, false, cancel)
     }
 
+    /// Any other work, with the same two rules.
+    pub fn run(&self, task: &dyn Task) -> Result<Done, Problem> {
+        self.run_until(task, &Cancel::default(), &mut |_| {})
+    }
+
+    pub fn run_until(
+        &self,
+        task: &dyn Task,
+        cancel: &Cancel,
+        on_stage: &mut dyn FnMut(Stage),
+    ) -> Result<Done, Problem> {
+        let read = || -> Vec<_> {
+            task.inputs()
+                .iter()
+                .map(|path| fs::read(path).ok())
+                .collect()
+        };
+        let before = read();
+        let result = task.run(&self.engines, cancel, on_stage);
+        assert!(read() == before, "{:?} were changed", task.inputs());
+        self.assert_nothing_left();
+        result
+    }
+
+    fn assert_nothing_left(&self) {
+        let left: Vec<_> = fs::read_dir(self.scratch.path()).unwrap().collect();
+        assert!(left.is_empty(), "{left:?}");
+    }
+
     /// Every conversion in every test passes here, so the two rules are checked each time: the
     /// original has not changed, and the engine has left nothing behind.
     fn job(
@@ -146,8 +176,7 @@ impl Workplace {
         let before = fs::read(input).ok();
         let result = convert(&self.engines, &request, cancel, &mut |_| {});
         assert!(fs::read(input).ok() == before, "{input:?} was changed");
-        let left: Vec<_> = fs::read_dir(self.scratch.path()).unwrap().collect();
-        assert!(left.is_empty(), "{left:?}");
+        self.assert_nothing_left();
         result
     }
 }

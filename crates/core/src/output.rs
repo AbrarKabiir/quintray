@@ -114,7 +114,7 @@ impl Output {
     ) -> Result<Self, SaveError> {
         let mut output = Output {
             folder: folder.to_owned(),
-            stem: shorten(stem, extension.unwrap_or_default()),
+            stem: shorten(stem, extension.map_or(0, |e| e.len() + 1)),
             extension,
             number: 1,
             partial: PathBuf::new(),
@@ -226,9 +226,10 @@ fn exists(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
 }
 
-/// Windows allows 255 UTF-16 units in a name, and ours also needs room for " (999)" and ".partial".
-fn shorten(stem: &str, extension: &str) -> String {
-    let room = 255 - PARTIAL.len() - ".".len() - extension.len() - " (99999)".len();
+/// Windows allows 255 UTF-16 units in a name. `end` of them come after this one, and ours also needs
+/// room for " (999)" and ".partial".
+pub(crate) fn shorten(stem: &str, end: usize) -> String {
+    let room = 255_usize.saturating_sub(PARTIAL.len() + end + " (99999)".len());
     let mut length = 0;
     stem.chars()
         .take_while(|c| {

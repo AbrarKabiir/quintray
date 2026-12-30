@@ -106,6 +106,13 @@ pub enum Problem {
     Password,
     #[error("The owner of this PDF does not allow that.")]
     Forbidden,
+    #[error("Choose at least one page.")]
+    NoPages,
+    #[error("This PDF does not have that page.")]
+    NoSuchPage,
+    /// One of many files is at fault, and this is its name.
+    #[error("{0}: {1}")]
+    OneOfThem(String, Box<Problem>),
     #[error("This video has no sound.")]
     NoSound,
     #[error("There is no moving picture in this file.")]
@@ -152,12 +159,15 @@ impl Problem {
             Problem::Save(_) => NextStep::OtherFolder,
             Problem::EngineMissing(_) => NextStep::Engine,
             Problem::Refused(..) | Problem::CheckFailed(_) => NextStep::OtherFormat,
+            Problem::OneOfThem(_, problem) => problem.next(),
             Problem::Unknown
             | Problem::Folder
             | Problem::CannotBecome { .. }
             | Problem::Locked
             | Problem::Password
             | Problem::Forbidden
+            | Problem::NoPages
+            | Problem::NoSuchPage
             | Problem::NoSound
             | Problem::NoPicture
             | Problem::Unsupported(_)
@@ -169,8 +179,28 @@ impl Problem {
     pub fn log(&self) -> &str {
         match self {
             Problem::Damaged(log) | Problem::CheckFailed(log) | Problem::Refused(_, log) => log,
+            Problem::OneOfThem(_, problem) => problem.log(),
             _ => "",
         }
+    }
+
+    /// The person can do something about it by looking at one of the files.
+    pub(crate) fn is_about_a_file(&self) -> bool {
+        matches!(
+            self,
+            Problem::Empty
+                | Problem::Unknown
+                | Problem::Folder
+                | Problem::Input(_)
+                | Problem::Damaged(_)
+                | Problem::Password
+                | Problem::Forbidden
+        )
+    }
+
+    /// When a job fails because its drive is full, the engine only says that something went wrong.
+    pub(crate) fn or_full_drive(self, folder: &Path) -> Self {
+        look_at_drive(self, check_space(folder, 1_000_000))
     }
 
     /// A failure to start or to finish. `Failed` is taken as damage to the file that was read.
@@ -239,8 +269,7 @@ pub fn convert(
         Kind::Picture => pictures::convert(&mut job),
         Kind::Video | Kind::Sound => media::convert(&mut job),
     };
-    let Passed { proof, notes } =
-        result.map_err(|problem| look_at_drive(problem, check_space(folder, 1_000_000)))?;
+    let Passed { proof, notes } = result.map_err(|problem| problem.or_full_drive(folder))?;
     if cancel.is_cancelled() {
         return Err(Problem::Cancelled);
     }
@@ -250,6 +279,14 @@ pub fn convert(
         proof,
         notes,
     })
+}
+
+/// The name of a file for a sentence.
+pub(crate) fn name_of(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// Each engine words a full drive in its own way, so Windows is asked instead. `room` is its answer
