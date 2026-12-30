@@ -466,3 +466,13 @@ The settings remember whether Microsoft Office may be used. The type is `Option<
 - `#[serde(default)]` on the settings lets a file from version 0.1 be read, though it knows nothing about Office.
 - What is on the PC can change while Quintray is open. So `office()` returns a new `Office` each time and not a reference into a cache. It costs a few milliseconds, and "Look again" tells the truth.
 - A test that presses Tab through the whole page found a real mistake: passing through a field changed what was chosen. Focus must never do something by itself.
+
+## 17. Changing a list, in TypeScript and in Rust
+
+Each act on the pages (turn, move, leave out) takes the old list and returns a new one. The old list stays as it was. React compares with `===`, so a page whose object is the same is not drawn again, even in a PDF of 900 pages.
+
+- Likely question: "Why copy in TypeScript, when Rust changes a `Vec` in place?" In TypeScript anybody may hold the same list, and `readonly` is only a promise at compile time that a cast can break. In Rust, `&mut Vec<Page>` is the proof that nobody else can see the list at this moment. Either many readers or one writer, never both. So changing it in place is safe there.
+- The pulled page lies under the mouse all the time. So "which page is under the mouse?" always found the pulled page itself. My first test pulled a page to the front, where the mistake did not show. The second one pulled it to the end and found it. A test for one direction proves one direction.
+- The list rolls by time and not by frames: pixels = speed × milliseconds since the last frame. With a fixed step per frame it would be twice as fast on a 120 Hz screen.
+- `content-visibility: auto` lets the browser skip pages out of sight, and an `IntersectionObserver` asks for the pictures of those that come near, 12 at a time.
+- Everything that the mouse can do also works with keys: Alt and an arrow move the chosen pages, and a hidden line says the new place aloud.

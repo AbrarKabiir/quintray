@@ -386,7 +386,7 @@ button {
 @media (max-width: 859px) {
   html {
     /* What has the focus never lies under the main button, which stays at the bottom. */
-    scroll-padding: 12px 0 84px;
+    scroll-padding: 12px 0 120px;
   }
 
   html,

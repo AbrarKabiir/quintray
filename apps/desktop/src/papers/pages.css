@@ -1,0 +1,191 @@
+/* The pages of one PDF, like prints on a table. */
+
+/* What can be done stays in sight above them. */
+.hands {
+  position: sticky;
+  top: -4px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 44px 44px;
+  gap: 6px;
+  margin: 0 -6px;
+  padding: 8px 6px;
+  background: var(--panel);
+}
+
+.hand {
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-weight: 600;
+}
+
+.hand:hover {
+  background: color-mix(in srgb, var(--soft) 86%, var(--ink));
+}
+
+.hand[aria-disabled="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--quiet);
+  cursor: default;
+}
+
+.prints {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  user-select: none;
+}
+
+.prints > div {
+  position: relative;
+  padding: 8px 8px 4px;
+  border-radius: 12px;
+  background: var(--soft);
+  text-align: center;
+  cursor: grab;
+  /* What can be done lies over them at the top. */
+  scroll-margin: 64px 0 8px;
+  /* A PDF can have thousands of pages. Those out of sight are not laid out. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 156px;
+}
+
+.prints .sheet {
+  position: relative;
+  display: block;
+  aspect-ratio: 5 / 6.6;
+  container-type: size;
+}
+
+.prints img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqw;
+  height: 100cqh;
+  object-fit: contain;
+  translate: -50% -50%;
+}
+
+/* On its side, the picture gets the height of its frame as its width. */
+.prints :is([data-turn="90"], [data-turn="270"]) img {
+  width: 100cqh;
+  height: 100cqw;
+}
+
+.prints [data-turn="90"] img {
+  transform: rotate(90deg);
+}
+
+.prints [data-turn="180"] img {
+  transform: rotate(180deg);
+}
+
+.prints [data-turn="270"] img {
+  transform: rotate(270deg);
+}
+
+.prints .number {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.prints .out .sheet {
+  opacity: 0.28;
+}
+
+.prints .out .number {
+  color: var(--failed);
+}
+
+.prints [aria-selected="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.prints [aria-selected="true"].out .number {
+  color: inherit;
+}
+
+.prints > div:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- pulled to another place ---- */
+
+.pulling,
+.pulling * {
+  cursor: grabbing;
+}
+
+.pulled {
+  z-index: 1;
+  pointer-events: none;
+  content-visibility: visible;
+  box-shadow: 0 10px 24px rgb(28 35 52 / 0.35);
+}
+
+.rows .pulled {
+  position: relative;
+  background: var(--panel);
+}
+
+.sortable > li {
+  position: relative;
+  cursor: grab;
+}
+
+/* A bar shows where it would go. */
+.pulling [data-drop]:not(.pulled)::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  border-radius: 9px;
+  background: var(--ink);
+}
+
+.prints [data-drop]:not(.pulled) {
+  content-visibility: visible;
+}
+
+.prints [data-drop="before"]::before {
+  inset: 0 auto 0 -7px;
+  width: 5px;
+}
+
+.prints [data-drop="after"]::before {
+  inset: 0 -7px 0 auto;
+  width: 5px;
+}
+
+.sortable [data-drop="before"]::before {
+  inset: -3px 0 auto;
+  height: 5px;
+}
+
+.sortable [data-drop="after"]::before {
+  inset: auto 0 -3px;
+  height: 5px;
+}
+
+@media (max-width: 859px) {
+  .prints {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (forced-colors: active) {
+  .prints [aria-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

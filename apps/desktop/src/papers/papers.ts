@@ -4,7 +4,6 @@ import type {
   FoundFile,
   Glance,
   JobState,
-  Leaf,
   NextStep,
   OfficeFound,
   Paper,
@@ -13,6 +12,7 @@ import type {
 } from '../core/core';
 import { hasEnded, nextJob, passed, type Works, works } from '../jobs';
 import { howManyReady, lastPart, list, size } from '../words';
+import { isChanged, kept, type Place } from './pages';
 
 /** One file on the desk. Sheets are never changed, only replaced, so React sees what is new. */
 export interface Sheet {
@@ -106,6 +106,18 @@ export function move(sheets: readonly Sheet[], key: number, by: -1 | 1): Sheet[]
     next[at + by] = one;
   }
   return next;
+}
+
+/** Puts one before another, or at the end. */
+export function moveTo(sheets: readonly Sheet[], from: number, to: number): Sheet[] {
+  const pulled = sheets.filter((_, i) => i === from);
+  const stays = (_: Sheet, i: number) => i !== from;
+  const parts = [sheets.slice(0, to), sheets.slice(to)];
+  const [before = [], after = []] = [
+    parts[0]?.filter(stays),
+    parts[1]?.filter((_, i) => i + to !== from),
+  ];
+  return [...before, ...pulled, ...after];
 }
 
 export function glanced(sheets: readonly Sheet[], key: number, about: Glance) {
@@ -231,22 +243,6 @@ export function ranges(text: string, pages: number): [number, number][] | string
   }
   return found;
 }
-
-// ---- the pages of one PDF ----
-
-/** A page of the new PDF. */
-export interface Place extends Leaf {
-  /** It stays in the list, so that it can be put back. */
-  out: boolean;
-}
-
-export const allPages = (count: number): Place[] =>
-  Array.from({ length: count }, (_, page) => ({ page, turn: 0, out: false }));
-
-export const isChanged = (places: readonly Place[]): boolean =>
-  places.some(({ page, turn, out }, i) => page !== i || turn !== 0 || out);
-
-const kept = (places: readonly Place[]) => places.filter(({ out }) => !out);
 
 // ---- the work ----
 

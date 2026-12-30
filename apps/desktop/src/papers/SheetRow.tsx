@@ -14,11 +14,12 @@ interface Props {
 
 /** These put several files into one, so their order counts. */
 const IN_ORDER: readonly Wanted[] = ['join', 'album', 'read'];
+export const inOrder = (wanted: Wanted): boolean => IN_ORDER.includes(wanted);
 
 export const SheetRow = memo(
   function SheetRow({ sheet, wanted, does, first, last }: Props) {
     const { key, file } = sheet;
-    const inOrder = IN_ORDER.includes(wanted) && !(first && last);
+    const sorts = inOrder(wanted) && !(first && last);
     return (
       <li className={takes(wanted, sheet) ? undefined : 'aside'}>
         <SheetTile is={sheet.is} name={file.name} />
@@ -27,7 +28,7 @@ export const SheetRow = memo(
           <small>{sheetText(sheet, wanted)}</small>
         </div>
         <div className="does">
-          {inOrder && (
+          {sorts && (
             <>
               <Arrow name={file.name} up off={first} onMove={() => does.move(key, -1)} />
               <Arrow name={file.name} off={last} onMove={() => does.move(key, 1)} />

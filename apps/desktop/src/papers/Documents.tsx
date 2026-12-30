@@ -5,8 +5,10 @@ import { AskOffice } from './AskOffice';
 import { JobRow } from './JobRow';
 import { Offers } from './Offers';
 import { Options } from './Options';
+import { PageGrid } from './PageGrid';
 import { headline, lacks, mainAction, notYet, phase, promise, story } from './papers';
-import { SheetRow } from './SheetRow';
+import { inOrder, SheetRow } from './SheetRow';
+import { useDragSort } from './useDragSort';
 import type { Papers } from './usePapers';
 
 interface Props {
@@ -20,10 +22,13 @@ interface Props {
 /** The office. It shows only what fits the papers on the desk. */
 export function Documents({ papers, looking, season, folder, onEngine }: Props) {
   const { sheets, jobs, wanted, does, office } = papers;
+  const pull = useDragSort(does.moveTo);
+  const pdf = sheets.find(({ is }) => is === 'pdf');
   if (papers.asking) return <AskOffice names={papers.asking.names} papers={papers} />;
 
   const now = phase(sheets, jobs);
   const title = headline(sheets, jobs);
+  const sorts = inOrder(wanted) && sheets.length > 1;
   const missing = now === 'ready' ? lacks(wanted, sheets, office) : '';
   const air = season === 'winter' ? 'the snow' : 'the breeze';
   return (
@@ -54,7 +59,7 @@ export function Documents({ papers, looking, season, folder, onEngine }: Props) 
             {missing || promise(wanted)}
           </p>
           {!missing && <Options papers={papers} />}
-          <ul className="rows">
+          <ul className={sorts ? 'rows sortable' : 'rows'} onPointerDown={sorts ? pull : undefined}>
             {sheets.map((sheet, i) => (
               <SheetRow
                 key={sheet.key}
@@ -64,6 +69,16 @@ export function Documents({ papers, looking, season, folder, onEngine }: Props) 
               />
             ))}
           </ul>
+          {wanted === 'pages' && pdf?.about && (
+            <PageGrid
+              key={pdf.key}
+              core={papers.core}
+              sheet={pdf}
+              places={papers.places}
+              onPlace={does.place}
+              onSay={papers.say}
+            />
+          )}
         </>
       )}
       {(now === 'busy' || now === 'done') && (

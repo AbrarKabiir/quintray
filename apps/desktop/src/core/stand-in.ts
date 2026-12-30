@@ -43,7 +43,12 @@ const SIZES: Record<string, number> = {
   'slides.pptx': 3_700_000,
 };
 /** Everything else has 12 pages. */
-const PAGES: Record<string, number> = { 'cover.pdf': 1, 'appendix.pdf': 28, 'scan-03.pdf': 2 };
+const PAGES: Record<string, number> = {
+  'cover.pdf': 1,
+  'appendix.pdf': 28,
+  'scan-03.pdf': 2,
+  'book.pdf': 900,
+};
 const PAPERS: Record<string, Paper> = {
   pdf: 'pdf',
   docx: 'word',
@@ -212,8 +217,12 @@ export const core: Core = {
     if (!byHand) void pretendPapers(wishes);
   },
   glance: async (path) => glance(path),
-  drawPages: async (path, first, count) =>
-    Array.from({ length: count }, (_, i) => drawnPage(path, first + i)),
+  drawPages: async (path, first, count) => {
+    calls.push(['drawPages', first]);
+    const { pages } = { pages: 0, ...glance(path) };
+    const there = Math.min(count, pages - first);
+    return Array.from({ length: there }, (_, i) => drawnPage(path, first + i));
+  },
   office: async () => office(),
   languages: async () => [
     { code: 'ben', name: 'Bangla' },

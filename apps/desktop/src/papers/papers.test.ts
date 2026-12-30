@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { FoundFile, Glance, JobState, OfficeFound, Paper } from '../core/core';
+import { allPages, isChanged } from './pages';
 import {
   add,
   again,
-  allPages,
   aloud,
   begin,
   type Desk,
   glanced,
   headline,
-  isChanged,
   jobName,
   jobText,
   lacks,
   mainAction,
   move,
+  moveTo,
   mustAsk,
   nextButton,
   notYet,
@@ -96,6 +96,10 @@ describe('papers on the desk', () => {
     expect(names(move(three, a.key, 1))).toBe('bac');
     expect(names(move(three, a.key, -1))).toBe('abc');
     expect(names(move(three, c.key, 1))).toBe('abc');
+    expect(names(moveTo(three, 2, 0))).toBe('cab');
+    expect(names(moveTo(three, 0, 3))).toBe('bca');
+    expect(names(moveTo(three, 1, 1))).toBe('abc');
+    expect(names(moveTo(three, 1, 2))).toBe('abc');
   });
 
   it('are put aside when they do not open, with the reason', () => {

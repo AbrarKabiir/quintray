@@ -74,6 +74,12 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
     await page.getByRole('radio', { name: 'Split' }).click();
   },
+  'the pages of a PDF': async (page) => {
+    await open(page);
+    await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
+    await page.getByRole('radio', { name: 'Pages' }).click();
+    await expect(page.locator('.prints img').first()).toBeVisible();
+  },
   'a question about Word': async (page) => {
     await open(page);
     await page.evaluate(() => window.standIn.dropPapers('lab-report.pdf'));
@@ -205,7 +211,9 @@ const NAME = `(element) => (
 
 /** Every control on the page from the top to the bottom. A group of choices is one stop. */
 const controls = (page: Page) =>
-  page.evaluate<string[]>(`[...document.querySelectorAll('button, select, input, summary, a')]
+  page.evaluate<
+    string[]
+  >(`[...document.querySelectorAll('button, select, input, summary, a, [role=option][tabindex="0"]')]
     .filter((e) => e.checkVisibility() && !(e.type === 'radio' && !e.checked))
     .map(${NAME})`);
 

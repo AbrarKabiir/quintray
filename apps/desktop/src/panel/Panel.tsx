@@ -49,7 +49,11 @@ export function Panel({ view, title, aloud = title, intro, children, action, onC
       // The Ctrl K box may have used this key already.
       if (event.key !== 'Enter' || event.defaultPrevented) return;
       if (event.repeat) event.preventDefault();
-      else if (document.activeElement?.matches('body, .offers input, .options input')) {
+      else if (
+        document.activeElement?.matches('body, .offers input, .options input, .prints > *')
+      ) {
+        // The main button may get the focus now, and the same key must not press it once more.
+        event.preventDefault();
         section.current?.querySelector<HTMLElement>('.main:not(.stop)')?.click();
       }
     };

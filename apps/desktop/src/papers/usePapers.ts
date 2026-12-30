@@ -3,10 +3,10 @@ import { leftOut } from '../bring/route';
 import type { Look } from '../bring/useLook';
 import type { Core, FoundFile, Language, OfficeFound } from '../core/core';
 import { hear, works } from '../jobs';
+import { allPages, type Place } from './pages';
 import {
   add,
   again,
-  allPages,
   aloud,
   begin,
   type Choices,
@@ -14,10 +14,10 @@ import {
   glanced,
   headline,
   move,
+  moveTo,
   mustAsk,
   offers,
   type PaperJob,
-  type Place,
   phase,
   remove,
   type Sheet,
@@ -242,6 +242,7 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
       change({ choices: { ...now.current.choices, ...choices } }),
     place: (are: readonly Place[]) => pdf && change({ places: { of: pdf.key, are } }),
     remove: (key: number) => change({ sheets: remove(now.current.sheets, key) }),
+    moveTo: (from: number, to: number) => change({ sheets: moveTo(now.current.sheets, from, to) }),
     move: (key: number, by: -1 | 1) => change({ sheets: move(now.current.sheets, key, by) }),
     /** The papers stay on the desk for the next thing. */
     back: () => change({ jobs: [], note: '' }),
@@ -273,6 +274,7 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
   return {
     ...{ ...state, wanted, desk, offers: all, places, said, office, languages, asking },
     ...{ take, does, start, answer, tryAgain, saveElsewhere, lookAround },
+    ...{ core, say: setSaid },
     showLanguages: core.showLanguages,
     tell: useCallback((note: string) => change({ note }), [change]),
     busy: phase(state.sheets, state.jobs) === 'busy',
