@@ -50,4 +50,29 @@ $run = Start-Rehearsal '-CleanUp'
 $run.WaitForExit()
 Assert-That '-CleanUp takes away what an earlier run has left' ((Get-Things).Count -eq 0)
 
+# ---- does the firewall really block? Judged without a firewall. ----
+
+. (Join-Path $PSScriptRoot 'way-out.ps1')
+
+# FFmpeg itself, against a door on this PC that opens and one that does not.
+$engines = if ($env:QUINTRAY_ENGINES) { $env:QUINTRAY_ENGINES } else { Join-Path $PSScriptRoot '..\..\tools\engines' }
+$ffmpeg = Join-Path $engines 'ffmpeg\ffmpeg.exe'
+$door = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
+$door.Start()
+$port = $door.LocalEndpoint.Port
+Assert-That 'FFmpeg gets through an open door' (Test-FFmpegOut $ffmpeg '127.0.0.1' $port)
+Assert-That 'PowerShell gets through an open door' (Test-PowerShellOut '127.0.0.1' $port)
+$door.Stop()
+Assert-That 'FFmpeg does not get through a closed door' (-not (Test-FFmpegOut $ffmpeg '127.0.0.1' $port))
+Assert-That 'PowerShell does not get through a closed door' (-not (Test-PowerShellOut '127.0.0.1' $port))
+
+$good = @{ Rules = 5; Expected = 5; Before = $true; During = $false; Others = $true }
+function Get-Judged($Change) { $all = $good.Clone(); foreach ($key in $Change.Keys) { $all[$key] = $Change[$key] }; Get-WayOutTrouble @all }
+Assert-That 'open before and closed now: it blocks' (-not (Get-Judged @{}))
+Assert-That 'FFmpeg still gets out: a failure' ((Get-Judged @{ During = $true }) -like 'FAILED*')
+Assert-That 'a rule is missing: a failure' ((Get-Judged @{ Rules = 4 }) -like 'FAILED*')
+Assert-That 'never an answer, as on 30 December: not judged' ((Get-Judged @{ Before = $false }) -like 'not run:*')
+Assert-That 'the router went quiet meanwhile: not judged' ((Get-Judged @{ Others = $false }) -like 'not run:*')
+Assert-That 'FFmpeg gets out and the router is odd: still a failure' ((Get-Judged @{ Before = $false; During = $true }) -like 'FAILED*')
+
 if ($failed) { Write-Host "$failed failed"; exit 1 }

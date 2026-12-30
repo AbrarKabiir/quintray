@@ -146,11 +146,7 @@ function Invoke-Check($What, $Folder, $Command) {
     return $LASTEXITCODE -eq 0
 }
 
-# What FFmpeg says when it wants out. 192.0.2.1 is an address that belongs to nobody.
-function Test-WayOut {
-    $said = cmd /d /c """$($programs[1])"" -hide_banner -v error -timeout 3000000 -i tcp://192.0.2.1:9 2>&1"
-    return ($said -join ' ') -replace '@ [0-9a-f]+', ''
-}
+. (Join-Path $PSScriptRoot 'way-out.ps1')
 
 [void](New-Item -ItemType Directory -Force $place)
 foreach ($note in 'ready', 'done', 'failed', 'gone') { Remove-Item (Join-Path $place "$note.json") -ErrorAction SilentlyContinue }
@@ -183,7 +179,7 @@ $start = @{
 if (-not $Rehearse) { $start.Verb = 'RunAs' }
 
 $helper = $null
-$before = if (-not $Rehearse -and -not $CleanUp) { Test-WayOut }
+$door = if (-not $Rehearse -and -not $CleanUp) { Find-Door $programs[1] }
 try {
     Write-Host "`nWindows asks now whether PowerShell may make changes. The changes are taken away at the end."
     $helper = Start-Process @start
@@ -198,11 +194,20 @@ try {
             $results['A full drive'] = if (Invoke-Check 'A check that fails' $root 'exit 1') { 'passed' } else { 'FAILED' }
         }
         else {
-            # Are the rules at work at all? Windows refuses at once, and in other words than before.
+            # Are the rules at work at all? The same door, now with the rules.
             $rules = @(Get-NetFirewallRule -Group $GROUP | Where-Object Enabled -eq 'True').Count
-            $during = Test-WayOut
-            Write-Host "`nFFmpeg tried to get out.`n  Before: $before`n  Now:    $during"
-            if ($rules -ne $programs.Count -or $during -eq $before) { $results['Works with the network blocked'] = 'FAILED: the firewall lets it out' }
+            $seen = @{ Rules = $rules; Expected = $programs.Count; Before = [bool]$door; During = $false; Others = $false }
+            if ($door) {
+                $seen.During = Test-FFmpegOut $programs[1] $door.address $door.port
+                $seen.Others = Test-PowerShellOut $door.address $door.port
+            }
+            $word = @{ $true = 'yes'; $false = 'no' }
+            Write-Host "`nDoes it reach the router?"
+            Write-Host "  FFmpeg before the rules:   $($word[$seen.Before])"
+            Write-Host "  FFmpeg with the rules:     $($word[$seen.During])"
+            Write-Host "  PowerShell with the rules: $($word[$seen.Others])   (no rule names it)"
+            $trouble = Get-WayOutTrouble @seen
+            if ($trouble) { $results['Works with the network blocked'] = $trouble }
             else {
                 $env:QUINTRAY_SKIP_BUILD = '1'
                 $passed = Invoke-Check 'The whole app suite, with the network blocked' $desktop 'npm run test:app 2>&1'
@@ -235,4 +240,4 @@ finally {
     $file = if ($Rehearse) { 'rehearsal.txt' } else { 'result.txt' }
     @("$(Get-Date -Format 'yyyy-MM-dd HH:mm')", $table) | Set-Content (Join-Path $place $file) -Encoding UTF8
 }
-if (@($results.Values | Where-Object { $_ -like 'FAILED*' }).Count) { exit 1 }
+if (@($results.Values | Where-Object { $_ -like 'FAILED*' -or $_ -like 'not run:*' }).Count) { exit 1 }
