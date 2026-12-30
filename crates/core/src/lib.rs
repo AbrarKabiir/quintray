@@ -21,6 +21,7 @@ mod pictures;
 pub mod process;
 pub mod queue;
 pub mod scan;
+mod scan_pdf;
 pub mod session;
 pub mod shrink;
 mod sys;

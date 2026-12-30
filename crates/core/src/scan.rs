@@ -22,6 +22,7 @@ use crate::pdf_pictures::{Order, draw};
 use crate::pictures;
 use crate::process::Cancel;
 use crate::queue::{Lane, Task};
+use crate::scan_pdf;
 
 /// Tesseract needs one processor core and a few hundred megabytes for each page.
 const AT_ONCE: usize = 3;
@@ -44,18 +45,39 @@ pub struct Scan {
     pub languages: Vec<String>,
     /// Where a person puts more languages.
     pub own_languages: Option<PathBuf>,
+    pub to: ScanTo,
     pub folder: PathBuf,
 }
 
+/// What a person gets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanTo {
+    /// The words, with a mark behind the unclear ones.
+    Text,
+    /// The scan as it is, with the words behind it to find and to copy.
+    Pdf,
+}
+
 /// Everything that was read.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Reading {
     pub pages: Vec<ReadPage>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct ReadPage {
     pub lines: Vec<ReadLine>,
+    pub(crate) view: View,
+}
+
+/// How the page lay when Tesseract read it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct View {
+    /// By how many degrees it had been turned to the right.
+    pub turned: f32,
+    /// Width and height in pixels, before and after the turn.
+    pub size: (u32, u32),
+    pub size_read: (u32, u32),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -100,7 +122,11 @@ impl Task for Scan {
         let sheets = sheets(engines, &self.inputs, cancel)?;
         let folder = &std::path::absolute(&self.folder)?;
         let name = joined_name(first, self.inputs.len());
-        let output = Output::announced(folder, &name, "txt", &mut |partial| {
+        let (name, extension) = match self.to {
+            ScanTo::Text => (name, "txt"),
+            ScanTo::Pdf => (format!("{name} with text"), "pdf"),
+        };
+        let output = Output::announced(folder, &name, extension, &mut |partial| {
             on_stage(Stage::Naming(partial.to_owned()));
         })?;
 
@@ -120,17 +146,32 @@ impl Task for Scan {
         if reading.words().next().is_none() {
             return Err(Problem::NoWords);
         }
-        let text = reading.marked();
-        fs::write(output.partial(), &text).map_err(|e| Problem::from(e).or_full_drive(folder))?;
-
-        on_stage(Stage::Checking);
-        if fs::read(output.partial())? != text.as_bytes() {
-            return Err(Problem::CheckFailed("the text on the drive differs".into()));
+        let full = |problem: Problem| problem.or_full_drive(folder);
+        let new = output.partial();
+        match self.to {
+            ScanTo::Text => {
+                let text = reading.marked();
+                fs::write(new, &text).map_err(|e| full(e.into()))?;
+                on_stage(Stage::Checking);
+                if fs::read(new)? != text.as_bytes() {
+                    return Err(Problem::CheckFailed("the text on the drive differs".into()));
+                }
+            }
+            ScanTo::Pdf => {
+                let work = tempfile::Builder::new()
+                    .prefix("words")
+                    .tempdir_in(engines.scratch())?;
+                let base = scan_pdf::base(engines, &self.inputs, work.path(), cancel)?;
+                scan_pdf::write(engines, &base, &reading, new, work.path(), cancel)
+                    .map_err(full)?;
+                on_stage(Stage::Checking);
+                scan_pdf::check(engines, &base, &reading, new, cancel).map_err(full)?;
+            }
         }
         Ok(Done {
             path: output.finish()?,
-            proof: reading.proof(),
-            notes: reading.notes(),
+            proof: reading.proof(self.to),
+            notes: reading.notes(self.to),
             reading: Some(reading),
             ..Done::default()
         })
@@ -178,27 +219,31 @@ impl Reading {
         text
     }
 
-    fn proof(&self) -> String {
+    fn proof(&self, to: ScanTo) -> String {
         let all = self.words().count();
         let unclear = self.words().filter(|word| word.unclear()).count();
         let pages = count(self.pages.len(), "page");
-        match unclear {
+        let read = match unclear {
             0 => format!(
                 "{pages} read, {}. None of them is unclear.",
                 count(all, "word")
             ),
             n => format!("{pages} read. {n} of {} unclear.", are(all)),
+        };
+        match to {
+            ScanTo::Text => read,
+            ScanTo::Pdf => format!("{read} Every page looks like the scan."),
         }
     }
 
-    fn notes(&self) -> Vec<String> {
+    fn notes(&self, to: ScanTo) -> Vec<String> {
         let mut notes = Vec::new();
         let which = |wanted: &dyn Fn(&ReadPage) -> bool| {
             let pages = self.pages.iter().enumerate();
             let pages = pages.filter(|(_, page)| wanted(page));
             pages.map(|(i, _)| i + 1).collect::<Vec<_>>()
         };
-        if self.words().any(Word::unclear) {
+        if to == ScanTo::Text && self.words().any(Word::unclear) {
             notes.push(format!(
                 "Unclear words have a {MARK} behind them in the file."
             ));
@@ -242,7 +287,7 @@ impl ReadPage {
         scores.get(scores.len() / 2).copied().unwrap_or_default()
     }
 
-    fn words(&self) -> impl Iterator<Item = &Word> {
+    pub(crate) fn words(&self) -> impl Iterator<Item = &Word> {
         self.lines.iter().flat_map(|line| &line.words)
     }
 
@@ -386,17 +431,23 @@ fn read_sheet(
     pictures::even_light(engines, &picture, format, &even, cancel)?;
     let skew = pictures::skew(engines, &even, cancel)?;
 
-    let read = |turn: u16| {
+    let read = |turn: u16| -> Result<ReadPage, Problem> {
         let turned = work.path().join(format!("turned {turn}.png"));
         let degrees = f32::from(turn) + skew;
         // Turning blurs the letters a little, so a page that is nearly straight stays as it is.
-        let page = if degrees.abs() < STRAIGHT {
-            &even
+        let (page, degrees) = if degrees.abs() < STRAIGHT {
+            (&even, 0.0)
         } else {
             pictures::turn(engines, &even, degrees, &turned, cancel)?;
-            &turned
+            (&turned, degrees)
         };
-        words_on(engines, page, languages, cancel)
+        let mut read = words_on(engines, page, languages, cancel)?;
+        read.view = View {
+            turned: degrees,
+            size: size_of(&even)?,
+            size_read: size_of(page)?,
+        };
+        Ok(read)
     };
     let mut turn = 0;
     let mut best = read(turn)?;
@@ -411,6 +462,10 @@ fn read_sheet(
         }
     }
     Ok(best)
+}
+
+fn size_of(picture: &Path) -> Result<(u32, u32), Problem> {
+    image::image_dimensions(picture).map_err(|e| Problem::Damaged(e.to_string()))
 }
 
 /// Tesseract could also fetch a picture from the internet if its name were an address. So it never
@@ -508,7 +563,10 @@ mod tests {
         let reading = Reading { pages: vec![page] };
         assert_eq!(reading.plain(), "Every trce\r\nhas\r\n\r\nপাতা\r\n");
         assert_eq!(reading.marked(), "Every trce(?)\r\nhas\r\n\r\nপাতা\r\n");
-        assert_eq!(reading.proof(), "1 page read. 1 of 4 words are unclear.");
+        assert_eq!(
+            reading.proof(ScanTo::Text),
+            "1 page read. 1 of 4 words are unclear."
+        );
     }
 
     #[test]

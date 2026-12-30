@@ -11,13 +11,14 @@ use quintray_core::convert::{Done, Problem, Stage};
 use quintray_core::engines::Engine;
 use quintray_core::languages::languages;
 use quintray_core::process::Cancel;
-use quintray_core::scan::Scan;
+use quintray_core::scan::{Scan, ScanTo};
 
 fn scan(work: &Workplace, inputs: &[PathBuf], languages: &[&str]) -> Scan {
     Scan {
         inputs: inputs.to_vec(),
         languages: languages.iter().map(ToString::to_string).collect(),
         own_languages: None,
+        to: ScanTo::Text,
         folder: work.folder().to_owned(),
     }
 }

@@ -40,7 +40,7 @@ foreach ($result in $results) {
     $lines = $result.Said -split "`n"
     # A pass needs only its summary lines. A failure is shown in full.
     if ($result.Passed) {
-        $lines = $lines | Where-Object { $_ -match '^test result: .* [1-9]\d* passed|^\s+Tests |^\s+\d+ (passed|skipped)|^Checked|^\s+Finished' }
+        $lines = $lines | Where-Object { $_ -match '^\s+Running |^test result: .* [1-9]\d* passed|^\s+Tests |^\s+\d+ (passed|skipped)|^Checked|^\s+Finished' }
     }
     Write-Output "`n--- $($result.Check) ---"
     Write-Output $lines

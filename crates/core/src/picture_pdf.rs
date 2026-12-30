@@ -95,8 +95,19 @@ impl Task for Album {
 pub(crate) struct Bound {
     /// How they have to look.
     pub pages: Vec<Page>,
+    /// Where on its page each picture is.
+    pub areas: Vec<Area>,
     /// A photo had a date, a camera or a place, which stay out of the PDF.
     pub told_more: bool,
+}
+
+/// A part of a page, in points from its lower left corner.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Area {
+    pub left: f32,
+    pub bottom: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 /// Writes one page for each picture into `to`, which is there and empty. Nothing is checked yet.
@@ -112,6 +123,7 @@ pub(crate) fn write(
     let mut pdf = Writer::new(BufWriter::new(file))?;
     let mut bound = Bound {
         pages: Vec::new(),
+        areas: Vec::new(),
         told_more: false,
     };
     for input in inputs {
@@ -124,6 +136,12 @@ pub(crate) fn write(
         bound
             .pages
             .push(page.map_err(|problem| problem.about(input, inputs.len()))?);
+        bound.areas.push(Area {
+            left: place.left,
+            bottom: place.bottom,
+            width: place.width,
+            height: place.height,
+        });
         on_page(bound.pages.len());
     }
     pdf.finish()?;

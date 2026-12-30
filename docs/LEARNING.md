@@ -397,3 +397,12 @@ Tesseract needs one core for a second or two on each page. So three pages are re
 - The loop `for (i, result) in heard` ends by itself when every sender is gone. That is why `drop(send)` stands before it. Without that line the first thread would hold a sender itself and wait for ever.
 - A test pressed "cancel" after the last page was read, and the job still said "done": from there on no engine ran that would have noticed. Now the job asks once more before it saves.
 - Tesseract gives every word a score. The mark `(?)` in the file is honest about it, and so is the sentence under the result: a word without a mark can be wrong too.
+
+## 10. Words that nobody sees
+
+A searchable scan is the old picture with invisible words in front of it. Each word needs its place, its size and its direction. But Tesseract read a page that had been turned until its lines were level. So every place has to be turned back, with the sine and cosine of the same angle.
+
+- Likely question: "How do you test something invisible?" Not by comparing with my own formula, because then both could be wrong in the same way. The test asks PDFium where each word is, draws the page, and counts dark pixels there and just above it. The words must lie on the ink. It found a real mistake: a photo does not fill its page, and I had measured from the edge of the paper.
+- `OnceLock` holds a value that is made at the first use and then never changes. PDFium can be loaded only once in a process, but the tests of one file run in several threads. `get_or_init` lets the first one load it, and the others wait and get the same one.
+- A type for a rectangle: `Area { left, bottom, width, height }`. The first version passed `(f32, f32)` and a list of four numbers around. With names, "the width of the area" and "the width of the page" cannot be mixed up so easily. That was exactly the mistake.
+- The font has no shapes at all. It only says which letter each number means. So one tiny font works for every language, and the file grows by a few kilobytes and not by a whole font for Bangla.
