@@ -290,6 +290,8 @@ test.describe('without 3D', () => {
       await page.addInitScript(noWebGL);
       await open(page, `season=${season}`);
       await go(page, 'Find');
+      // The picture of the last room stays until this one is loaded.
+      await expect(page.locator(`.house-still img[src*="${season}-find"]`)).toHaveCount(1);
       await expect(page.locator('.house-still img')).toHaveCount(1);
       await expect(page.locator('.house canvas')).toHaveCount(0);
       await look(page, `no-3d-${season}`);

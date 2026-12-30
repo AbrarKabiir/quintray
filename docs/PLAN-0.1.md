@@ -144,7 +144,7 @@ Each step also adds its Rust idea to `docs/LEARNING.md`. Steps with no Rust expl
 | Bad input is handled | 13 |
 | Windows paths work | 4, 13. A really full disk: passed on 30 December 2026, 3 of 3, with `scripts/admin-checks.ps1` |
 | Cancel and crash are clean | 5, 11, 22, 25 |
-| It is offline | 24 watches for connections, and accepts only the one of ADR 11. With outbound traffic blocked: **not run**. The first try on 30 December 2026 stopped before the app was tested, because the script could not tell a blocked call from an unanswered one. It waits for a second run of `scripts/admin-checks.ps1` |
+| It is offline | 24 watches for connections, and accepts only the one of ADR 11. With outbound traffic blocked: passed on 30 December 2026, 35 of 35, with `scripts/admin-checks.ps1`. A first try that day stopped before the app was tested, because the script could not tell a blocked call from an unanswered one |
 
 | Section 6 promise | Step |
 | --- | --- |
