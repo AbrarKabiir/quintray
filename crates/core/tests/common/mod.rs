@@ -73,6 +73,14 @@ impl Workplace {
         }
     }
 
+    /// The same, but the new files go to a folder inside `place`.
+    pub fn saving_in(place: &Path) -> Self {
+        Workplace {
+            output: tempfile::tempdir_in(place).unwrap(),
+            ..Workplace::new()
+        }
+    }
+
     pub fn input(&self, name: &str, bytes: &[u8]) -> PathBuf {
         let path = self.inputs.path().join(name);
         fs::write(&path, bytes).unwrap();

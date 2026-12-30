@@ -2,12 +2,13 @@
 
 use std::env;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::mpsc;
 
 use quintray_core::session::data_folder;
 use tauri::window::Color;
 use tauri::{
-    AppHandle, DragDropEvent, Manager, PhysicalSize, RunEvent, Webview, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, DragDropEvent, Manager, PhysicalSize, RunEvent, Url, Webview, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use windows::Foundation::TypedEventHandler;
 use windows::UI::ViewManagement::UISettings;
@@ -16,6 +17,7 @@ use crate::desk::Desk;
 use crate::news::Page;
 use crate::wire::{Drag, text};
 
+mod browser;
 mod commands;
 mod desk;
 mod news;
@@ -53,7 +55,8 @@ pub fn run() -> tauri::Result<()> {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Quintray")
                 // Everything that Quintray keeps on this PC is in one folder.
-                .data_directory(data.join("webview"))
+                .with_environment(browser::environment(&data.join("webview"))?)
+                .on_navigation(is_our_page)
                 .inner_size(1440.0, 860.0)
                 .min_inner_size(960.0, 640.0)
                 .prevent_overflow()
@@ -61,6 +64,12 @@ pub fn run() -> tauri::Result<()> {
                 .zoom_hotkeys_enabled(true)
                 .background_color(NIGHT)
                 .build()?;
+            let (sender, refuses) = mpsc::channel();
+            window.with_webview(move |view| {
+                // The other end is two lines below.
+                let _ = sender.send(browser::refuse_strangers(&view));
+            })?;
+            refuses.recv()??;
             app.manage(follow_text_size(window)?);
             Ok(())
         })
@@ -105,6 +114,16 @@ pub fn run() -> tauri::Result<()> {
             }
         });
     Ok(())
+}
+
+/// The window shows Quintray and nothing else.
+fn is_our_page(address: &Url) -> bool {
+    match (address.scheme(), address.host_str()) {
+        ("http", Some("tauri.localhost")) => true,
+        // `npm run tauri dev` brings the page from Vite.
+        ("http", Some("localhost")) => tauri::is_dev(),
+        _ => false,
+    }
 }
 
 /// Somebody started Quintray again. One window is enough, so the one that is there comes forward.

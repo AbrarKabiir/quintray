@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,6 +43,10 @@ export class Quintray {
       writeFileSync(path.join(data, 'settings.json'), JSON.stringify(options.settings));
     }
     const port = options.port ?? 9222 + Math.floor(Math.random() * 500);
+    const orders = [`--remote-debugging-port=${port}`];
+    // While `npm run test:offline` looks on, each window writes down where it wants to go.
+    const logs = process.env.QUINTRAY_NET_LOGS;
+    if (logs) orders.push(`--log-net-log=${path.join(logs, `${port}-${Date.now()}.json`)}`);
     const started = Date.now();
     const program = spawn(PROGRAM, [], {
       stdio: 'inherit',
@@ -50,7 +54,7 @@ export class Quintray {
         ...process.env,
         QUINTRAY_ENGINES: options.engines ?? ENGINES,
         QUINTRAY_DATA_DIR: data,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: orders.join(' '),
       },
     });
     const browser = await connect(`http://127.0.0.1:${port}`);
@@ -128,6 +132,12 @@ export class Quintray {
     const gone = new Promise((done) => this.program.once('exit', done));
     this.program.kill('SIGKILL');
     await gone;
+  }
+
+  /** How the program has started the browser engine. */
+  engineArguments(): string {
+    const ask = `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${this.id} AND Name='msedgewebview2.exe'").CommandLine`;
+    return execFileSync('powershell', ['-NoProfile', '-Command', ask], { encoding: 'utf8' });
   }
 
   get id(): number {

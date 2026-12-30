@@ -108,7 +108,7 @@ On 16 GB both are realistic with small models on the processor. Decide after mea
 | Bad input is handled | Empty, corrupt, password-protected and wrongly named files give a clear error and no crash |
 | Windows paths work | Spaces, Bangla text, emoji, paths over 260 characters, read-only folders, a full disk |
 | Cancel and crash are clean | After a cancel or a killed app, no engine process and no `.partial` file is left |
-| It is offline | The end-to-end suite passes with outbound traffic blocked |
+| It is offline | The end-to-end suite passes with outbound traffic blocked. WebView2 may try one call of its own (ADR 11) |
 
 ## 6. Interface and efficiency bar
 

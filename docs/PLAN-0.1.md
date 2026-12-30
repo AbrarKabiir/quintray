@@ -122,7 +122,7 @@ Screens are tested in the installed Edge at 1000 x 640, 1366 x 720, 1440 x 860 a
 - [x] **21. The belt shows your real files.** In on the left, out on the right with a green label, back with a red one. Nothing moves in between. `npm run test:app -- belt`
 - [x] **22. Closing, a second copy, a crash.** The season survives a restart. `npm run test:app -- lifecycle`
 - [x] **23. Rest, speed and memory.** Every number in section 6, on a release build. `npm run measure`. **One check fails:** a video takes 0.9 s longer with the scene, 9% of a 10-second job, and the target is 3%. It waits for a decision, see ADR 10
-- [ ] **24. Offline, and the admin script.** While the app suite runs, no Quintray process opens a connection to the outside. This needs no administrator rights. Also write `scripts/admin-checks.ps1` for the two checks that do. `npm run test:offline`
+- [x] **24. Offline, and the admin script.** While the app suite runs, no Quintray process opens a connection to the outside. This needs no administrator rights. Also write `scripts/admin-checks.ps1` for the two checks that do. `npm run test:offline`
 
 ### Part E: check
 
@@ -144,7 +144,7 @@ Each step also adds its Rust idea to `docs/LEARNING.md`. Steps with no Rust expl
 | Bad input is handled | 13 |
 | Windows paths work | 4, 13. A really full disk: **not run**, waits for `scripts/admin-checks.ps1` |
 | Cancel and crash are clean | 5, 11, 22, 25 |
-| It is offline | 24 watches for connections. With outbound traffic blocked: **not run**, waits for `scripts/admin-checks.ps1` |
+| It is offline | 24 watches for connections, and accepts only the one of ADR 11. With outbound traffic blocked: **not run**, waits for `scripts/admin-checks.ps1` |
 
 | Section 6 promise | Step |
 | --- | --- |

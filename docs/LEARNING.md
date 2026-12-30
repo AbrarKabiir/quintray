@@ -267,3 +267,13 @@ The measurements found two things that no test had seen. A minimised window went
 - A spring never arrives. It gets closer by the same share in each moment, so somebody has to say when it is over. The old limit was a speed. The new one asks how far the speed would still carry it, and compares that with a third of a pixel.
 - `AsRef` in `let page: &Webview = page.as_ref()` is a cheap view of one type as another. The type on the left picks which view, because one type can offer several.
 - A test on a real PC shares it with a person. Some runs failed because somebody moved the mouse over the window. The test now watches for that and starts again, so a disturbance costs time but never changes a result.
+
+## 24. `unsafe`, and talking to Windows
+
+The browser engine is a Windows component written in C++. The compiler cannot look inside it, so every call to it is `unsafe`. The word does not mean "dangerous code". It means "here I promise what the compiler cannot check". The promise is written down as a `// SAFETY:` comment: the strings live until the call returns, the call is made on the thread of the window, the engine keeps the callback alive. All of it sits in one file, `browser.rs`, behind two ordinary safe functions. The rest of the program cannot do anything wrong with them.
+
+- Likely question: "What can `unsafe` do that safe Rust cannot?" Five things: follow a raw pointer, call an `unsafe` function, use a mutable `static`, implement an `unsafe` trait and read a field of a `union`. The borrow checker stays on inside the block.
+- Windows components use COM. An object counts who uses it, and the `windows` crate turns that into ordinary Rust: `clone()` adds one, `drop` takes one away. `page.cast::<ICoreWebView2_22>()?` asks at run time whether the object also has a newer set of functions, and an old engine answers with an error, not with a crash.
+- COM has to be started on each thread that uses it. The first version forgot that, compiled without a warning and stopped at the first start with "CoInitialize has not been called". An API can have rules that no type expresses.
+- The engine answers through a callback. An `mpsc` channel turns that into a value to wait for: the callback sends, the function receives. The wait has to go on handling window messages, because the answer itself arrives as one.
+- Trust a measurement, not a list of settings. The first order to the engine was spelled as in most guides, `~NOTFOUND`, and today's engine silently takes that for the name of a computer. Only its log showed it.

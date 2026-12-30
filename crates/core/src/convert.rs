@@ -207,15 +207,8 @@ pub fn convert(
         Kind::Picture => pictures::convert(&mut job),
         Kind::Video | Kind::Sound => media::convert(&mut job),
     };
-    let Passed { proof, notes } = result.map_err(|problem| {
-        // Each engine words a full drive in its own way, so Windows is asked instead.
-        match (&problem, check_space(folder, 1_000_000)) {
-            (Problem::Damaged(_) | Problem::CheckFailed(_) | Problem::Refused(..), Err(full)) => {
-                full.into()
-            }
-            _ => problem,
-        }
-    })?;
+    let Passed { proof, notes } =
+        result.map_err(|problem| look_at_drive(problem, check_space(folder, 1_000_000)))?;
     if cancel.is_cancelled() {
         return Err(Problem::Cancelled);
     }
@@ -225,4 +218,54 @@ pub fn convert(
         proof,
         notes,
     })
+}
+
+/// Each engine words a full drive in its own way, so Windows is asked instead. `room` is its answer
+/// after a job has failed.
+fn look_at_drive(problem: Problem, room: Result<(), SaveError>) -> Problem {
+    use Problem::{CheckFailed, Damaged, Refused};
+    let unsure = matches!(problem, Damaged(_) | CheckFailed(_) | Refused(..));
+    match room {
+        Err(SaveError::NoSpace { .. }) if unsure => SaveError::Full.into(),
+        Err(gone) if unsure => gone.into(),
+        _ => problem,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn refused() -> Problem {
+        Problem::Refused(Engine::Ffmpeg, "No space left on device".to_owned())
+    }
+
+    #[test]
+    fn a_drive_that_filled_up_is_to_blame_and_not_the_file() {
+        // The size asked for here has nothing to do with the file, so it must not be shown.
+        let full = Err(SaveError::NoSpace {
+            needed: 1_000_000,
+            free: 0,
+        });
+        let problem = look_at_drive(refused(), full);
+        assert_eq!(problem.to_string(), "The drive is full.");
+        assert_eq!(problem.next(), NextStep::OtherFolder);
+    }
+
+    #[test]
+    fn with_room_on_the_drive_the_problem_stays() {
+        assert!(matches!(
+            look_at_drive(refused(), Ok(())),
+            Problem::Refused(..)
+        ));
+    }
+
+    #[test]
+    fn a_full_drive_does_not_hide_that_the_person_cancelled() {
+        let full = Err(SaveError::NoSpace { needed: 1, free: 0 });
+        assert!(matches!(
+            look_at_drive(Problem::Cancelled, full),
+            Problem::Cancelled
+        ));
+    }
 }

@@ -12,6 +12,7 @@
     "test": "node scripts/test.mjs",
     "still": "node scripts/still-house.mjs",
     "test:app": "node scripts/window.mjs app",
+    "test:offline": "node scripts/window.mjs offline",
     "measure": "node scripts/window.mjs measure",
     "tauri": "tauri"
   },
