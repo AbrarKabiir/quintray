@@ -27,13 +27,21 @@ export function JobRow({ job, papers, alone, onEngine }: Props) {
   const { state, stopping } = job;
   const name = jobName(job);
   const report = reportOf(job);
+  const notes = state.is === 'done' && !(report && alone) ? state.notes : [];
   const running = works(job) && state.is !== 'queued';
   return (
     <li className={state.is}>
       <SheetTile is={kindOf(job)} name={kindOf(job) === 'photo' ? 'x.jpg' : name} />
       <div>
         <FileName name={name} />
-        <small>{report && alone ? 'Compared with the PDF.' : jobText(job)}</small>
+        <small>
+          {report && alone
+            ? 'Compared with the PDF.'
+            : state.is === 'done'
+              ? state.proof
+              : jobText(job)}
+        </small>
+        {notes.length > 0 && <small className="notes">{notes.join(' ')}</small>}
       </div>
       <Action {...{ job, papers, onEngine, name }} />
       {report && !alone && report.lookAt.length > 0 && (

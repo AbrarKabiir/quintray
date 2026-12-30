@@ -539,3 +539,11 @@ One of the attack files has 2 KB. In it each drawing contains the next one ten t
 - `const GIB: usize = 1 << 30;` is worked out by the compiler. `2 * GIB` says more than `2147483648`.
 - What the attacks found: a turn of 45 degrees was ignored and called done, and now it is refused. When the writer made nothing, the message blamed the person's file. A page as thin as a ribbon was called damaged. The engines that lie on purpose were all caught.
 - The test that lies has a test of its own: the same stand-in must do good work when it does not lie. Without it, "caught" could mean that the stand-in never worked.
+
+## 24. Colour is a statement
+
+A finished job showed two things in one green line: what was checked, and what the person should still look at. Green says "all is well", also about the second one. In Rust the two were apart from the start (`proof: String` and `notes: Vec<String>`), but the page had glued them together. Now each has its own line, and only the proof is green.
+
+- Likely question: "Why a struct with named fields and not one text?" Because a text cannot be taken apart again. Whoever shows it can choose the colour, the order and the words, and a test can ask for one part. Turning data into a sentence belongs at the very end.
+- `ts-rs` writes the TypeScript types from the Rust ones, and a test fails when the two differ. So the page could not forget that `notes` exists. It could only show it badly, and no compiler finds that. That is what looking at every picture is for.
+- The review compares pictures in both seasons and at three sizes. 8 of them changed here, and all 8 at the places I had touched. A ninth would have been a surprise worth following.

@@ -24,7 +24,7 @@ export function AskOffice({ names, papers }: { names: string; papers: Papers }) 
       }
     >
       <ul className="plans">
-        <li>Quintray never goes online.</li>
+        <li>Quintray itself never goes online.</li>
         <li>
           Microsoft Office may connect to Microsoft by itself, as it does when you open it. Quintray
           cannot see or stop that.

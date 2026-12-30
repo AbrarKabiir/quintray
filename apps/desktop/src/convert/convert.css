@@ -39,7 +39,7 @@
   flex: none;
 }
 
-.rows .done small {
+.rows .done small:not(.notes) {
   color: var(--passed);
 }
 
