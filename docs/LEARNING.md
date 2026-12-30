@@ -406,3 +406,15 @@ A searchable scan is the old picture with invisible words in front of it. Each w
 - `OnceLock` holds a value that is made at the first use and then never changes. PDFium can be loaded only once in a process, but the tests of one file run in several threads. `get_or_init` lets the first one load it, and the others wait and get the same one.
 - A type for a rectangle: `Area { left, bottom, width, height }`. The first version passed `(f32, f32)` and a list of four numbers around. With names, "the width of the area" and "the width of the page" cannot be mixed up so easily. That was exactly the mistake.
 - The font has no shapes at all. It only says which letter each number means. So one tiny font works for every language, and the file grows by a few kilobytes and not by a whole font for Bangla.
+
+## 11. A question mark on `Option`
+
+`microsoft(app)` asks the registry two things, and each answer can be missing. A `?` behind the call says: when there is nothing, leave the function now and return `None`. So the function reads like a list of conditions, and forgetting one is not possible: an `Option<PathBuf>` cannot be used as a path before somebody has looked inside.
+
+- Likely question: "Is `?` only for errors?" No. In a function that returns `Result` it hands on the error, and in one that returns `Option` it hands on the `None`. The two cannot be mixed without saying how: `ok_or(..)` turns a missing value into an error.
+- `(condition).then_some(path)` makes an `Option` out of a yes or no.
+- Windows' registry functions are `unsafe`, because the compiler cannot check the length of the buffer that I hand over. They are called in one small function in `sys.rs`, which asks for the length first and returns a normal `Option<String>`. All other code is safe and cannot get it wrong.
+- An entry can stay behind when a program is removed. So the answer counts only when the file is there too. Nothing is started to find out: starting Word takes seconds and could show a window.
+- The checks take less time now. The tests that use Office mostly wait, so they run beside the others. A test that is in no list runs in the large group, so a new one cannot fall through the gap.
+- With more going on at once, a test failed that had always passed: a cancelled scan left a file of ImageMagick behind. Now every run of ImageMagick gets a `TempDir` of its own. It is deleted in `Drop`, so also when the function is left early by a `?`.
+- Another test measures that a glance at a PDF takes less than 1.5 seconds. It failed because the PC was busy. The limit stayed. The tests with a clock now run at the end, when nothing else does. My first idea, two groups that both keep the processor busy, made one test 18 times slower and saved almost nothing.

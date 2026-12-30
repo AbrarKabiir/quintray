@@ -8,7 +8,23 @@ $lint = @(
     @('cargo fmt', 'cargo fmt --all -- --check'),
     @('cargo clippy', 'cargo clippy --workspace --all-targets --target-dir target/clippy -- -D warnings')
 )
-$rust = @(, @('cargo test', 'cargo test --workspace'))
+
+# Every test of `cargo test --workspace`, in three groups. A test that is in no list runs in the
+# large group, so a new one cannot be forgotten.
+# - Tests that start Office look at which programs are running, so they stay together. They mostly
+#   wait, so they can run beside the others. Two groups that both keep the processor busy cannot.
+# - Tests that measure a short time wait until everything else is done. Before that they would only
+#   measure how busy the PC is.
+$waits = 'office_found', 'office_pdf', 'office_safe', 'to_word'
+$timed = 'pdf_check', 'pdf_pictures', 'process', 'queue'
+$all = (Get-ChildItem "$root\crates\*\tests\*.rs", "$root\apps\desktop\src-tauri\tests\*.rs" -ErrorAction SilentlyContinue).BaseName | Sort-Object -Unique
+$pick = { param($tests) ($all | Where-Object { $_ -in $tests } | ForEach-Object { "--test $_" }) -join ' ' }
+$others = $all | Where-Object { $_ -notin $waits + $timed }
+$rust = @(
+    , @('cargo test', "cargo test --workspace --lib --bins $(& $pick $others) && cargo test --workspace --doc")
+    , @('cargo test (Office)', "cargo test --workspace $(& $pick $waits)")
+)
+$quiet = @(, @('cargo test (timed)', "cargo test --workspace $(& $pick $timed)"))
 $web = @(
     @('npm run check', 'npm run check'),
     @('npm test', 'npm test')
@@ -31,10 +47,15 @@ $lane = {
 
 $jobs = @(
     Start-Job -ScriptBlock $lane -ArgumentList $root, $lint
-    Start-Job -ScriptBlock $lane -ArgumentList $root, $rust
     Start-Job -ScriptBlock $lane -ArgumentList $app, $web
 )
-$results = $jobs | Receive-Job -Wait -AutoRemoveJob
+# Built once and before the lanes, or they would wait for each other.
+$build = & $lane $root @(, @('cargo build', 'cargo test --workspace --no-run'))
+if ($build.Passed) {
+    $jobs += $rust | ForEach-Object { Start-Job -ScriptBlock $lane -ArgumentList $root, @(, $_) }
+}
+$results = @($build) + @($jobs | Receive-Job -Wait -AutoRemoveJob)
+if ($build.Passed) { $results += & $lane $root $quiet }
 
 foreach ($result in $results) {
     $lines = $result.Said -split "`n"
@@ -48,4 +69,4 @@ foreach ($result in $results) {
 Write-Output ''
 Write-Output ($results | Format-Table Check, Passed, Seconds -AutoSize | Out-String).Trim()
 
-if ($results.Count -ne 5 -or $results.Passed -contains $false) { exit 1 }
+if ($results.Count -ne 8 -or $results.Passed -contains $false) { exit 1 }

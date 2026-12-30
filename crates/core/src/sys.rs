@@ -17,6 +17,9 @@ use windows::Win32::System::JobObjects::{
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
+use windows::Win32::System::Registry::{
+    HKEY_CLASSES_ROOT, HKEY_LOCAL_MACHINE, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegGetValueW,
+};
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
 };
@@ -178,6 +181,43 @@ pub fn physical_cores() -> Option<usize> {
         cores += 1;
     }
     (cores > 0).then_some(cores)
+}
+
+/// A part of the registry.
+#[derive(Debug, Clone, Copy)]
+pub enum Hive {
+    /// What programs have told Windows about themselves.
+    Classes,
+    /// What counts for everybody on this PC.
+    Machine,
+}
+
+/// The unnamed text of a key. `None` when there is none.
+pub fn registry_text(hive: Hive, key: &str) -> Option<String> {
+    let hive = match hive {
+        Hive::Classes => HKEY_CLASSES_ROOT,
+        Hive::Machine => HKEY_LOCAL_MACHINE,
+    };
+    let key = HSTRING::from(key);
+    let mut text = [0_u16; 1024];
+    let mut size = u32::try_from(size_of_val(&text)).ok()?;
+    // SAFETY: `size` says how many bytes there are, Windows writes no more, and all of them outlive
+    // the call.
+    let result = unsafe {
+        RegGetValueW(
+            hive,
+            &key,
+            None,
+            RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&raw mut size),
+        )
+    };
+    result.ok().ok()?;
+    // Windows puts a zero at the end.
+    let length = (size as usize / 2).checked_sub(1)?;
+    String::from_utf16(text.get(..length)?).ok()
 }
 
 /// Windows refuses paths over 260 characters unless they start with `\\?\`.

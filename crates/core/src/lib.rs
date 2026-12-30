@@ -11,6 +11,7 @@ mod look;
 mod media;
 mod media_check;
 pub mod media_plan;
+pub mod office;
 pub mod output;
 pub mod pages;
 pub mod pdf;

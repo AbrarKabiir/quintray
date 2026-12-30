@@ -4,6 +4,8 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
 
+use tempfile::TempDir;
+
 use crate::convert::{Job, Passed, Problem, Stage};
 use crate::engines::{Engine, Engines};
 use crate::formats::Format::{self, Avif, Bmp, Heic, Jpg, Png, Tiff, Webp};
@@ -30,9 +32,7 @@ pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
         engines, from, to, ..
     } = *job;
     (job.on_stage)(Stage::Converting(0.0));
-    let work = tempfile::Builder::new()
-        .prefix("quintray-")
-        .tempdir_in(engines.scratch())?;
+    let work = own_folder(engines)?;
 
     let facts = probe(engines, job.input, from, work.path(), job.cancel)?;
     let pixels = facts.width * facts.height;
@@ -77,9 +77,8 @@ pub(crate) fn draw(
     (width, height): (u32, u32),
     cancel: &Cancel,
 ) -> Result<image::RgbImage, Problem> {
-    let said = engines
-        .run(Engine::ImageMagick)
-        .env("MAGICK_TEMPORARY_PATH", engines.scratch())
+    let work = own_folder(engines)?;
+    let said = page_run(engines, &work)
         .args([format!("{}:-[0]", coder(from))])
         .args(plan(Bmp, Colours::ToSrgb, false))
         .args(["-resize", &format!("{width}x{height}!"), "png:-"])
@@ -130,7 +129,8 @@ pub(crate) fn even_light(
 ) -> Result<(), Problem> {
     // About 350 pixels for each inch of an A4 page. More does not help the reader.
     const LARGEST: &str = "4200x4200>";
-    let run = page_run(engines)
+    let work = own_folder(engines)?;
+    let run = page_run(engines, &work)
         .args([format!("{}:-[0]", coder(from))])
         .args(plan(Bmp, Colours::ToSrgb, false))
         .args(["-resize", LARGEST])
@@ -144,7 +144,8 @@ pub(crate) fn even_light(
 
 /// By how many degrees the lines on this page have to be turned to the right to be level.
 pub(crate) fn skew(engines: &Engines, page: &Path, cancel: &Cancel) -> Result<f32, Problem> {
-    let said = page_run(engines)
+    let work = own_folder(engines)?;
+    let said = page_run(engines, &work)
         .args(["png:-", "-resize", "1600x1600>", "-deskew", "40%"])
         .args(["-format", "%[deskew:angle]", "info:"])
         .input(page)
@@ -163,16 +164,25 @@ pub(crate) fn turn(
     to: &Path,
     cancel: &Cancel,
 ) -> Result<(), Problem> {
-    let run = page_run(engines)
+    let work = own_folder(engines)?;
+    let run = page_run(engines, &work)
         .args(["png:-", "-background", "white"])
         .args(["-rotate", &degrees.to_string()]);
     save_page(run, page, to, cancel).map(drop)
 }
 
-fn page_run(engines: &Engines) -> Run {
+/// ImageMagick puts large pictures into files while it works, and leaves them there when it is
+/// stopped. So each run gets a folder that disappears with it.
+fn own_folder(engines: &Engines) -> Result<TempDir, Problem> {
+    Ok(tempfile::Builder::new()
+        .prefix("quintray-")
+        .tempdir_in(engines.scratch())?)
+}
+
+fn page_run(engines: &Engines, work: &TempDir) -> Run {
     engines
         .run(Engine::ImageMagick)
-        .env("MAGICK_TEMPORARY_PATH", engines.scratch())
+        .env("MAGICK_TEMPORARY_PATH", work.path())
 }
 
 /// The next program reads it at once, so it is packed quickly and not well.
