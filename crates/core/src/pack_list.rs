@@ -39,6 +39,8 @@ pub enum Reason {
     /// It leads to another place, which may be outside the folder.
     Link,
     Clutter,
+    /// Windows would open another file than this one, or none.
+    OddName,
 }
 
 impl Reason {
@@ -50,6 +52,7 @@ impl Reason {
             Reason::SecretName(what) => format!("A file with this name holds {what}."),
             Reason::Link => "This only points to another place.".into(),
             Reason::Clutter => "Windows or another program left this behind.".into(),
+            Reason::OddName => "Windows cannot open something with this name.".into(),
         }
     }
 }
@@ -125,7 +128,9 @@ impl Walk<'_> {
                 .to_lowercase();
             // Git sometimes keeps only a note here that says where the rest is.
             let is_git = name == ".git" && !wanted;
-            if kind.is_symlink() {
+            if is_odd(&path) {
+                self.add(path, 0, 1, Some(Reason::OddName));
+            } else if kind.is_symlink() {
                 // Never followed, not even when somebody asks: it could lead to the whole drive.
                 self.add(path, 0, 1, Some(Reason::Link));
             } else if kind.is_dir() {
@@ -136,7 +141,8 @@ impl Walk<'_> {
                     self.folder(&path)?;
                 }
             } else {
-                let bytes = fs::metadata(&whole).map_err(Problem::Input)?.len();
+                let named = |error| one_of_them(&path, error);
+                let bytes = fs::metadata(&whole).map_err(named)?.len();
                 let reason = if wanted {
                     None
                 } else if is_git {
@@ -144,7 +150,7 @@ impl Walk<'_> {
                 } else if CLUTTER.contains(&name.as_str()) || name.starts_with("~$") {
                     Some(Reason::Clutter)
                 } else {
-                    secret_in(&whole, &name, bytes).map_err(Problem::Input)?
+                    secret_in(&whole, &name, bytes).map_err(named)?
                 };
                 self.add(path, bytes, 1, reason);
             }
@@ -176,6 +182,9 @@ impl Walk<'_> {
         let mut sum = (0, 0);
         let mut open = vec![inside.to_owned()];
         while let Some(folder) = open.pop() {
+            if is_odd(&folder) {
+                continue;
+            }
             for (path, kind) in self.entries(&folder)? {
                 if kind.is_dir() && !kind.is_symlink() {
                     open.push(path);
@@ -197,6 +206,21 @@ impl Walk<'_> {
             left_out,
         });
     }
+}
+
+/// Linux and some programs make names such as "notes." or "NUL". Windows leaves the dot away or means
+/// a device, so under this name it would open something else. Windows itself is asked for its rules.
+fn is_odd(path: &Path) -> bool {
+    let Some(name) = path.file_name() else {
+        return false;
+    };
+    let whole = std::path::absolute(Path::new(r"C:\folder").join(name));
+    whole.is_ok_and(|whole| whole.file_name() != Some(name))
+}
+
+/// In a folder with many files, "the file" says nothing.
+pub(crate) fn one_of_them(path: &Path, error: io::Error) -> Problem {
+    Problem::OneOfThem(path.display().to_string(), Box::new(Problem::Input(error)))
 }
 
 /// Says what is secret in a file, by its name or by its content.

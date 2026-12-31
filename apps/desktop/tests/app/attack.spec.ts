@@ -145,6 +145,45 @@ test('somebody who presses everything in Documents breaks nothing', async ({ des
   await expect(page.locator('.panel')).toContainText('the last one', { timeout: 10_000 });
 });
 
+for (const what of ['files', 'an assignment'] as const) {
+  test(`somebody who presses everything with ${what} in Share breaks nothing`, async ({
+    desk,
+    app,
+  }) => {
+    const { page } = app;
+    const wrong: string[] = [];
+    page.on('pageerror', (error) => wrong.push(error.message));
+    page.on('console', (said) => said.type() === 'error' && wrong.push(said.text()));
+    const work = desk.project('Lab 3', {
+      'src/main.py': 'print(1)',
+      'src/.env': 'A=1',
+      'node_modules/a.js': '1',
+      'readme.md': '# Lab',
+    });
+    const files = ['photo.jpg', 'photo.heic', 'clip.mp4', 'phone.mov', 'notes.pdf', 'locked.pdf'];
+    await press(app, 'Share');
+    if (what === 'files') {
+      drop(app, ...files.map((name) => desk.copy(name)), desk.cut('photo.png', 'half.png'));
+    } else drop(app, work);
+    await expect(page.locator('.panel .main')).toBeVisible();
+    expect(await pressEverything(app)).toBeGreaterThan(300);
+    expect(wrong).toEqual([]);
+    expect(dismissDialogs(app)).toBeLessThanOrEqual(1);
+
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => Reflect.get(window, '__TAURI_INTERNALS__').invoke('cancel_all'));
+    await expect
+      .poll(() => desk.made().filter((name) => name.endsWith('.partial')), { timeout: 10_000 })
+      .toEqual([]);
+    const name = what.replace(' ', '-');
+    await page.screenshot({ path: `test-results/real/after-the-monkey-with-${name}.png` });
+    drop(app, desk.copy('photo.jpg', 'the last one.jpg'));
+    await expect(page.locator('.panel, .rows').first()).toContainText('the last one', {
+      timeout: 10_000,
+    });
+  });
+}
+
 test('a double click opens one dialog, not two', async ({ app }) => {
   await app.page.getByRole('button', { name: 'Choose files' }).dblclick();
   await app.page.waitForTimeout(1500);
@@ -256,6 +295,98 @@ test('nonsense for documents ends as a clear message, and makes no file', async 
   // And after all of that it still works.
   drop(app, notes);
   await expect(app.page.locator('.panel .main')).toHaveText('Turn it into Word');
+});
+
+test('nonsense for sending ends as a clear message, and writes only beside the files', async ({
+  desk,
+  app,
+}) => {
+  const photo = desk.copy('photo.jpg');
+  const tone = desk.copy('tone.mp3');
+  const work = desk.project('Lab 3', { 'main.py': 'print(1)', '.env': 'A=1' });
+  const answers = await app.page.evaluate(
+    async ([photo, tone, work]) => {
+      const { invoke } = Reflect.get(window, '__TAURI_INTERNALS__');
+      const refused: string[] = [];
+      const limit = (bytes: unknown, width: unknown = null) => ({ name: 'x', bytes, width });
+      const small = (one: unknown) => ({
+        does: 'fit',
+        limit: one,
+        clean: false,
+        orSmallest: false,
+      });
+      const pack = (name: unknown, putBack: unknown = []) => ({
+        does: 'pack',
+        name,
+        putBack,
+        most: null,
+      });
+      const wish = (path: unknown, work: object, i: number) => ({
+        job: 7000 + i,
+        paths: [path],
+        work,
+        folder: null,
+      });
+      const badly: [string, object][] = [
+        ['work', { wishes: [wish(photo, small(limit(-1)), 1)] }],
+        ['work', { wishes: [wish(photo, small(limit('64 MB')), 1)] }],
+        ['work', { wishes: [wish(work, pack(7), 1)] }],
+        ['pack_list', { root: null }],
+        ['pack_name', { pattern: 7 }],
+        ['save_limits', { all: 'none' }],
+        ['save_limits', { all: [{ name: 7 }] }],
+        ['folders', { paths: [null] }],
+      ];
+      for (const [name, what] of badly) await invoke(name, what).catch(() => refused.push(name));
+
+      // These are well formed, and ask for what cannot be.
+      const wishes = [
+        wish(photo, small(limit(0)), 0),
+        wish(photo, small(limit(1)), 1),
+        wish(tone, small(limit(1000)), 2),
+        wish(work, small(limit(1000)), 3),
+        wish('Z:\\none.jpg', small(limit(1000)), 4),
+        wish('a\0b.jpg', small(limit(1000)), 5),
+        wish(photo, pack('photo'), 6),
+        wish('Z:\\none', pack('none'), 7),
+        wish('', pack('nothing'), 8),
+        wish(work, pack(''), 9),
+        wish(work, pack('CON'), 10),
+      ];
+      await invoke('work', { wishes });
+      const seen = [];
+      for (const root of ['', 'Z:\\none', 'a\0b', photo]) {
+        seen.push(await invoke('pack_list', { root, putBack: ['..', 'C:\\'] }));
+      }
+      return { refused, badly: badly.map(([name]) => name), seen };
+    },
+    [photo, tone, work],
+  );
+  expect(answers.refused).toEqual(answers.badly);
+  for (const seen of answers.seen) expect(seen).toMatchObject({ is: 'refused' });
+  await app.page.waitForTimeout(4000);
+  expect(desk.made()).toEqual([]);
+
+  // A name is never a way into another folder.
+  await app.page.evaluate(async (work) => {
+    const { invoke } = Reflect.get(window, '__TAURI_INTERNALS__');
+    const names = ['..\\..\\evil', 'C:\\evil', '{id}'];
+    const wishes = names.map((name, i) => ({
+      job: 8000 + i,
+      paths: [work],
+      work: { does: 'pack', name, putBack: ['..\\photo.jpg', 'C:\\Windows\\win.ini'], most: null },
+      folder: null,
+    }));
+    await invoke('work', { wishes });
+  }, work);
+  await expect
+    .poll(() => desk.made().toSorted(), { timeout: 30_000 })
+    .toEqual(['..-..-evil.zip', 'C--evil.zip', 'id.zip']);
+
+  // And after all of that it still works.
+  await press(app, 'Share');
+  drop(app, photo);
+  await expect(app.page.locator('.panel .main')).toBeVisible();
 });
 
 test('when the page crashes it comes back and says what happened', async ({ desk, app }) => {

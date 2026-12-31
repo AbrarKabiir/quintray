@@ -255,7 +255,10 @@ fn exists(path: &Path) -> bool {
 pub(crate) fn shorten(stem: &str, end: usize) -> String {
     let room = 255_usize.saturating_sub(PARTIAL.len() + end + " (99999)".len());
     let mut length = 0;
+    // A name is only a name, and never a way into another folder.
+    let no_way = |c| if r"\/:".contains(c) { '-' } else { c };
     stem.chars()
+        .map(no_way)
         .take_while(|c| {
             length += c.len_utf16();
             length <= room

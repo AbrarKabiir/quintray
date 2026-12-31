@@ -265,8 +265,9 @@ fn settings(shape: Shape, notes: bool) -> Vec<String> {
         args.extend(["-quality".to_owned(), quality.to_string()]);
     }
     match shape.to {
-        // Packs a little better, and every program can read it.
-        Jpg => args.extend(["-interlace".to_owned(), "JPEG".to_owned()]),
+        // One row after the other. The other kind packs a little better, but when such a file is cut
+        // off it only looks less sharp, and no check would notice.
+        Jpg => args.extend(["-interlace".to_owned(), "None".to_owned()]),
         Png => args.extend(["-define".to_owned(), "png:compression-level=9".to_owned()]),
         _ => {}
     }

@@ -701,3 +701,12 @@ Quintray says "No place, time or camera is in it". A test that asks Quintray aga
 - "Longest task 0 ms" comes from the browser: a `PerformanceObserver` reports every piece of work that holds up the page for more than 50 ms. Nothing was reported while 5,000 files were looked through, because Rust does that in a thread of its own.
 - In Rust `Instant::now()` and `elapsed()` measure time. `SystemTime` is for dates: it can jump when Windows sets its clock, and `Instant` never goes back.
 - A measurement is only fair when it has the PC for itself. The same test is slower beside a compiler, and that says nothing about Quintray.
+
+## 17. Try to break it yourself
+
+`attack_share.rs` does what a careful user never does: it cuts a new photo in half before the check, changes a file while it is packed, gives names that Windows cannot open, and puts a liar in the place of FFmpeg. Four of the attacks got through, and each of them became a fix with the test that found it.
+
+- Likely question: "What did you find?" A cut photo passed the check. JPG has a kind that is saved in several rounds, from rough to sharp. When the last rounds are missing, the photo opens well and only looks a little softer. Quintray now writes the plain kind, where a cut leaves an empty stripe that the check sees.
+- `path.components().all(|part| matches!(part, Component::Normal(_)))` is true only for a path that goes down. `..`, `C:\` and `\\server` are other kinds of `Component`. Looking for the text `..` would forget half of them.
+- `let named = |error| one_of_them(&entry.path, error);` is a closure that borrows the path. It stands once and serves three `map_err`, so every message names its file.
+- For its rules about names, Windows itself is asked, through `std::path::absolute`. A list of forbidden names in my code would be out of date one day: `aux.c` was forbidden for thirty years, and today it is not.

@@ -105,7 +105,7 @@ Four sizes, both seasons, by keyboard, without motion. I look at every picture.
 
 - [x] **15. Real files through the real window.** `npm run test:app -- share`
 - [x] **16. Rest, speed, memory, offline.** `npm run measure`, `npm run test:offline`
-- [ ] **17. Attack it.** Zip tricks, odd names, files that change while they are packed, cancel at every stage, a lying engine. `scripts/verify.ps1`, `npm run test:app -- attack`
+- [x] **17. Attack it.** Zip tricks, odd names, files that change while they are packed, cancel at every stage, a lying engine. `scripts/verify.ps1`, `npm run test:app -- attack`
 - [ ] **18. Review and rehearsal.** `docs/REVIEW-0.3.md`, README, version 0.3.0. The small installer is built, unpacked in a temporary folder and tried from there. Nothing is installed.
 
 ## 7. Where each check in the spec is covered

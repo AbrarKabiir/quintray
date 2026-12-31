@@ -309,3 +309,27 @@ pub fn project(folder: &Path) -> PathBuf {
     );
     root
 }
+
+/// The film of a phone that wrote down where it was: 0 degrees north and east, in the sea.
+pub fn film_with_a_place(film: &Path) {
+    let clip = super::fixture("phone.mov");
+    ffmpeg(&[
+        "-i",
+        clip.to_str().unwrap(),
+        "-map",
+        "0",
+        "-c",
+        "copy",
+        "-movflags",
+        "use_metadata_tags",
+        "-metadata",
+        "com.apple.quicktime.location.ISO6709=+00.0000+000.0000/",
+        "-metadata",
+        "com.apple.quicktime.model=Quintray Test Camera",
+        "-metadata",
+        "location=+00.0000+000.0000/",
+        "-metadata",
+        "creation_time=2026-07-14T09:30:00Z",
+        film.to_str().unwrap(),
+    ]);
+}

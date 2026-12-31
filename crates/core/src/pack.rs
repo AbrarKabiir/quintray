@@ -13,7 +13,7 @@ use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
 use crate::convert::{Done, Problem, Stage};
 use crate::engines::Engines;
 use crate::output::{Output, check_space, size};
-use crate::pack_list::{Entry, MOST_FILES, PackList, list};
+use crate::pack_list::{Entry, MOST_FILES, PackList, list, one_of_them};
 use crate::process::Cancel;
 use crate::queue::{Lane, Task};
 use crate::sys;
@@ -108,7 +108,8 @@ impl Pack {
         for entry in list.packed() {
             let mut from = self.open(entry)?;
             // A ZIP counts from 1980 in the time of this PC. An older file gets the first day.
-            let written = from.metadata().map_err(Problem::Input)?.last_write_time();
+            let named = |error| one_of_them(&entry.path, error);
+            let written = from.metadata().map_err(named)?.last_write_time();
             let time = sys::dos_time(written)
                 .and_then(|(day, time)| DateTime::try_from_msdos(day, time).ok());
             let options = SimpleFileOptions::default()
@@ -122,7 +123,7 @@ impl Pack {
                 if cancel.is_cancelled() {
                     return Err(Problem::Cancelled);
                 }
-                let long = from.read(&mut piece).map_err(Problem::Input)?;
+                let long = from.read(&mut piece).map_err(named)?;
                 if long == 0 {
                     break;
                 }
@@ -136,11 +137,7 @@ impl Pack {
     }
 
     fn open(&self, entry: &Entry) -> Result<File, Problem> {
-        let path = self.root.join(&entry.path);
-        File::open(path).map_err(|error| {
-            let name = entry.path.display().to_string();
-            Problem::OneOfThem(name, Box::new(Problem::Input(error)))
-        })
+        File::open(self.root.join(&entry.path)).map_err(|error| one_of_them(&entry.path, error))
     }
 
     /// Unpacks the ZIP into an empty folder, and compares that folder with the original: the same
@@ -163,10 +160,9 @@ impl Pack {
                 return Err(Problem::Cancelled);
             }
             let mut file = zip.by_index(i).map_err(failed)?;
-            let Some(inside) = file.enclosed_name() else {
-                return Err(Problem::CheckFailed("a name leads outside".into()));
-            };
-            let to = place.path().join(inside);
+            let to = place
+                .path()
+                .join(path_in_zip(file.name().map_err(failed)?.as_ref())?);
             if let Some(folder) = to.parent() {
                 fs::create_dir_all(folder)?;
             }
@@ -187,7 +183,7 @@ impl Pack {
                 return Err(Problem::Cancelled);
             }
             let new = File::open(place.path().join(&entry.path))?;
-            if !same(self.open(entry)?, new).map_err(Problem::Input)? {
+            if !same(self.open(entry)?, new).map_err(|error| one_of_them(&entry.path, error))? {
                 return Err(Problem::ChangedMeanwhile(entry.path.display().to_string()));
             }
         }
@@ -242,6 +238,19 @@ fn name_in_zip(path: &Path) -> Result<String, Problem> {
         ))?);
     }
     Ok(parts.join("/"))
+}
+
+/// The way back. The library has the same, but that also refuses `aux.c`, a name from Linux which
+/// Windows takes today.
+fn path_in_zip(name: &str) -> Result<PathBuf, Problem> {
+    let path = PathBuf::from(name);
+    let is_inside = path
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
+    if !is_inside || name.contains(['\\', ':']) {
+        return Err(Problem::CheckFailed(format!("{name} leads outside")));
+    }
+    Ok(path)
 }
 
 fn zip_failed(error: ZipError) -> Problem {

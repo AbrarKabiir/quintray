@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use common::{Workplace, engines, ffmpeg, ffprobe, fixture, magick};
+use common::{Workplace, engines, ffprobe, fixture, made, magick};
 use quintray_core::convert::{Done, Problem};
 use quintray_core::engines::Engine;
 use quintray_core::fit::Fit;
@@ -69,29 +69,9 @@ fn tiff_with_a_camera() -> Vec<u8> {
     tiff
 }
 
-/// The film of a phone that wrote down where it was: 0 degrees north and east, in the sea.
 fn film_with_a_place(work: &Workplace) -> PathBuf {
     let film = work.input("beach.mov", b"");
-    let clip = fixture("phone.mov");
-    ffmpeg(&[
-        "-i",
-        clip.to_str().unwrap(),
-        "-map",
-        "0",
-        "-c",
-        "copy",
-        "-movflags",
-        "use_metadata_tags",
-        "-metadata",
-        "com.apple.quicktime.location.ISO6709=+00.0000+000.0000/",
-        "-metadata",
-        "com.apple.quicktime.model=Quintray Test Camera",
-        "-metadata",
-        "location=+00.0000+000.0000/",
-        "-metadata",
-        "creation_time=2026-07-14T09:30:00Z",
-        film.to_str().unwrap(),
-    ]);
+    made::film_with_a_place(&film);
     film
 }
 
