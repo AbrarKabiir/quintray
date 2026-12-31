@@ -5,6 +5,7 @@ mod clean;
 pub mod convert;
 pub mod documents;
 pub mod engines;
+pub mod find;
 pub mod fit;
 mod fit_pdf;
 mod fit_picture;

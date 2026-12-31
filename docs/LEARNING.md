@@ -719,3 +719,13 @@ A program that works here can still fail on a new PC. The rehearsal unpacks the 
 - `std::env::var("PROFILE")` is read while building. `env!("CARGO_BIN_EXE_quintray-pages")` in a test is different: the compiler replaces it with the path, and a wrong name is a compile error.
 - A path in Rust is an `OsString` and not a `String`, so names in every script arrive whole. Tesseract is written in C++ and used the old way of Windows, with one byte for a letter. `ছবি` became `???`.
 - `Drop` runs when a value has no owner any more. In my first draft of the test `let Home { work, .. } = Home::new();` threw the rest away at once, and with it the temporary folder. A name for it, `place: _place`, keeps it until the end.
+# Release 0.4
+
+## 1. An iterator that carries its own place
+
+`words(text)` gives one word after the other. It is a function that returns `impl Iterator<Item = Word>`: "something that can be asked for the next word". No list is built, so a book of 500 pages costs no more memory than one line.
+
+- Likely question: "What does `std::iter::from_fn` do?" It takes a closure and calls it for every `next()`. The closure owns `letters`, because of `move`, and that is its memory between two calls. `None` ends it.
+- A `String` is UTF-8. `text[3..7]` counts bytes, and a letter of Bangla has three. Cutting inside a letter is a panic, not a wrong letter. A test found exactly that: I had added 1 for a space, and the space in many PDFs has two bytes. `len_utf8()` knows.
+- `Mutex<Connection>` twice, one to write and one to read. SQLite in WAL mode lets both work at the same time, so nobody waits for a file that is just being read in.
+- `proptest!` makes up hundreds of texts and looks for one that breaks a rule. A rule such as "a folded word stays as it is when it is folded again" is easy to state and hard to test by hand.
