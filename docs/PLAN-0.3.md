@@ -88,7 +88,7 @@ As before: a failing test first, all checks at the end, one commit for each step
 ### Part C: before it leaves the PC
 
 - [x] **7. Remove place and camera.** Photos and videos. A second program reads the result and must find neither. `cargo test -p quintray-core --test place`
-- [ ] **8. What goes into an assignment.** Folders to leave out, secrets, links that lead outside, the list with a reason for each file. `cargo test -p quintray-core --test pack_list`
+- [x] **8. What goes into an assignment.** Folders to leave out, secrets, links that lead outside, the list with a reason for each file. `cargo test -p quintray-core --test pack_list`
 - [ ] **9. Pack and prove.** Name, limit, zip, unpack, compare. `cargo test -p quintray-core --test pack`
 - [ ] **10. The command line learns it.** `fit`, `clean`, `pack`. `cargo test -p quintray-cli`
 

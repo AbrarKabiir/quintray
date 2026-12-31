@@ -620,3 +620,12 @@ A photo says "the next part is 60,000 bytes long". Maybe the file ends after 10.
 - `checked_add` gives `None` when the number would get too large to store. A length of 4,294,967,295 plus 12 is a trap that some files set on purpose.
 - `proptest` feeds the function with thousands of random and damaged files. It does not check that the result is right, only that the function always comes back.
 - `u32::from_be_bytes` and `from_le_bytes`: a PNG writes the large end of a number first, a WebP the small one.
+
+## 8. Walking through a folder without getting lost
+
+A folder can hold a link that leads back into itself. A walk that follows it never ends. So the walk asks for the kind of each entry before it goes in, and a link is written down and left alone.
+
+- Likely question: "Recursion or your own stack?" `folder` calls itself, which reads well, and folders are rarely more than 20 deep. `weigh` keeps a `Vec` of folders that are still open and works in a loop. `node_modules` can be very deep, and a loop cannot overflow the stack.
+- `struct Walk<'a>` borrows the folder and the list of exceptions instead of copying them. It lives only as long as the call that made it.
+- `Reason::Secret(&'static str)`: the text is built into the program, so no memory has to be asked for. It is valid as long as the program runs.
+- `fs::FileType` comes with the entry of the folder and costs nothing. `metadata()` opens each file again.

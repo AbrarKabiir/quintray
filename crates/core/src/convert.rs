@@ -133,6 +133,10 @@ pub enum Problem {
     NotSmaller,
     #[error("Quintray cannot make this file any smaller.")]
     CannotShrink,
+    #[error("This folder is not there any more.")]
+    NoFolder,
+    #[error("There are more than 20,000 files in it. Choose the folder with your work.")]
+    TooManyFiles,
     #[error("There is no place, time or camera in this file.")]
     NothingToRemove,
     #[error("This fits already. Send it as it is.")]
@@ -230,6 +234,8 @@ impl Problem {
             | Problem::NoSuchPage
             | Problem::NotSmaller
             | Problem::CannotShrink
+            | Problem::NoFolder
+            | Problem::TooManyFiles
             | Problem::NothingToRemove
             | Problem::FitsAlready
             | Problem::NoWords
