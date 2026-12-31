@@ -37,7 +37,7 @@ Engines are separate programs started by `core`. On the build PC they live in `D
 
 ## 4. Releases
 
-Ship each one publicly before starting the next. Each release opens one more room, with its full interface. Rooms that are not built yet stay dark and say what is coming.
+0.1 was published on its own. 0.2 to 0.5 are built one after the other and published together as 0.5.0 (decided on 31 December 2026). Each release opens one more room, with its full interface. Rooms that are not built yet stay dark and say what is coming.
 
 ### 0.1 Convert
 
@@ -63,7 +63,7 @@ Done when: the fidelity report is shown for every PDF to Word job, and a scanned
 ### 0.3 Share
 
 - Fit to a limit: enter a size such as 10 MB and get the best quality that fits. Works for PDF, images and video.
-- Named presets the user can edit: university portal, WhatsApp, Instagram, Facebook, Teams. The limits are editable data, not code, because the apps change them.
+- Named presets the user can edit: university portal, WhatsApp, Instagram, Facebook, Teams. A limit is a size, a longest side in pixels, or both. The limits are editable data, not code, because the apps change them.
 - Remove location and camera data from photos before posting.
 - Assignment packer: apply a naming pattern such as `{id}_{course}_{task}`, leave out `node_modules`, `bin`, `obj`, `target`, `.git` and secrets, check the size limit, zip, then unzip to a temp folder and compare hashes.
 
