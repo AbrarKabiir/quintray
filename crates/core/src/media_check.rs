@@ -8,7 +8,7 @@ use crate::formats::Format::{self, Gif};
 use crate::formats::{Recognised, recognise};
 use crate::look::{Allowed, Look};
 use crate::media::{Faults, number, open, picture_filter, probe, ratio};
-use crate::media_plan::{How, Media, Part, Plan, Stream, StreamKind};
+use crate::media_plan::{How, Media, Part, Plan, Stream, StreamKind, Target};
 use crate::process::{RunError, Said};
 
 /// Two lengths are the same when they differ by less than this, or by less than one picture.
@@ -47,7 +47,7 @@ pub(crate) fn verify(
         let Some(original) = media.streams.iter().find(|s| s.index == part.stream) else {
             continue;
         };
-        check_stream(part, original, stream, job.to).map_err(wrong)?;
+        check_stream(part, original, stream, plan.target, job.to).map_err(wrong)?;
         let Some(length) = length else { continue };
         if part.kind == StreamKind::Video && part.how != How::Copy {
             check_pictures(job, original, stream, length)?;
@@ -109,7 +109,13 @@ fn length_of_time(seconds: f64) -> String {
     }
 }
 
-fn check_stream(part: &Part, original: &Stream, new: &Stream, to: Format) -> Result<(), String> {
+fn check_stream(
+    part: &Part,
+    original: &Stream,
+    new: &Stream,
+    target: Option<Target>,
+    to: Format,
+) -> Result<(), String> {
     let codec = match part.how {
         How::Copy => original.codec.as_str(),
         How::Encode(codec) => codec.name(),
@@ -120,19 +126,16 @@ fn check_stream(part: &Part, original: &Stream, new: &Stream, to: Format) -> Res
     if part.kind != StreamKind::Video {
         return Ok(());
     }
-    let upright = |s: &Stream| match s.is_turned {
-        true => (s.height, s.width),
-        false => (s.width, s.height),
-    };
-    let (width, height) = upright(original);
-    let (new_width, new_height) = upright(new);
-    let right = match part.how {
-        How::Copy => (width, height) == (new_width, new_height),
-        How::Encode(_) if to == Gif => {
+    let (width, height) = original.upright();
+    let (new_width, new_height) = new.upright();
+    let right = match (part.how, target) {
+        (_, Some(target)) => (target.width, target.height) == (new_width, new_height),
+        (How::Copy, None) => (width, height) == (new_width, new_height),
+        (How::Encode(_), None) if to == Gif => {
             let shape = f64::from(new_width) * f64::from(height) / f64::from(width);
             new_width <= 480 && (shape - f64::from(new_height)).abs() <= 2.0
         }
-        How::Encode(_) => (width / 2 * 2, height / 2 * 2) == (new_width, new_height),
+        (How::Encode(_), None) => (width / 2 * 2, height / 2 * 2) == (new_width, new_height),
     };
     if right {
         Ok(())
@@ -295,7 +298,7 @@ fn decode(job: &Job, streams: &[&Stream]) -> Result<Vec<Option<f64>>, Problem> {
 }
 
 /// Reads through the packets of one stream of the original, without decoding them.
-fn measure(job: &Job, stream: &Stream) -> Result<f64, Problem> {
+pub(crate) fn measure(job: &Job, stream: &Stream) -> Result<f64, Problem> {
     let Said { stdout, .. } = job
         .engines
         .run(Engine::Ffprobe)

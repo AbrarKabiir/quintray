@@ -83,7 +83,7 @@ As before: a failing test first, all checks at the end, one commit for each step
 
 - [x] **3. Pictures.** The best quality that fits, then fewer pixels. `cargo test -p quintray-core --test fit_picture`
 - [x] **4. PDF.** Starts with the experiment on kinds of pictures. Text, links and page look are compared. `cargo test -p quintray-core --test fit_pdf`
-- [ ] **5. Video.** Bit rate from length and limit, then fewer pixels. Tries again when it is too large. `cargo test -p quintray-core --test fit_video`
+- [x] **5. Video.** Bit rate from length and limit, then fewer pixels. Tries again when it is too large. `cargo test -p quintray-core --test fit_video`
 - [ ] **6. It cannot get that small.** Says the smallest possible size, saves nothing unasked. `cargo test -p quintray-core --test fit_limits`
 
 ### Part C: before it leaves the PC

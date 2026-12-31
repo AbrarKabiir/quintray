@@ -11,7 +11,7 @@ use crate::limits::Limit;
 use crate::output::{Output, SaveError, size};
 use crate::process::Cancel;
 use crate::queue::{Lane, Task};
-use crate::{fit_pdf, fit_picture};
+use crate::{fit_pdf, fit_picture, fit_video};
 
 #[derive(Debug, Clone)]
 pub struct Fit {
@@ -60,7 +60,8 @@ impl Task for Fit {
             },
             Recognised::Known { format, .. } => match format.kind() {
                 Kind::Picture => fit_picture::make(&mut job, format),
-                Kind::Video | Kind::Sound => Err(Problem::Unsupported(
+                Kind::Video => fit_video::make(&mut job, format),
+                Kind::Sound => Err(Problem::Unsupported(
                     "Quintray cannot make this kind of file fit.",
                 )),
             },

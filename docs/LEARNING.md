@@ -593,3 +593,12 @@ Four threads make the photos smaller. My first version gave each of them the who
 - `thread::scope` waits for its threads before it returns. That is why they may borrow local variables, which `thread::spawn` forbids.
 - `AtomicUsize::fetch_add(1)` hands out the numbers 0, 1, 2. Each thread takes the next photo when it is done, so a slow one does not hold up the rest.
 - `Mutex::lock()` can fail when another thread panicked while it held the lock. `unwrap_or_else(|e| e.into_inner())` takes the value anyway: here a half-written map cannot happen.
+
+## 5. A size that jumps
+
+The bits for each second come from a division: the limit in bits, through the length in seconds. x264 goes through the video twice to hit that number, and mostly it is off by one or two percent. My worst test video was off by 160 percent: it is made of random dots, and with a little less room they all disappear at once. So Quintray does not trust the division. It weighs the file, moves between "too large" and "too small", and keeps the best one that fits.
+
+- Likely question: "Why `match` on a tuple?" `match (fits, &best, too_much)` looks at three things at once, and the compiler complains when a combination is forgotten. The same with nested `if` would compile with a hole in it.
+- `Pass<'a>` borrows a path and says so with `'a`. The compiler makes sure that the folder is not deleted while an engine still writes into it.
+- `Option<Target>` inside `Plan` means "no limit" with `None`. The code of release 0.1 goes on as it was, because it sets `None`.
+- `let Some(most) = most else { break };` takes the value out, or leaves the loop. After that line `most` is a plain number.

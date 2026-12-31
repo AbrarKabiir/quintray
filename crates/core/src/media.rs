@@ -11,7 +11,7 @@ use crate::convert::{Job, Passed, Problem, Stage};
 use crate::engines::{Chip, Engine, Engines};
 use crate::formats::Format::{self, Avi, Flac, Gif, M4a, Mkv, Mov, Mp3, Mp4, Ogg, Wav, Webm};
 use crate::media_check::verify;
-use crate::media_plan::{Codec, How, Media, Plan, Stream, StreamKind, plans};
+use crate::media_plan::{Codec, How, Media, Plan, Stream, StreamKind, Target, plans};
 use crate::output::check_space;
 use crate::process::{Cancel, RunError};
 
@@ -20,10 +20,7 @@ const SECONDS_PER_FAULT: f64 = 10.0;
 
 pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
     (job.on_stage)(Stage::Converting(0.0));
-    if is_shorter_than_it_says(job.input).map_err(Problem::Input)? {
-        return Err(Problem::Damaged("shorter than its header says".into()));
-    }
-    let media = probe(job.engines, job.input, job.from, job.cancel)?;
+    let media = probe_whole(job.engines, job.input, job.from, job.cancel)?;
     let plans = plans(&media, job.to, job.smallest)?;
     if let Some(folder) = job.output.parent() {
         // The best guess for a copy. A new encoding is rarely larger.
@@ -33,7 +30,7 @@ pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
     }
     let mut problem = Problem::NoPicture;
     for (plan, chip) in plans.iter().flat_map(|plan| makers(job.engines, plan)) {
-        let made = run(job, &media, plan, chip);
+        let made = run(job, &media, plan, chip, Pass::Only);
         match made.and_then(|faults| verify(job, &media, plan, faults)) {
             Ok(passed) => return Ok(passed),
             Err(e @ Problem::Stuck(_)) if chip.is_some() => {
@@ -57,6 +54,19 @@ fn makers<'a>(engines: &Engines, plan: &'a Plan) -> Vec<(&'a Plan, Option<Chip>)
         makers.insert(0, (plan, chip));
     }
     makers
+}
+
+/// Asks what is in the file of a person, unless it is cut off.
+pub(crate) fn probe_whole(
+    engines: &Engines,
+    path: &Path,
+    format: Format,
+    cancel: &Cancel,
+) -> Result<Media, Problem> {
+    if is_shorter_than_it_says(path).map_err(Problem::Input)? {
+        return Err(Problem::Damaged("shorter than its header says".into()));
+    }
+    probe(engines, path, format, cancel)
 }
 
 /// AVI and WAV start with their size, and FFmpeg does not mind when it is wrong.
@@ -265,20 +275,51 @@ fn clock(text: &str) -> Option<f64> {
 /// What the engine complained about while it read the original.
 pub(crate) struct Faults(pub usize);
 
-fn run(job: &mut Job, media: &Media, plan: &Plan, chip: Option<Chip>) -> Result<Faults, Problem> {
+/// To hit a size, x264 goes through the video twice: once to see where it is hard to pack, and once to
+/// write it. The folder holds what it found out.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Pass<'a> {
+    Only,
+    First(&'a Path),
+    Second(&'a Path),
+}
+
+impl Pass<'_> {
+    /// Measuring takes about a third of the time.
+    fn share(self, done: f64) -> f32 {
+        const FIRST: f64 = 0.35;
+        let share = match self {
+            Pass::Only => done,
+            Pass::First(_) => done * FIRST,
+            Pass::Second(_) => FIRST + done * (1.0 - FIRST),
+        };
+        share as f32
+    }
+}
+
+pub(crate) fn run(
+    job: &mut Job,
+    media: &Media,
+    plan: &Plan,
+    chip: Option<Chip>,
+    pass: Pass,
+) -> Result<Faults, Problem> {
     let patience = Duration::from_secs(if chip.is_some() { 15 } else { 60 });
     let total = media.seconds.unwrap_or(0.0);
     let on_stage = &mut *job.on_stage;
     let mut before = 0.0;
+    let mut to = vec!["-f".into(), muxer(job.to).into(), file(job.output)];
+    if let Pass::First(_) = pass {
+        to = vec!["-f".into(), "null".into(), "-".into()];
+    }
     let result = job
         .engines
         .run(Engine::Ffmpeg)
         .args(["-v", "repeat+level+warning", "-nostdin", "-y"])
         .args(["-progress", "pipe:1", "-stats_period", "0.25"])
         .args(open(job.from))
-        .args(arguments(media, plan, job.to, chip))
-        .args(["-f", muxer(job.to)])
-        .args([file(job.output)])
+        .args(arguments(media, plan, job.to, chip, pass))
+        .args(to)
         .patience(patience)
         .input(job.input)
         .lines(job.cancel, |line| {
@@ -290,7 +331,7 @@ fn run(job: &mut Job, media: &Media, plan: &Plan, chip: Option<Chip>) -> Result<
                 && done <= 1.0
             {
                 before = done;
-                on_stage(Stage::Converting(done as f32));
+                on_stage(Stage::Converting(pass.share(done)));
             }
         });
     let log = match result {
@@ -345,7 +386,13 @@ fn cannot_read(log: &str) -> bool {
     })
 }
 
-fn arguments(media: &Media, plan: &Plan, to: Format, chip: Option<Chip>) -> Vec<String> {
+fn arguments(
+    media: &Media,
+    plan: &Plan,
+    to: Format,
+    chip: Option<Chip>,
+    pass: Pass,
+) -> Vec<String> {
     let mut args: Vec<String> = Vec::new();
     let mut add = |list: &[&str]| args.extend(list.iter().map(|a| (*a).to_owned()));
     if let Some(sound) = media.streams.iter().find(|s| s.kind == StreamKind::Sound)
@@ -358,6 +405,9 @@ fn arguments(media: &Media, plan: &Plan, to: Format, chip: Option<Chip>) -> Vec<
         let Some(stream) = media.streams.iter().find(|s| s.index == part.stream) else {
             continue;
         };
+        if matches!(pass, Pass::First(_)) && part.kind != StreamKind::Video {
+            continue;
+        }
         let option = |name: &str| format!("-{name}:{i}");
         if part.how == How::Encode(Codec::Gif) {
             // One set of 256 colours for each picture. One set for all would need the whole film in
@@ -385,9 +435,34 @@ fn arguments(media: &Media, plan: &Plan, to: Format, chip: Option<Chip>) -> Vec<
             How::Encode(codec) => {
                 add(&[&option("c"), encoder(codec, chip)]);
                 if part.kind == StreamKind::Video {
-                    add(&[&option("filter"), &picture_filter(stream, false)]);
+                    let mut filter = picture_filter(stream, false);
+                    if let Some(Target { width, height, .. }) = plan.target {
+                        filter += &format!(",scale={width}:{height}:flags=lanczos");
+                    }
+                    add(&[&option("filter"), &filter]);
                 }
                 let per_channel = |kbit: u32| format!("{}k", kbit * stream.channels.clamp(1, 6));
+                if let Some(target) = plan.target {
+                    match (codec, target.video) {
+                        (Codec::H264, Some(bits)) => {
+                            add(&[&option("b"), &bits.to_string(), &option("preset"), "medium"]);
+                            let (number, folder) = match pass {
+                                Pass::First(folder) => ("1", folder),
+                                Pass::Second(folder) => ("2", folder),
+                                Pass::Only => continue,
+                            };
+                            let notes = folder.join("film");
+                            add(&[&option("pass"), number]);
+                            add(&[&option("passlogfile"), &notes.to_string_lossy()]);
+                            continue;
+                        }
+                        (Codec::Aac, _) => {
+                            add(&[&option("b"), &target.sound.to_string(), &option("ac"), "2"]);
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
                 match codec {
                     Codec::H264 => match chip {
                         Some(Chip::Intel) => add(&[&option("global_quality"), "23"]),

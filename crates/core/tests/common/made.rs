@@ -39,9 +39,14 @@ pub fn photo_as(folder: &Path, args: &[&str]) -> Vec<u8> {
     made
 }
 
-/// A video with sound that is hard to pack. The size is like "1280x720".
+/// A video with sound, and with grain like that of a good camera. The size is like "1280x720".
 pub fn clip(to: &Path, size: &str, seconds: u32) {
-    let seen = format!("testsrc2=s={size}:r=30:d={seconds},noise=alls=12:allf=t");
+    clip_with_grain(to, size, seconds, 5);
+}
+
+/// With a grain of 12 it is the worst case: every pixel changes in every picture.
+pub fn clip_with_grain(to: &Path, size: &str, seconds: u32, grain: u32) {
+    let seen = format!("testsrc2=s={size}:r=30:d={seconds},noise=alls={grain}:allf=t");
     let heard = format!("sine=440:r=48000:d={seconds}");
     ffmpeg(&[
         "-f",

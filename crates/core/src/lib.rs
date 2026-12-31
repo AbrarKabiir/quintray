@@ -7,6 +7,7 @@ pub mod engines;
 pub mod fit;
 mod fit_pdf;
 mod fit_picture;
+mod fit_video;
 pub mod formats;
 pub mod history;
 pub mod keep;

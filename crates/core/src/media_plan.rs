@@ -46,6 +46,15 @@ impl Stream {
             0.0
         }
     }
+
+    /// Width and height as a person sees them.
+    pub fn upright(&self) -> (u32, u32) {
+        if self.is_turned {
+            (self.height, self.width)
+        } else {
+            (self.width, self.height)
+        }
+    }
 }
 
 /// A whole file.
@@ -117,6 +126,18 @@ pub struct Plan {
     pub parts: Vec<Part>,
     pub smallest: bool,
     pub notes: Vec<String>,
+    /// Set when the new file has to fit under a limit.
+    pub target: Option<Target>,
+}
+
+/// How large a picture may be, and how many bits a second gets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Target {
+    pub width: u32,
+    pub height: u32,
+    /// `None` when only the width counts.
+    pub video: Option<u64>,
+    pub sound: u64,
 }
 
 const PICTURE_SUBTITLES: [&str; 4] = ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"];
@@ -230,6 +251,7 @@ fn plan(media: &Media, to: Format, smallest: bool) -> Result<Plan, Problem> {
         parts,
         smallest: smallest && to.kind() == Kind::Video,
         notes,
+        target: None,
     })
 }
 
