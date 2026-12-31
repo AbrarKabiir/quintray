@@ -79,7 +79,7 @@ As before, on the branch `release-0.4`.
 ### Part B: readers
 
 - [x] **3. Text, Markdown and code.** Line numbers, encodings, very long lines, files that are not text. Starts with the experiment on speed. `cargo test -p quintray-core --test read_text`
-- [ ] **4. PDF.** Page numbers. A scan without text is noticed. `cargo test -p quintray-core --test read_pdf`
+- [x] **4. PDF.** Page numbers. A scan without text is noticed. `cargo test -p quintray-core --test read_pdf`
 - [ ] **5. DOCX and PPTX.** Pages if known, headings, slides, notes of the speaker. `cargo test -p quintray-core --test read_office`
 - [ ] **6. Photos and scans.** Only where switched on. `cargo test -p quintray-core --test read_photo`
 - [ ] **7. WhatsApp and Teams.** `.txt`, `.zip`, `.vtt`, `.docx`. `cargo test -p quintray-core --test read_chat`

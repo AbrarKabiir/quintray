@@ -26,7 +26,7 @@ const SKETCH: u32 = 32;
 /// drawn again, so the edges of its letters differ a little.
 const ALIKE: u8 = 12;
 /// A page with fewer letters than this is a photo of a page, if there is a photo.
-const FEW_LETTERS: usize = 12;
+pub const FEW_LETTERS: usize = 12;
 
 /// Which PDFium this file is.
 pub fn library_version(path: &Path) -> io::Result<String> {

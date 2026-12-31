@@ -130,6 +130,32 @@ fn plain(c: char) -> char {
     }
 }
 
+/// Whether the Bangla in a text is not what a person sees. Word writes the wrong letters into its
+/// PDFs, so that "মেমোরি" becomes "দিলিামি". Nothing can be found in that, but the page can be read
+/// like a photo. In such a text, signs follow each other that never do so in a word.
+pub fn is_garbled(text: &str) -> bool {
+    let is_vowel_sign = |c| matches!(c, '\u{09BE}'..='\u{09CC}' | '\u{09D7}');
+    let is_bangla = |c| matches!(c, '\u{0980}'..='\u{09FF}');
+    let mut all = 0;
+    let mut wrong = 0;
+    for word in text
+        .split(|c| !is_bangla(c))
+        .filter(|word| !word.is_empty())
+    {
+        all += 1;
+        let letters: Vec<char> = word.chars().collect();
+        let starts_wrong = is_vowel_sign(letters[0]);
+        let is_wrong = |pair: &[char]| {
+            let (first, second) = (pair[0], pair[1]);
+            // One vowel sign may be written as its two halves.
+            let is_whole = first == '\u{09C7}' && matches!(second, '\u{09BE}' | '\u{09D7}');
+            is_vowel_sign(second) && (is_vowel_sign(first) || first == '\u{09CD}') && !is_whole
+        };
+        wrong += usize::from(starts_wrong || letters.windows(2).any(is_wrong));
+    }
+    wrong >= 3 && wrong * 10 >= all
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,6 +183,21 @@ mod tests {
         ] {
             assert_eq!(folded(text), wanted, "{text}");
         }
+    }
+
+    #[test]
+    fn bangla_with_the_wrong_letters_is_noticed() {
+        // What Word 2024 wrote into a PDF for the sentence below.
+        let from_word = "আমি প্রমিমিন সকালে বই পম়ি। বাাংোলিশ একটি সুন্দি দিশ। দিলিামি বযবস্থাপনা ও \
+                         প্রলসস মশমিউমোং, ১২টি অধ্যায়। ক্রিটিকযাে দসকশন সিসযা সিাধ্ান কিলি দসিাল াি";
+        let right = "আমি প্রতিদিন সকালে বই পড়ি। বাংলাদেশ একটি সুন্দর দেশ। মেমোরি ব্যবস্থাপনা ও \
+                     প্রসেস শিডিউলিং, ১২টি অধ্যায়। ক্রিটিক্যাল সেকশন সমস্যা সমাধান করতে সেমাফোর";
+        assert!(is_garbled(from_word));
+        assert!(!is_garbled(right));
+        let halves = right.replace('\u{09CB}', "\u{09C7}\u{09BE}");
+        assert!(!is_garbled(&halves.repeat(5)));
+        assert!(!is_garbled("Only English, and one stray sign \u{09BE}"));
+        assert!(!is_garbled(""));
     }
 
     proptest! {

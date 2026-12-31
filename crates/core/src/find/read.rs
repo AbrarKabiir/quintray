@@ -56,7 +56,7 @@ pub struct Found {
     /// SHA-256 of the file.
     pub hash: [u8; 32],
     pub pieces: Vec<Piece>,
-    /// Pages of a PDF that are only photos, from 1.
+    /// Pages of a PDF that have to be read like a photo, from 1.
     pub scans: Vec<u32>,
 }
 
@@ -159,7 +159,8 @@ pub enum End {
     Skipped(Skip),
 }
 
-/// Reads one PDF. It says each piece, and returns the pages that are only photos.
+/// Reads one PDF. It says each piece, and returns the pages that have to
+/// be read like a photo.
 pub type ReadPdf<'a> = &'a dyn Fn(&Path, &mut dyn FnMut(Piece)) -> Result<Vec<u32>, Skip>;
 
 /// Reads one file and says each piece of it at once.
@@ -170,7 +171,7 @@ pub fn answer(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece))
     }
 }
 
-fn open(order: &Order, _read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Result<End, Skip> {
+fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Result<End, Skip> {
     let path = &order.path;
     let size = fs::metadata(path).map_err(unreadable)?.len();
     if size == 0 {
@@ -186,7 +187,24 @@ fn open(order: &Order, _read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> R
     }
     let scans = Vec::new();
     let start = &bytes[..bytes.len().min(1024)];
-    if is_known_kind(start) {
+    // Readers accept a little rubbish before the first line.
+    if start.windows(5).any(|part| part == b"%PDF-") {
+        drop(bytes);
+        let mut found = false;
+        let scans = read_pdf(path, &mut |piece| {
+            if !piece.text.trim().is_empty() {
+                found = true;
+                on_piece(piece);
+            }
+        })?;
+        return if found || !scans.is_empty() {
+            Ok(End::Read { hash, scans })
+        } else {
+            Err(Skip::NoWords)
+        };
+    }
+    let is_known = |sign: &[u8]| start.starts_with(sign);
+    if is_known(b"PK\x03\x04") || is_known(b"{\\rtf") {
         return Err(Skip::OtherKind);
     }
     let is_large = size > LARGEST_TEXT;
@@ -196,13 +214,6 @@ fn open(order: &Order, _read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> R
     }
     text::pieces(&text, on_piece)?;
     Ok(End::Read { hash, scans })
-}
-
-/// Files that a program could take for text, although nobody reads them.
-fn is_known_kind(start: &[u8]) -> bool {
-    [&b"PK\x03\x04"[..], b"%PDF-", b"{\\rtf"]
-        .iter()
-        .any(|sign| start.starts_with(sign))
 }
 
 fn hash(bytes: &[u8]) -> io::Result<[u8; 32]> {

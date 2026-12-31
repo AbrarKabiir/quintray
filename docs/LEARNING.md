@@ -748,3 +748,12 @@ Quintray and its small helper program talk in lines of JSON. Both are built from
 - `&mut dyn FnMut(Piece)` is a closure that is lent to somebody who may call it often. `FnMut` means that it may change what it has caught, here a list. The reader does not know whether the pieces go into a pipe or into a test.
 - `impl Drop for Sha256` gives the number back to Windows when the value goes out of scope, also when an error ends the function early. Nobody can forget it.
 - `String::from_utf8(bytes)` checks every byte and gives the same memory back as a `String`. If it fails, the error holds the bytes, and `into_bytes()` returns them. Nothing is copied.
+
+## 4. What a page says and what a person sees
+
+A PDF does not store text. It stores signs and where to paint them, and beside it a list that says which letters a sign stands for. PDFium guesses the gaps between words from the places of the signs. For Bangla it guessed wrong, and half of all words fell apart. The fix looks at every sign on the line and asks whether there is really an empty place.
+
+- Likely question: "What is `OnceCell`?" A place that is empty at first and is filled once, when somebody asks. `signs.get_or_init(all_signs)` measures the signs only on pages in such a script. All other pages pay nothing.
+- `f32` has no full order, because "not a number" is neither smaller nor larger than anything. So `sort()` does not exist for it, and `sort_by(|a, b| a.total_cmp(b))` says which order I mean.
+- `is_some_and(|x| …)` asks whether there is a value and whether it fits, in one step.
+- Word writes wrong letters into its Bangla PDFs. No program can undo that, but it can be noticed: two vowel signs never follow each other in a real word. Such a page is read like a photo. I found this only because I tried PDFs from three programs and not one.

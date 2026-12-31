@@ -6,8 +6,8 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::library;
-use quintray_core::find::index::{Index, Known, Place};
+use common::{library, places, read_all};
+use quintray_core::find::index::Place;
 use quintray_core::find::read::{Answer, Found, Order, Skip, read};
 use quintray_core::process::Cancel;
 use tempfile::TempDir;
@@ -26,27 +26,8 @@ impl Desk {
     }
 }
 
-fn all(paths: &[PathBuf]) -> Vec<Answer> {
-    let orders: Vec<_> = paths.iter().map(|path| Order::new(path)).collect();
-    let mut answers = Vec::new();
-    let before: Vec<_> = paths.iter().map(|path| fs::read(path).ok()).collect();
-    read(
-        &common::engines(),
-        &orders,
-        &Cancel::default(),
-        &mut |i, answer| {
-            assert_eq!(i, answers.len());
-            answers.push(answer);
-        },
-    )
-    .unwrap();
-    let after: Vec<_> = paths.iter().map(|path| fs::read(path).ok()).collect();
-    assert!(before == after, "a file has changed");
-    answers
-}
-
 fn one(path: &Path) -> Answer {
-    all(&[path.to_owned()]).remove(0)
+    read_all(&[path.to_owned()]).remove(0)
 }
 
 fn text(path: &Path) -> Found {
@@ -54,23 +35,6 @@ fn text(path: &Path) -> Found {
         Answer::Read(found) => found,
         other => panic!("{path:?}: {other:?}"),
     }
-}
-
-/// Where the first hit for these words is.
-fn place(found: &Found, asked: &str) -> Place {
-    let data = tempfile::tempdir().unwrap();
-    let index = Index::open(data.path()).unwrap();
-    let known = Known {
-        root: 1,
-        path: "C:/a".into(),
-        bytes: 1,
-        changed: 1,
-        hash: found.hash,
-    };
-    index.put(&known, &found.pieces).unwrap();
-    let mut hits = index.search(asked, 5).unwrap().hits;
-    assert_eq!(hits.len(), 1, "{asked}");
-    hits.remove(0).place
 }
 
 #[test]
@@ -87,8 +51,8 @@ fn every_line_has_its_number() {
     let found = text(&desk.file("lab.c", &code));
     for i in [1, 2, 13, 14, 250, 499, 500] {
         assert_eq!(
-            place(&found, &format!("\"value_{i}\"")),
-            Place::Line(line(i))
+            places(&found, &format!("value_{i}")),
+            [Place::Line(line(i))]
         );
     }
 }
@@ -138,22 +102,7 @@ fn it_is_read_in_whatever_way_it_was_written() {
         ("no ending", b"all: main.c\n\tgcc main.c\n".to_vec(), "gcc"),
     ] {
         let found = text(&desk.file(name, bytes));
-        let data = tempfile::tempdir().unwrap();
-        let index = Index::open(data.path()).unwrap();
-        let known = Known {
-            root: 1,
-            path: "C:/a".into(),
-            bytes: 1,
-            changed: 1,
-            hash: found.hash,
-        };
-        index.put(&known, &found.pieces).unwrap();
-        assert_eq!(
-            index.search(asked, 5).unwrap().hits.len(),
-            1,
-            "{name}: {:?}",
-            found.pieces
-        );
+        assert_eq!(places(&found, asked).len(), 1, "{name}: {:?}", found.pieces);
     }
 }
 
@@ -174,11 +123,7 @@ fn very_long_lines_are_cut_and_nothing_gets_lost() {
         ("third", 3),
         ("fifth", 5),
     ] {
-        assert_eq!(
-            place(&found, &format!("\"{asked}\"")),
-            Place::Line(line),
-            "{asked}"
-        );
+        assert_eq!(places(&found, asked), [Place::Line(line)], "{asked}");
     }
 }
 
@@ -201,7 +146,7 @@ fn what_is_no_text_is_left_alone() {
         desk.0.path().join("gone.txt"),
         desk.file("last.txt", b"still here"),
     ];
-    let answers = all(&paths);
+    let answers = read_all(&paths);
     let wanted = [
         Skip::NoWords,
         Skip::NoWords,
@@ -260,12 +205,17 @@ fn a_whole_folder_of_notes_and_code() {
     let folder = tempfile::tempdir().unwrap();
     let files = library::fill(folder.path(), 55);
     let paths: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
-    for (file, answer) in files.iter().zip(all(&paths)) {
+    for (file, answer) in files.iter().zip(read_all(&paths)) {
         let Answer::Read(found) = answer else {
             panic!("{:?}: {answer:?}", file.path);
         };
         let (word, wanted) = file.word.as_ref().unwrap();
-        assert_eq!(place(&found, word), *wanted, "{:?}", file.path);
+        assert_eq!(
+            places(&found, word),
+            std::slice::from_ref(wanted),
+            "{:?}",
+            file.path
+        );
     }
 }
 

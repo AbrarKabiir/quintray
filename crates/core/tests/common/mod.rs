@@ -18,6 +18,8 @@ use std::thread;
 
 use quintray_core::convert::{Done, Problem, Request, Stage, convert};
 use quintray_core::engines::{Engine, Engines};
+use quintray_core::find::index::{Index, Known, Place};
+use quintray_core::find::read::{self, Answer, Found, Order};
 use quintray_core::formats::Format;
 use quintray_core::process::Cancel;
 use quintray_core::queue::Task;
@@ -60,6 +62,41 @@ pub fn magick(args: &[&str], input: &Path) -> Vec<u8> {
     let log = String::from_utf8_lossy(&said.stderr);
     assert!(said.status.success(), "{args:?}: {log}");
     said.stdout
+}
+
+/// Reads files for the search. None of them may change.
+pub fn read_all(paths: &[PathBuf]) -> Vec<Answer> {
+    let orders: Vec<_> = paths.iter().map(|path| Order::new(path)).collect();
+    let look = || -> Vec<_> { paths.iter().map(|path| fs::read(path).ok()).collect() };
+    let before = look();
+    let mut answers = Vec::new();
+    let mut on_answer = |i, answer| {
+        assert_eq!(i, answers.len());
+        answers.push(answer);
+    };
+    read::read(&engines(), &orders, &Cancel::default(), &mut on_answer).unwrap();
+    assert!(before == look(), "a file has changed");
+    answers
+}
+
+/// Every place in a file where these words stand, as a result would name it. The best comes first.
+pub fn places(found: &Found, asked: &str) -> Vec<Place> {
+    let data = tempfile::tempdir().unwrap();
+    let index = Index::open(data.path()).unwrap();
+    let known = Known {
+        root: 1,
+        path: "C:/a".into(),
+        bytes: 1,
+        changed: 1,
+        hash: found.hash,
+    };
+    index.put(&known, &found.pieces).unwrap();
+    let hits = index.search(&format!("\"{asked}\""), 5).unwrap().hits;
+    let places = hits.into_iter().flat_map(|hit| {
+        let others = hit.others.into_iter().map(|other| other.place);
+        std::iter::once(hit.place).chain(others)
+    });
+    places.collect()
 }
 
 pub fn close(seen: [u8; 3], hoped: [u8; 3], by: u8) -> bool {

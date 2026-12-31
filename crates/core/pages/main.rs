@@ -5,7 +5,8 @@
 //! answers with one line of JSON for each thing it found, see `quintray_core::pdf::Line`. For the search
 //! it reads other files too, see `quintray_core::find::read`.
 
-use std::ffi::OsString;
+use std::cell::OnceCell;
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -15,10 +16,11 @@ use std::{env, error};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use pdfium_render::prelude::*;
-use quintray_core::find::index::Piece;
+use quintray_core::find::index::{Piece, Place};
 use quintray_core::find::read::{self, Order, Reply, Skip};
+use quintray_core::find::words::is_garbled;
 use quintray_core::pdf::{
-    About, Drawn, Line, NO_LIBRARY, Page, compared_at, library_version, sketch_of,
+    About, Drawn, FEW_LETTERS, Line, NO_LIBRARY, Page, compared_at, library_version, sketch_of,
 };
 use serde::Serialize;
 
@@ -92,8 +94,138 @@ fn read(pdfium: &Pdfium) -> Any<()> {
     Ok(())
 }
 
-fn words(_: &Pdfium, _: &Path, _: &mut dyn FnMut(Piece)) -> Result<Vec<u32>, Skip> {
-    Err(Skip::OtherKind)
+/// What PDFium makes of a hyphen at the end of a line. The word goes on in the next one.
+const SPLIT: char = '\u{2}';
+/// The smallest gap between two words, as a part of the height of the letters. In PDFs from Edge
+/// real gaps were 0.16 and more, and all others 0.05 and less.
+const GAP: f32 = 0.12;
+
+/// The letters of a page in the order in which they are read.
+///
+/// Bangla letters are joined, and programs write down which letters a joined sign stands for. PDFium
+/// then forgets how wide the sign is and sees a gap behind it, so half of all words fall apart. The
+/// sign itself still knows where it ends.
+fn letters(page: &PdfPage) -> Any<String> {
+    let page_text = page.text()?;
+    let chars = page_text.chars();
+    let mut text = String::new();
+    let mut last: Option<PdfPageTextChar> = None;
+    let mut is_gap = false;
+    let mut is_split = false;
+    // Only a page in one of these scripts needs them.
+    let signs = OnceCell::new();
+    let all_signs = || {
+        let texts = page
+            .objects()
+            .iter()
+            .filter(|object| object.as_text_object().is_some());
+        texts
+            .filter_map(|text| Some(text.bounds().ok()?.to_rect()))
+            .collect::<Vec<_>>()
+    };
+    for c in chars.iter() {
+        let Some(letter) = c.unicode_char() else {
+            continue;
+        };
+        if letter == ' ' && c.is_generated().unwrap_or(false) {
+            is_gap = true;
+            continue;
+        }
+        if letter == SPLIT {
+            is_split = true;
+            continue;
+        }
+        if std::mem::take(&mut is_split) && !letter.is_lowercase() {
+            text.push('-');
+        }
+        if is_gap {
+            let is_joined = last.as_ref().is_some_and(|last| {
+                [last.unicode_char(), Some(letter)]
+                    .iter()
+                    .flatten()
+                    .all(|c| joins(*c))
+                    && touch(last, &c, signs.get_or_init(all_signs))
+            });
+            if !is_joined {
+                text.push(' ');
+            }
+            is_gap = false;
+        }
+        text.push(letter);
+        last = Some(c);
+    }
+    Ok(text)
+}
+
+/// Letters of the scripts of India and Bangladesh.
+fn joins(letter: char) -> bool {
+    matches!(letter, '\u{0900}'..='\u{0DFF}')
+}
+
+/// Whether the signs between two letters stand so close that nobody would see a gap.
+fn touch(left: &PdfPageTextChar, right: &PdfPageTextChar, signs: &[PdfRect]) -> bool {
+    let edges = |c: &PdfPageTextChar| Some(c.text_object().ok()?.bounds().ok()?.to_rect());
+    let (Some(from), Some(to)) = (edges(left), edges(right)) else {
+        return false;
+    };
+    let middle = f32::midpoint(from.bottom().value, from.top().value);
+    let mut between: Vec<_> = signs
+        .iter()
+        .filter(|sign| sign.bottom().value <= middle && middle <= sign.top().value)
+        .map(|sign| (sign.left().value, sign.right().value))
+        .filter(|(start, _)| (from.left().value..to.left().value).contains(start))
+        .collect();
+    between.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut end = from.right().value;
+    let mut widest: f32 = 0.0;
+    for (start, stop) in between
+        .into_iter()
+        .chain([(to.left().value, to.left().value)])
+    {
+        widest = widest.max(start - end);
+        end = end.max(stop);
+    }
+    let size = left.scaled_font_size().value.max(1.0);
+    widest / size < GAP
+}
+
+/// The words of each page. Returns the pages that have to be read like a photo.
+fn words(pdfium: &Pdfium, path: &Path, on_piece: &mut dyn FnMut(Piece)) -> Result<Vec<u32>, Skip> {
+    let document = open(pdfium, path.as_os_str()).map_err(|line| match line {
+        Line::Locked => Skip::Password,
+        Line::Damaged(why) => Skip::Damaged(why),
+        _ => Skip::Damaged(String::new()),
+    })?;
+    let mut scans = Vec::new();
+    let mut trouble = None;
+    let mut good = false;
+    for (number, page) in (1..).zip(document.pages().iter()) {
+        // One bad page does not hide the others.
+        match letters(&page) {
+            Ok(text) => {
+                good = true;
+                // Looking for pictures takes time, and a page with words needs none.
+                let has_words = text
+                    .chars()
+                    .filter(|c| c.is_alphanumeric())
+                    .nth(FEW_LETTERS);
+                let is_scan =
+                    || has_words.is_none() && describe(&page, false).is_ok_and(|p| p.is_scan());
+                if is_garbled(&text) || is_scan() {
+                    scans.push(number);
+                }
+                on_piece(Piece {
+                    place: Place::Page(number),
+                    text,
+                });
+            }
+            Err(error) => trouble = Some(error.to_string()),
+        }
+    }
+    match trouble {
+        Some(why) if !good => Err(Skip::Damaged(why)),
+        _ => Ok(scans),
+    }
 }
 
 fn say(line: &impl Serialize) -> Any<()> {
@@ -134,7 +266,7 @@ fn look(pdfium: &Pdfium, path: &OsString, sketches: bool, most: usize) -> Any<()
 }
 
 /// The file is opened for reading only.
-fn open<'a>(pdfium: &'a Pdfium, path: &OsString) -> Result<PdfDocument<'a>, Line> {
+fn open<'a>(pdfium: &'a Pdfium, path: &OsStr) -> Result<PdfDocument<'a>, Line> {
     let file = File::open(path).map_err(|error| Line::Damaged(error.to_string()))?;
     pdfium
         .load_pdf_from_reader(file, None)
