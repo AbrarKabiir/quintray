@@ -757,3 +757,12 @@ A PDF does not store text. It stores signs and where to paint them, and beside i
 - `f32` has no full order, because "not a number" is neither smaller nor larger than anything. So `sort()` does not exist for it, and `sort_by(|a, b| a.total_cmp(b))` says which order I mean.
 - `is_some_and(|x| …)` asks whether there is a value and whether it fits, in one step.
 - Word writes wrong letters into its Bangla PDFs. No program can undo that, but it can be noticed: two vowel signs never follow each other in a real word. Such a page is read like a photo. I found this only because I tried PDFs from three programs and not one.
+
+## 5. Walking through XML without building a tree
+
+A Word file is a ZIP with XML inside. The reader does not build a tree of it. It gets one event after the other: a tag begins, some text, a tag ends. What it has to remember between two events is a handful of variables, so a report of 300 pages costs no more memory than its text.
+
+- Likely question: "Where does the borrow checker help here?" `Part::Text(&'a str)` points into the text of the event. The compiler makes sure that nobody keeps it after the next event is read. In C++ that would be a pointer to memory that is used again.
+- `std::mem::take(&mut self.text)` moves the text out and leaves an empty `String` behind. Moving it out of `self.text` directly is not allowed, because `self` would then have a hole.
+- `impl From<Problem> for Skip` lets `?` turn one error into the other by itself. The functions for Office files are older than the search and have their own errors.
+- The number of a slide is its place in a list inside the file, and not the number in the name `slide7.xml`. Those names keep the order in which the slides were made. The test numbers them backwards on purpose.

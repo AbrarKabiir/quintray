@@ -11,9 +11,10 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use super::index::Piece;
-use super::text;
+use super::{office, text};
 use crate::convert::Problem;
 use crate::engines::{Engine, Engines};
+use crate::office::{App, file};
 use crate::pdf::NO_LIBRARY;
 use crate::process::{Cancel, RunError};
 use crate::sys::Sha256;
@@ -203,8 +204,28 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
             Err(Skip::NoWords)
         };
     }
-    let is_known = |sign: &[u8]| start.starts_with(sign);
-    if is_known(b"PK\x03\x04") || is_known(b"{\\rtf") {
+    if start.starts_with(b"PK\x03\x04") || start.starts_with(&file::OLD) {
+        let is_named = |names: &[&str]| {
+            let end = path.extension().unwrap_or_default();
+            names.iter().any(|name| end.eq_ignore_ascii_case(name))
+        };
+        let app = match file::recognise(path, start) {
+            // Installers and other programs use the same kind of file.
+            Err(Problem::OldOffice) if !is_named(&OLD_OFFICE) => return Err(Skip::OtherKind),
+            other => other?,
+        };
+        drop(bytes);
+        match app {
+            Some(App::Word) => office::word(path, on_piece)?,
+            Some(App::PowerPoint) => office::slides(path, on_piece)?,
+            None if is_named(&["docx", "pptx"]) => {
+                return Err(Skip::Damaged("it is no ZIP file".into()));
+            }
+            Some(App::Excel) | None => return Err(Skip::OtherKind),
+        }
+        return Ok(End::Read { hash, scans });
+    }
+    if start.starts_with(b"{\\rtf") {
         return Err(Skip::OtherKind);
     }
     let is_large = size > LARGEST_TEXT;
@@ -214,6 +235,21 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
     }
     text::pieces(&text, on_piece)?;
     Ok(End::Read { hash, scans })
+}
+
+/// What the files of Office were called until 2003.
+const OLD_OFFICE: [&str; 6] = ["doc", "dot", "ppt", "pps", "pot", "xls"];
+
+impl From<Problem> for Skip {
+    fn from(problem: Problem) -> Self {
+        match problem {
+            Problem::OfficePassword | Problem::Password => Skip::Password,
+            Problem::OldOffice => Skip::OldOffice,
+            Problem::Input(error) => unreadable(error),
+            Problem::Damaged(why) => Skip::Damaged(why),
+            other => Skip::Damaged(other.to_string()),
+        }
+    }
 }
 
 fn hash(bytes: &[u8]) -> io::Result<[u8; 32]> {

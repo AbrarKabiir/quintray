@@ -39,6 +39,7 @@ pub enum Place {
     Line(u32),
     /// Below this heading.
     Heading(String),
+    /// The same as for lines.
     Paragraph(u32),
     /// A day in a chat, as in 2026-03-12.
     Day(String),
@@ -368,9 +369,10 @@ fn piece(db: &Connection, id: i64, question: &Question) -> Sql<Option<(i64, Stri
         let text: String = row.get(5)?;
         let (snippet, at) = cut_out(&text, question);
         let mut place = Place::join(row.get(2)?, row.get(3)?, row.get(4)?);
-        if let Place::Line(line) = &mut place {
+        // Each paragraph is one line of a piece.
+        if let Place::Line(number) | Place::Paragraph(number) = &mut place {
             let before = text[..at].bytes().filter(|byte| *byte == b'\n').count();
-            *line = line.saturating_add(u32::try_from(before).unwrap_or(u32::MAX));
+            *number = number.saturating_add(u32::try_from(before).unwrap_or(u32::MAX));
         }
         let other = Other { place, snippet };
         Ok((row.get(0)?, row.get(1)?, other))

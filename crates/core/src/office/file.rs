@@ -21,9 +21,9 @@ const LARGEST_FILE: u64 = 2_000_000_000;
 
 /// The first bytes of the format that Office used until 2003. Newer files look like this too when
 /// they have a password.
-const OLD: [u8; 8] = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+pub(crate) const OLD: [u8; 8] = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 
-type Archive = ZipArchive<BufReader<File>>;
+pub(crate) type Archive = ZipArchive<BufReader<File>>;
 
 /// Which program a file belongs to. `None` when it is no Office file.
 pub(crate) fn recognise(path: &Path, start: &[u8]) -> Result<Option<App>, Problem> {
@@ -237,7 +237,7 @@ fn tamed<'a>(link: BytesStart<'a>, cut: &mut usize) -> Result<BytesStart<'a>, Pr
     Ok(nothing)
 }
 
-fn open(path: &Path) -> Result<Archive, Problem> {
+pub(crate) fn open(path: &Path) -> Result<Archive, Problem> {
     let file = File::open(path).map_err(Problem::Input)?;
     ZipArchive::new(BufReader::new(file)).map_err(damaged)
 }
@@ -249,7 +249,7 @@ fn names(archive: &Archive) -> Result<Vec<String>, Problem> {
         .collect()
 }
 
-fn part(archive: &mut Archive, name: &str) -> Result<String, Problem> {
+pub(crate) fn part(archive: &mut Archive, name: &str) -> Result<String, Problem> {
     let file = archive.by_name(name).map_err(damaged)?;
     let mut text = String::new();
     file.take(LARGEST_PART + 1)
@@ -286,7 +286,7 @@ fn saving(error: zip::result::ZipError) -> Problem {
     }
 }
 
-fn attribute(tag: &BytesStart, name: &str) -> Result<Option<String>, Problem> {
+pub(crate) fn attribute(tag: &BytesStart, name: &str) -> Result<Option<String>, Problem> {
     for attribute in tag.attributes() {
         let attribute = attribute.map_err(damaged)?;
         if local(attribute.key.as_ref()) == name {
@@ -300,7 +300,7 @@ fn attribute(tag: &BytesStart, name: &str) -> Result<Option<String>, Problem> {
 }
 
 /// "t" of "w:t". The part in front is only a nickname that each program may choose.
-fn local(name: &str) -> &str {
+pub(crate) fn local(name: &str) -> &str {
     name.rsplit(':').next().unwrap_or(name)
 }
 
@@ -359,7 +359,7 @@ fn words(xml: &str, contents: &mut Contents) -> Result<(), Problem> {
 }
 
 /// XML writes "&" as "&amp;", and quick-xml hands such pieces over one by one.
-fn add_text(event: &Event, text: &mut String) -> Result<(), Problem> {
+pub(crate) fn add_text(event: &Event, text: &mut String) -> Result<(), Problem> {
     match event {
         Event::Text(words) => text.push_str(words),
         Event::CData(words) => text.push_str(words),
