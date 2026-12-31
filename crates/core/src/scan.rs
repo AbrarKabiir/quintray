@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
+use std::time::Duration;
 use std::{fs, thread};
 
 use crate::convert::{Done, Problem, Stage};
@@ -26,6 +27,7 @@ use crate::scan_pdf;
 
 /// Tesseract needs one processor core and a few hundred megabytes for each page.
 const AT_ONCE: usize = 3;
+const LONGEST: Duration = Duration::from_secs(300);
 /// What Tesseract was trained with.
 const DPI: u32 = 300;
 /// Of 100. On ten bad pages this marked 7 of 10 wrong words, and 1 of 8 correct ones.
@@ -281,7 +283,7 @@ pub(crate) fn in_words(pages: &[usize]) -> Option<String> {
 
 impl ReadPage {
     /// The score of the word in the middle, when all are sorted. A few smudges do not change it.
-    fn score(&self) -> u8 {
+    pub(crate) fn score(&self) -> u8 {
         let mut scores: Vec<_> = self.words().map(|word| word.score).collect();
         scores.sort_unstable();
         scores.get(scores.len() / 2).copied().unwrap_or_default()
@@ -398,6 +400,26 @@ fn side_by_side<T: Send>(
     }
 }
 
+/// Reads one photo, or one page of a PDF, counted from 0.
+pub(crate) fn read_page(
+    engines: &Engines,
+    file: &Path,
+    page: Option<usize>,
+    languages: &[String],
+    own_languages: Option<&Path>,
+    cancel: &Cancel,
+) -> Result<ReadPage, Problem> {
+    let what = match page {
+        Some(page) => What::PageOfPdf(page),
+        None => match recognise(file)? {
+            Document::Picture(format) => What::Photo(format),
+            _ => return Err(Problem::Unknown),
+        },
+    };
+    let languages = choose(engines, own_languages, languages)?;
+    read_sheet(engines, &Sheet { file, what }, &languages, cancel)
+}
+
 fn read_sheet(
     engines: &Engines,
     sheet: &Sheet,
@@ -486,6 +508,8 @@ fn words_on(
         .args(["-l", &languages.names, "--psm", "3"])
         .args(["-c", "tessedit_create_tsv=1"])
         .input(picture)
+        // It says everything at the end. No honest page takes so long.
+        .longest_silence(LONGEST)
         .read(cancel)
         .map_err(|error| Problem::from_run(error, Engine::Tesseract))?;
     page_from(&String::from_utf8_lossy(&said.stdout))
@@ -544,8 +568,6 @@ fn page_from(table: &str) -> Option<ReadPage> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
 
     const HEAD: &str = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\r\n";

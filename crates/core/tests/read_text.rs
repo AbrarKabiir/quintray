@@ -139,7 +139,7 @@ fn what_is_no_text_is_left_alone() {
         desk.file("only gaps.txt", b" \n\t\n"),
         desk.file("program.exe", b"MZ\x90\0\x03\0\0\0".repeat(100)),
         desk.file("noise.txt", noise),
-        common::fixture("photo.jpg"),
+        common::fixture("tone.mp3"),
         common::fixture("clip.mp4"),
         common::fixture("marks.xlsx"),
         desk.file("big.log", b"0123456 89\n".repeat(2_000_000)),

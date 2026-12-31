@@ -766,3 +766,12 @@ A Word file is a ZIP with XML inside. The reader does not build a tree of it. It
 - `std::mem::take(&mut self.text)` moves the text out and leaves an empty `String` behind. Moving it out of `self.text` directly is not allowed, because `self` would then have a hole.
 - `impl From<Problem> for Skip` lets `?` turn one error into the other by itself. The functions for Office files are older than the search and have their own errors.
 - The number of a slide is its place in a list inside the file, and not the number in the name `slide7.xml`. Those names keep the order in which the slides were made. The test numbers them backwards on purpose.
+
+## 6. An error inside a result
+
+`read_photo` returns `Result<Result<Vec<Piece>, Skip>, Problem>`. That looks odd and says something exact: the outer error stops everything, such as a missing language or a cancel. The inner one is about this file alone, and the next one can go on.
+
+- Likely question: "How do you use such a thing?" `only_this_file(read)?` takes the outer error away with `?`. What is left is an ordinary `Result` for the file. Two different types make it impossible to mix the two up.
+- `problem @ (Problem::Cancelled | Problem::NoLanguage(_))` in a `match` asks for the shape and keeps the whole value under a name.
+- `condition.then_some(value)` and `return None` at the top both keep the main road of a function on the left. Rust people call the second a "guard".
+- The first rule I wrote threw away every word that Tesseract was not sure of. A test showed that it had read "circle" correctly and given it 19 of 100. Now the page is judged as a whole. Numbers that a program says about itself have to be looked at before they are used.

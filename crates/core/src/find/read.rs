@@ -14,6 +14,7 @@ use super::index::Piece;
 use super::{office, text};
 use crate::convert::Problem;
 use crate::engines::{Engine, Engines};
+use crate::formats::{self, Kind, Recognised};
 use crate::office::{App, file};
 use crate::pdf::NO_LIBRARY;
 use crate::process::{Cancel, RunError};
@@ -49,6 +50,8 @@ pub enum Answer {
     Read(Found),
     /// It holds what it held the last time.
     Same,
+    /// A picture with this hash. Reading its words takes long, so that is another step.
+    Photo([u8; 32]),
     Skipped(Skip),
 }
 
@@ -65,7 +68,7 @@ pub struct Found {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Skip {
-    /// A picture, a video, a program, and so on. That is no surprise to anybody.
+    /// A video, a program, and so on. That is no surprise to anybody.
     OtherKind,
     NoWords,
     TooLarge,
@@ -112,6 +115,7 @@ pub fn read(
                         scans,
                     }),
                     End::Same => Answer::Same,
+                    End::Photo { hash } => Answer::Photo(hash),
                     End::Skipped(skip) => Answer::Skipped(skip),
                 };
                 // Never more answers than there were questions.
@@ -157,6 +161,7 @@ pub enum Reply {
 pub enum End {
     Read { hash: [u8; 32], scans: Vec<u32> },
     Same,
+    Photo { hash: [u8; 32] },
     Skipped(Skip),
 }
 
@@ -227,6 +232,10 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
     }
     if start.starts_with(b"{\\rtf") {
         return Err(Skip::OtherKind);
+    }
+    if matches!(formats::recognise(path), Ok(Recognised::Known { format, .. }) if format.kind() == Kind::Picture)
+    {
+        return Ok(End::Photo { hash });
     }
     let is_large = size > LARGEST_TEXT;
     let text = text::decode(bytes).ok_or(Skip::OtherKind)?;
