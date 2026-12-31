@@ -32,6 +32,31 @@ pub struct Settings {
     /// Word, Excel and PowerPoint may be used, although they connect to Microsoft by themselves.
     /// `null` until somebody has answered.
     pub microsoft: Option<bool>,
+    pub assignment: Assignment,
+}
+
+/// How an assignment is named. It stays on this PC, like everything here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(default)]
+pub struct Assignment {
+    /// Words in {} are filled in.
+    pub pattern: String,
+    /// Of the person, at the university.
+    pub id: String,
+    pub name: String,
+    /// The one from the last time.
+    pub course: String,
+}
+
+impl Default for Assignment {
+    fn default() -> Self {
+        Assignment {
+            pattern: "{id}_{course}_{task}".into(),
+            id: String::new(),
+            name: String::new(),
+            course: String::new(),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -43,6 +68,7 @@ impl Default for Settings {
             volume: 0.6,
             welcomed: false,
             microsoft: None,
+            assignment: Assignment::default(),
         }
     }
 }
@@ -80,6 +106,11 @@ mod tests {
             volume: 0.25,
             welcomed: true,
             microsoft: Some(false),
+            assignment: Assignment {
+                pattern: "{task} {name}".into(),
+                id: "2211043".into(),
+                ..Assignment::default()
+            },
         };
         save(&data, &Settings::default()).unwrap();
         save(&data, &mine).unwrap();

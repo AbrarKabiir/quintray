@@ -83,6 +83,8 @@ export function App({ core, start }: { core: Core; start: Start }) {
     core,
     look,
     folder: settings.folder,
+    assignment: settings.assignment,
+    onAssignment: useCallback((assignment) => change({ assignment }), [change]),
     onOpen: useCallback(() => open('share'), [open]),
     onFolder: setFolder,
   });
@@ -90,9 +92,11 @@ export function App({ core, start }: { core: Core; start: Start }) {
   // A dark room takes nothing. What is dropped there goes where it can be worked on.
   const room = tool === 'documents' || tool === 'share' ? tool : 'convert';
   const over = useBring(core, look, room, rooms);
+  const { packing } = share.pack;
+  const sent = packing?.job ? [...share.jobs, packing.job] : share.jobs;
   const busy = convert.busy || papers.busy || share.busy;
-  const closing = useClosing(core, convert.rows, [...papers.jobs, ...share.jobs]);
-  useSound(settings, busy, convert.rows, papers.jobs, share.jobs);
+  const closing = useClosing(core, convert.rows, [...papers.jobs, ...sent]);
+  useSound(settings, busy, convert.rows, papers.jobs, sent);
 
   useEffect(() => {
     if (aside !== 'first-run' && !settings.welcomed) change({ welcomed: true });

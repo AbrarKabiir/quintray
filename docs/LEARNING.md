@@ -657,3 +657,12 @@ A ZIP that was written without an error can still be wrong: a file changed while
 - `fine: bool` is only sent when it is true: `skip_serializing_if = "std::ops::Not::not"`. `Not::not` is the function behind `!`, so it reads "skip it when not fine".
 - `matches!(self, Problem::FitsAlready | Problem::NothingToRemove)` is a `match` that answers yes or no.
 - On the page: the field keeps what somebody has written, even when it makes no sense. A field that corrects a person while they write is hard to use.
+
+## 12. An `enum` that crosses the border
+
+The page asks what an assignment would contain. The answer is `PackSeen`: either `Seen` with the list, or `Refused` with a sentence. In JSON it becomes `{"is":"seen","count":14,…}` or `{"is":"refused","reason":"…"}`, and in TypeScript a union with the same two shapes. TypeScript lets me read `count` only after I have asked for `is === 'seen'`, just as `match` does in Rust.
+
+- Likely question: "Why not return a `Result`?" Tauri turns an `Err` into a rejected promise, and a page easily forgets to catch one. A folder that is gone is an ordinary answer here, so it is a value like the other.
+- `#[serde(tag = "is")]` decides that the name of the case stands inside the object. Without it serde writes `{"Seen":{…}}`.
+- `BTreeSet<PathBuf>` holds what the person has put back: each path once, always in the same order. A `HashSet` would have its order change with every start, and a test on it would fail now and then.
+- Found by a test that failed once in many runs: a virus scanner can hold a file that has just been made, and then Windows refuses to delete it. `when_nobody_reads(end, || …)` takes the deletion as a closure and tries again for up to two seconds. `impl Fn() -> io::Result<()>` means "anything that can be called more than once".

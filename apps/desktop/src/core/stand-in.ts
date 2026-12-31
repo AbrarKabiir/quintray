@@ -12,6 +12,7 @@ import type {
   Wish,
 } from './core';
 import { formatOfName } from './formats';
+import { named, packSeen } from './stand-in-pack';
 import { drawnPage, LIMITS, pretended } from './stand-in-papers';
 
 /**
@@ -22,7 +23,7 @@ import { drawnPage, LIMITS, pretended } from './stand-in-papers';
  * `?missing=ffmpeg` and `?history=empty` show pages that are hard to reach. With `?by-hand` nothing
  * happens until a test says so through `window.standIn`. `?clipboard=empty` has nothing to paste.
  * `?office=none` or `?office=libre` takes Microsoft Office away, and `?microsoft=yes` or `no` is the
- * answer that was given before.
+ * answer that was given before. `?id=2211043` and `?pattern={task}` name an assignment.
  */
 const asked = new URLSearchParams(window.location.search);
 const byHand = asked.has('by-hand');
@@ -199,6 +200,11 @@ export const core: Core = {
       sound: asked.has('sound'),
       volume: 0.6,
       welcomed: !asked.has('first-run'),
+      assignment: {
+        pattern: asked.get('pattern') ?? '{id}_{course}_{task}',
+        id: asked.get('id') ?? '',
+        ...{ name: '', course: '' },
+      },
       microsoft: { yes: true, no: false }[asked.get('microsoft') ?? ''] ?? null,
     },
   }),
@@ -255,7 +261,13 @@ export const core: Core = {
     }
   },
   show: (path) => calls.push(['show', path]),
-  chooseFolder: async () => (asked.has('no-folder') ? null : 'D:\\New files'),
+  chooseFolder: async (what) => {
+    if (asked.has('no-folder')) return null;
+    return what === 'pack' ? `${DESK}Lab3` : 'D:\\New files';
+  },
+  folders: async (paths) => paths.filter((path) => find(path).trouble === 'folder'),
+  packList: async (root, putBack) => packSeen(root, putBack),
+  packName: async (pattern, words) => named(pattern, words),
   save: async (settings) => {
     calls.push(['save', settings]);
     if (asked.has('broken')) throw new Error('the disk is full');

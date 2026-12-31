@@ -1,6 +1,7 @@
 //! What the page and the program say to each other. The page gets these types in TypeScript, see
 //! `tests/same_types.rs`.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use quintray_core::arrivals::{Arrival, Paper as Found, Trouble as Why};
@@ -12,13 +13,15 @@ use quintray_core::languages::Language as Known;
 use quintray_core::limits;
 use quintray_core::office::to_word::{Report as Compared, Why as Reason};
 use quintray_core::office::{App, Office};
+use quintray_core::pack;
+use quintray_core::pack_list::{PackList, Reason as Stays};
 use quintray_core::pdf::Pdf;
 use quintray_core::queue::State;
 use quintray_core::scan::Reading;
 use serde::{Deserialize, Serialize};
 use ts_rs::{Config, TS};
 
-use crate::settings::{Season, Settings};
+use crate::settings::{Assignment, Season, Settings};
 
 #[derive(Debug, Serialize, TS)]
 pub struct Start {
@@ -133,6 +136,123 @@ impl From<Limit> for limits::Limit {
     }
 }
 
+/// What an assignment would contain.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "is", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+pub enum PackSeen {
+    Seen {
+        /// So many files come along, with so many bytes.
+        count: usize,
+        bytes: u64,
+        /// The first ones of them, inside the folder.
+        files: Vec<String>,
+        left_out: Vec<LeftOut>,
+    },
+    Refused {
+        reason: String,
+    },
+}
+
+/// A file, or a whole folder that stays at home.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LeftOut {
+    path: String,
+    /// 1 for a file.
+    files: usize,
+    bytes: u64,
+    why: String,
+    /// The person can put it back. Something that leads elsewhere never comes along.
+    may_return: bool,
+}
+
+/// The page shows the beginning of a long list.
+const MOST_NAMES: usize = 300;
+
+impl From<Result<PackList, Problem>> for PackSeen {
+    fn from(found: Result<PackList, Problem>) -> Self {
+        let list = match found {
+            Ok(list) => list,
+            Err(problem) => {
+                return PackSeen::Refused {
+                    reason: problem.to_string(),
+                };
+            }
+        };
+        let left_out = list.entries.iter().filter_map(|entry| {
+            let why = entry.left_out.as_ref()?;
+            Some(LeftOut {
+                path: text(&entry.path),
+                files: entry.files,
+                bytes: entry.bytes,
+                why: why.in_words(),
+                may_return: *why != Stays::Link,
+            })
+        });
+        PackSeen::Seen {
+            count: list.packed().count(),
+            bytes: list.bytes(),
+            files: list
+                .packed()
+                .take(MOST_NAMES)
+                .map(|entry| text(&entry.path))
+                .collect(),
+            left_out: left_out.collect(),
+        }
+    }
+}
+
+/// What the name of an assignment is made of.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct PackWords {
+    id: String,
+    course: String,
+    task: String,
+    name: String,
+    date: String,
+}
+
+/// The name of an assignment, or what is still missing.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct Named {
+    name: Option<String>,
+    problem: Option<String>,
+}
+
+impl Named {
+    pub fn by(pattern: &str, words: &PackWords) -> Self {
+        let word = |name: &str| {
+            let word = match name {
+                "id" => &words.id,
+                "course" => &words.course,
+                "task" => &words.task,
+                "name" => &words.name,
+                "date" => &words.date,
+                _ => return None,
+            };
+            Some(word.clone())
+        };
+        match pack::fill(pattern, &word) {
+            Ok(name) => Named {
+                name: Some(name),
+                problem: None,
+            },
+            Err(why) => Named {
+                name: None,
+                problem: Some(why.to_string()),
+            },
+        }
+    }
+}
+
+/// For what a folder is chosen.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum FolderFor {
+    Save,
+    Pack,
+}
+
 /// What a glance into a PDF tells.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "is", rename_all = "kebab-case", rename_all_fields = "camelCase")]
@@ -217,6 +337,17 @@ pub enum Work {
         clean: bool,
         /// Save the smallest one when nothing fits.
         or_smallest: bool,
+    },
+    /// An assignment. Its folder is the only path.
+    #[serde(rename_all = "camelCase")]
+    Pack {
+        /// Without ".zip".
+        name: String,
+        /// Inside the folder.
+        #[ts(type = "string[]")]
+        put_back: BTreeSet<PathBuf>,
+        /// The ZIP may have so many bytes.
+        most: Option<u64>,
     },
     ToWord {
         microsoft: bool,
@@ -585,12 +716,18 @@ pub fn declarations() -> Vec<String> {
     }
     vec![
         one::<Season>(&config),
+        one::<Assignment>(&config),
         one::<Settings>(&config),
         one::<Start>(&config),
         one::<Trouble>(&config),
         one::<Paper>(&config),
         one::<FoundFile>(&config),
         one::<Room>(&config),
+        one::<FolderFor>(&config),
+        one::<LeftOut>(&config),
+        one::<PackSeen>(&config),
+        one::<PackWords>(&config),
+        one::<Named>(&config),
         one::<Glance>(&config),
         one::<Wish>(&config),
         one::<Leaf>(&config),
@@ -619,7 +756,7 @@ pub fn declarations() -> Vec<String> {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use quintray_core::scan;
+    use quintray_core::{pack_list, scan};
 
     #[test]
     fn unclear_words_stand_in_every_second_piece() {
@@ -646,6 +783,61 @@ mod tests {
         let pieces: Vec<_> = pages[0].lines.iter().map(|line| &line.pieces).collect();
         assert_eq!(pieces[0], &["all is clear"]);
         assert_eq!(pieces[1], &["", "Qz ", "one ", "tw0 thr3e"]);
+    }
+
+    #[test]
+    fn a_name_is_filled_or_says_what_is_missing() {
+        let mut words = PackWords {
+            id: "2211043".into(),
+            course: "CSE321".into(),
+            task: "Lab 3/4".into(),
+            name: String::new(),
+            date: "2026-12-31".into(),
+        };
+        let named = |words: &PackWords| Named::by("{id}_{course}_{task}", words);
+        assert_eq!(named(&words).name.unwrap(), "2211043_CSE321_Lab 3-4");
+        words.course = " ".into();
+        let missing = named(&words);
+        assert_eq!(missing.name, None);
+        assert_eq!(
+            missing.problem.unwrap(),
+            "The name still needs your course."
+        );
+    }
+
+    #[test]
+    fn the_page_hears_what_stays_at_home_and_why() {
+        let entry = |path: &str, left_out| pack_list::Entry {
+            path: path.into(),
+            bytes: 5,
+            files: 1,
+            left_out,
+        };
+        let list = PackList {
+            entries: vec![
+                entry(".env", Some(Stays::SecretName("passwords"))),
+                entry("elsewhere", Some(Stays::Link)),
+                entry("main.rs", None),
+            ],
+        };
+        let PackSeen::Seen {
+            count,
+            bytes,
+            files,
+            left_out,
+        } = PackSeen::from(Ok(list))
+        else {
+            panic!("it was refused");
+        };
+        assert_eq!((count, bytes, files), (1, 5, vec!["main.rs".to_owned()]));
+        let may_return: Vec<_> = left_out.iter().map(|out| out.may_return).collect();
+        assert_eq!(
+            may_return,
+            [true, false],
+            "nobody can put back what leads elsewhere"
+        );
+        let refused = PackSeen::from(Err(Problem::NoFolder));
+        assert!(matches!(refused, PackSeen::Refused { reason } if reason.contains("not there")));
     }
 
     #[test]

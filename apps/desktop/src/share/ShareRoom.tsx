@@ -3,6 +3,7 @@ import { Switch } from '../panel/Switch';
 import { useSettling } from '../panel/useSettling';
 import type { Season } from '../scene/seasons';
 import { Limits } from './Limits';
+import { PackPage } from './PackPage';
 import { JobRow, ParcelRow } from './ParcelRow';
 import { headline, mainAction, nextButton, notYet, phase, story, weight } from './share';
 import type { Share } from './useShare';
@@ -17,7 +18,16 @@ interface Props {
 
 /** The post room: what a file may weigh, and what it weighs now. */
 export function ShareRoom({ share, looking, season, folder, onEngine }: Props) {
-  const { parcels, jobs, desk, does } = share;
+  const { parcels, jobs, desk, does, pack } = share;
+  if (pack.packing) {
+    const { packing } = pack;
+    return (
+      <PackPage
+        {...{ pack, packing, season, folder }}
+        onOneByOne={(root) => void does.oneByOne(root)}
+      />
+    );
+  }
   const now = phase(parcels, jobs);
   const title = headline(parcels, jobs, desk.aim);
   const air = season === 'winter' ? 'the snow' : 'the breeze';
@@ -35,10 +45,15 @@ export function ShareRoom({ share, looking, season, folder, onEngine }: Props) {
       action={<Buttons share={share} />}
     >
       {now === 'empty' && (
-        <div className="zone">
-          <b>Drop files here</b>
-          or press Ctrl V to paste
-        </div>
+        <>
+          <div className="zone">
+            <b>Drop files here</b>
+            or press Ctrl V to paste
+          </div>
+          <button type="button" className="link more" onClick={() => void does.chooseAssignment()}>
+            Pack an assignment
+          </button>
+        </>
       )}
       {now === 'ready' && (
         <>

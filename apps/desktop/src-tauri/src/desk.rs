@@ -11,6 +11,7 @@ use quintray_core::engines::Engines;
 use quintray_core::fit::Fit;
 use quintray_core::office::to_pdf::OfficePdf;
 use quintray_core::office::to_word::ToWord;
+use quintray_core::pack::{Pack, fill};
 use quintray_core::pages::{Arrange, Leaf, Parts, Split};
 use quintray_core::pdf_pictures::PagePictures;
 use quintray_core::picture_pdf::Album;
@@ -241,6 +242,18 @@ fn task(wish: PaperWish, folder: PathBuf, languages: PathBuf) -> Option<Arc<dyn 
             or_smallest,
             folder,
         }),
+        Work::Pack {
+            name,
+            put_back,
+            most,
+        } => Arc::new(Pack {
+            root: input,
+            // The name was made by `Named::by`, but it comes from the page.
+            name: fill(&name.replace(['{', '}'], ""), &|_| None).ok()?,
+            put_back,
+            most,
+            folder,
+        }),
         Work::Read {
             languages: codes,
             pdf,
@@ -319,6 +332,14 @@ mod tests {
                     or_smallest: false,
                 },
                 "Fit",
+            ),
+            (
+                Work::Pack {
+                    name: "Lab3".into(),
+                    put_back: ["bin".into()].into(),
+                    most: None,
+                },
+                "Pack",
             ),
         ];
         for (work, name) in works {

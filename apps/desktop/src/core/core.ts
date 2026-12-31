@@ -1,6 +1,7 @@
 import type {
   Drag,
   Engines,
+  FolderFor,
   Format,
   FoundFile,
   Glance,
@@ -8,7 +9,10 @@ import type {
   Kind,
   Language,
   Limit,
+  Named,
   OfficeFound,
+  PackSeen,
+  PackWords,
   PaperWish,
   PastJob,
   Room,
@@ -50,8 +54,14 @@ export interface Core {
   cancelAll(): void;
   /** Opens the folder and marks the file. The file itself is never opened. */
   show(path: string): void;
+  /** Which of these are folders. */
+  folders(paths: string[]): Promise<string[]>;
+  /** What an assignment would contain, and what stays at home. */
+  packList(root: string, putBack: string[]): Promise<PackSeen>;
+  /** The name of an assignment, or what is still missing in it. */
+  packName(pattern: string, words: PackWords): Promise<Named>;
   /** Windows' own dialog. `null` when it was closed without a choice. */
-  chooseFolder(): Promise<string | null>;
+  chooseFolder(what: FolderFor): Promise<string | null>;
   save(settings: Settings): Promise<void>;
   /** Starts every engine once to see whether it is there. */
   engines(): Promise<Engines>;

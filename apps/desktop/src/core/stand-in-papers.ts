@@ -53,6 +53,15 @@ export function pretended({ paths, work }: PaperWish): JobState {
         bytes,
       };
     }
+    case 'pack':
+      return {
+        ...done(
+          `${first.slice(0, first.lastIndexOf('\\'))}\\${work.name}.zip`,
+          'Checked. 14 files, 2.1 MB. Unpacked once, and every file is the same as yours.',
+          ['4 things were left out.'],
+        ),
+        bytes: 2_100_000,
+      };
     case 'to-pdf':
       return done(`${stem}.pdf`, '2 pages, as many as in Office. 412 of 412 words found in it.');
   }

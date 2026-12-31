@@ -3,6 +3,7 @@
 //! Commands with `(async)` run beside the window's own thread, because a slow drive or an open
 //! dialog must not stop the window.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
@@ -15,6 +16,7 @@ use quintray_core::arrivals;
 use quintray_core::formats::{Format, Kind};
 use quintray_core::languages;
 use quintray_core::limits;
+use quintray_core::pack_list;
 use quintray_core::pdf::{self, Depth};
 use quintray_core::pdf_pictures;
 use quintray_core::process::Cancel;
@@ -25,8 +27,8 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 use crate::desk::Desk;
 use crate::settings::{self, Settings};
 use crate::wire::{
-    Drag, Engines, FoundFile, Glance, JobNews, Language, Limit, OfficeFound, PaperWish, PastJob,
-    Room, Start, Wish, text,
+    Drag, Engines, FolderFor, FoundFile, Glance, JobNews, Language, Limit, Named, OfficeFound,
+    PackSeen, PackWords, PaperWish, PastJob, Room, Start, Wish, text,
 };
 
 /// How many jobs the page shows from the history.
@@ -106,9 +108,13 @@ pub fn choose_files(desk: State<Desk>, window: WebviewWindow, room: Room) -> Vec
 }
 
 #[tauri::command(async)]
-pub fn choose_folder(desk: State<Desk>, window: WebviewWindow) -> Option<String> {
+pub fn choose_folder(desk: State<Desk>, window: WebviewWindow, what: FolderFor) -> Option<String> {
     let _only_one = desk.dialog.try_lock().ok()?;
-    let chosen = dialog(&window, "Choose where new files go").blocking_pick_folder();
+    let title = match what {
+        FolderFor::Save => "Choose where new files go",
+        FolderFor::Pack => "Choose the folder with your assignment",
+    };
+    let chosen = dialog(&window, title).blocking_pick_folder();
     Some(text(&path_of(chosen?)?))
 }
 
@@ -190,6 +196,24 @@ pub fn copy_text(text: String) -> bool {
         let _ = done.send(result.is_ok());
     });
     copied.recv_timeout(PATIENCE).unwrap_or(false)
+}
+
+/// Which of these are folders. In the post room, a folder is an assignment.
+#[tauri::command(async)]
+pub fn folders(paths: Vec<PathBuf>) -> Vec<String> {
+    let folders = paths.iter().filter(|path| path.is_dir());
+    folders.map(|path| text(path)).collect()
+}
+
+/// What an assignment would contain, and what stays at home. Everything is only read.
+#[tauri::command(async)]
+pub fn pack_list(root: PathBuf, put_back: BTreeSet<PathBuf>) -> PackSeen {
+    pack_list::list(&root, &put_back, &Cancel::default()).into()
+}
+
+#[tauri::command]
+pub fn pack_name(pattern: String, words: PackWords) -> Named {
+    Named::by(&pattern, &words)
 }
 
 /// What files may be at most, for each place they can go to.

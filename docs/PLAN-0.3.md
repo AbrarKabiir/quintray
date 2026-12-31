@@ -97,7 +97,7 @@ As before: a failing test first, all checks at the end, one commit for each step
 Four sizes, both seasons, by keyboard, without motion. I look at every picture.
 
 - [x] **11. Make it fit.** Pick, choose a limit, at work, ready, cannot get that small. `npm test -- share`
-- [ ] **12. Pack an assignment.** The name, the list of files, what is left out and why, ready. `npm test -- pack`
+- [x] **12. Pack an assignment.** The name, the list of files, what is left out and why, ready. `npm test -- pack`
 - [ ] **13. Edit the limits and the name pattern** in the settings. `npm test -- limits`
 - [ ] **14. The post room at work.** Parcel, needle, tick, paper plane. At most 100 draw calls and 100,000 triangles. `npm test -- scene`
 

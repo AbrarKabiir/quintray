@@ -12,7 +12,7 @@ export interface Parcel {
 }
 
 /** What somebody can ask for from outside of the room. */
-export type SendWish = 'fit' | 'clean';
+export type SendWish = 'fit' | 'clean' | 'pack';
 
 /** Everything that decides what will happen. */
 export interface Desk {

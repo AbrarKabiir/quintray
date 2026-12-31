@@ -209,7 +209,7 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
   };
 
   const saveElsewhere = async () => {
-    const chosen = await core.chooseFolder();
+    const chosen = await core.chooseFolder('save');
     if (!chosen) return;
     onFolder(chosen);
     const { jobs, fresh } = again(

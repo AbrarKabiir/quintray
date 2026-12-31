@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { leftOut } from '../bring/route';
 import type { Look } from '../bring/useLook';
-import type { Core, FoundFile, Limit } from '../core/core';
+import type { Core, FoundFile, Limit, Settings } from '../core/core';
 import { again, hear, works } from '../jobs';
 import { type Aim, ANY, inWords, read, same } from './aim';
 import {
@@ -17,6 +17,7 @@ import {
   smallestOf,
   wishes,
 } from './share';
+import { usePack } from './usePack';
 
 interface State {
   parcels: readonly Parcel[];
@@ -40,12 +41,15 @@ interface Props {
   core: Core;
   look: Look;
   folder: string | null;
+  assignment: Settings['assignment'];
+  onAssignment: (assignment: Settings['assignment']) => void;
   onOpen: () => void;
   onFolder: (folder: string) => void;
 }
 
 /** Holds what the person wants to send while the window is open, whichever room is shown. */
-export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
+export function useShare({ core, look, folder, assignment, ...on }: Props) {
+  const { onAssignment, onOpen, onFolder } = on;
   const [state, setState] = useState(NOTHING);
   const [limits, setLimits] = useState<readonly Limit[]>([]);
   /** What stands in the field while somebody writes in it, or while it makes no sense. */
@@ -68,8 +72,10 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
     else if (news) setSaid(news);
   }, []);
 
+  const pack = usePack({ core, limits, folder, assignment, onAssignment, onOpen, onFolder });
+  const packs = pack.packing !== null;
   // They can be edited in the settings, so they are asked for whenever something new comes in.
-  const isEmpty = state.parcels.length === 0;
+  const isEmpty = state.parcels.length === 0 && !packs;
   useEffect(() => {
     if (!isEmpty) void core.limits().then(setLimits);
   }, [core, isEmpty]);
@@ -106,9 +112,11 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
     [core, change],
   );
 
+  const closePack = pack.leave;
   const take = useCallback(
     (found: FoundFile[]) => {
       onOpen();
+      closePack();
       const { parcels, jobs } = now.current;
       // What has ended goes into the history. New files start a new desk, with the same limit.
       const ended = phase(parcels, jobs) === 'done';
@@ -119,7 +127,7 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
         note: leftOut(next.refused, 'share'),
       });
     },
-    [change, onOpen],
+    [change, onOpen, closePack],
   );
 
   const desk: Desk = { parcels: state.parcels, aim, place, clean: state.clean };
@@ -162,6 +170,8 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
   const does = {
     want: (wanted: SendWish) => {
       onOpen();
+      if (wanted === 'pack') return void does.chooseAssignment();
+      closePack();
       if (wanted === 'clean') setAim(ANY);
       const { parcels, jobs } = now.current;
       if (phase(parcels, jobs) === 'done') change({ jobs: [] });
@@ -174,6 +184,12 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
         .then((found) => {
           if (found.length > 0) take(found);
         }),
+    chooseAssignment: async () => {
+      const folder = await core.chooseFolder('pack');
+      if (folder) pack.open(folder);
+    },
+    /** A folder that is no assignment, but has files to send. */
+    oneByOne: async (root: string) => take(await look([root])),
     /** A place, or a limit of one's own. */
     aim: setAim,
     /** The field. It counts as soon as it makes sense, and keeps what makes none. */
@@ -196,7 +212,7 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
     tryAgain: (key: number) => retry((job) => job.key === key),
     smallest: (key: number) => retry((job) => job.key === key, smallestOf),
     saveElsewhere: async () => {
-      const chosen = await core.chooseFolder();
+      const chosen = await core.chooseFolder('save');
       if (!chosen) return;
       onFolder(chosen);
       const isFull = ({ state }: ParcelJob) =>
@@ -224,7 +240,9 @@ export function useShare({ core, look, folder, onOpen, onFolder }: Props) {
     /** What is wrong with it, or nothing. */
     wrong: typeof wrong === 'string' ? wrong : '',
     tell: useCallback((note: string) => change({ note }), [change]),
-    busy: phase(state.parcels, state.jobs) === 'busy',
+    pack,
+    folder: pack.open,
+    busy: pack.busy || phase(state.parcels, state.jobs) === 'busy',
   };
 }
 

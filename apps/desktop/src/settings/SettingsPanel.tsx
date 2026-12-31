@@ -25,7 +25,7 @@ export function SettingsPanel({ core, choices, onSeason, onEngine, back, onBack 
   const [folder, setFolder] = useState(settings.folder);
 
   const chooseFolder = async () => {
-    const chosen = await core.chooseFolder();
+    const chosen = await core.chooseFolder('save');
     if (!chosen) return;
     setFolder(chosen);
     change({ folder: chosen });

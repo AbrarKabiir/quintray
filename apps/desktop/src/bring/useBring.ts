@@ -11,6 +11,8 @@ interface Host {
   /** Files that belong here. The room opens. */
   take: (found: FoundFile[]) => void;
   tell: (words: string) => void;
+  /** One folder, when this room does something with it as a whole. */
+  folder?: (path: string) => void;
 }
 
 /** Files can be dropped or pasted in every room, and find their own. True while some are held over. */
@@ -24,7 +26,10 @@ export function useBring(core: Core, look: Look, room: Room, rooms: Record<Room,
 
   useEffect(() => {
     const bring = async (paths: string[]) => {
-      const { room } = now.current;
+      const { room, rooms } = now.current;
+      const whole = rooms[room].folder;
+      const [folder] = whole && paths.length === 1 ? await core.folders(paths) : [];
+      if (whole && folder) return whole(folder);
       const found = await look(paths);
       if (found.length > 0) now.current.rooms[roomFor(found, room)].take(found);
     };

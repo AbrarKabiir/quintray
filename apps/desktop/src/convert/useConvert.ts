@@ -134,7 +134,7 @@ export function useConvert(
     [begin, smallest, folder],
   );
   const saveElsewhere = useCallback(async () => {
-    const chosen = await core.chooseFolder();
+    const chosen = await core.chooseFolder('save');
     if (!chosen) return;
     onFolder(chosen);
     void begin(elsewhere(now.current, smallest), chosen);

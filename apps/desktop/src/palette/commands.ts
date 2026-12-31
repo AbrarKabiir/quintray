@@ -106,6 +106,7 @@ const send = (wanted: SendWish, name: string, also: string): Command => ({
 
 const SHARE = [
   send('fit', 'Make a file fit a limit', 'smaller size mb portal email whatsapp teams send small'),
+  send('pack', 'Pack an assignment', 'zip homework lab submit hand in folder'),
   send(
     'clean',
     'Take the place out of photos and videos',

@@ -52,6 +52,7 @@ describe('the Ctrl K box', () => {
   it('knows what a file needs before it is sent', () => {
     expect(found('fit')).toEqual(['Make a file fit a limit']);
     expect(found('whatsapp')).toEqual(['Make a file fit a limit']);
+    expect(found('zip')).toEqual(['Pack an assignment']);
     expect(found('gps')).toEqual(['Take the place out of photos and videos']);
     const [first] = search(commands('winter', false), 'location');
     expect(first?.does).toEqual({ is: 'share', wanted: 'clean' });

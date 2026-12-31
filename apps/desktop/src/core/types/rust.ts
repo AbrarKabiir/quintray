@@ -7,6 +7,23 @@ export type Format = "jpg" | "png" | "webp" | "avif" | "tiff" | "bmp" | "heic" |
 export type Season = "winter" | "summer";
 
 /**
+ * How an assignment is named. It stays on this PC, like everything here.
+ */
+export type Assignment = { 
+/**
+ * Words in {} are filled in.
+ */
+pattern: string, 
+/**
+ * Of the person, at the university.
+ */
+id: string, name: string, 
+/**
+ * The one from the last time.
+ */
+course: string, };
+
+/**
  * A value that is missing in the file, because it is new, gets its default.
  */
 export type Settings = { season: Season, 
@@ -30,7 +47,7 @@ welcomed: boolean,
  * Word, Excel and PowerPoint may be used, although they connect to Microsoft by themselves.
  * `null` until somebody has answered.
  */
-microsoft: boolean | null, };
+microsoft: boolean | null, assignment: Assignment, };
 
 export type Start = { settings: Settings, 
 /**
@@ -60,6 +77,47 @@ trouble: Trouble | null, };
  * A room that takes files.
  */
 export type Room = "convert" | "documents" | "share";
+
+/**
+ * For what a folder is chosen.
+ */
+export type FolderFor = "save" | "pack";
+
+/**
+ * A file, or a whole folder that stays at home.
+ */
+export type LeftOut = { path: string, 
+/**
+ * 1 for a file.
+ */
+files: number, bytes: number, why: string, 
+/**
+ * The person can put it back. Something that leads elsewhere never comes along.
+ */
+mayReturn: boolean, };
+
+/**
+ * What an assignment would contain.
+ */
+export type PackSeen = { "is": "seen", 
+/**
+ * So many files come along, with so many bytes.
+ */
+count: number, bytes: number, 
+/**
+ * The first ones of them, inside the folder.
+ */
+files: Array<string>, leftOut: Array<LeftOut>, } | { "is": "refused", reason: string, };
+
+/**
+ * What the name of an assignment is made of.
+ */
+export type PackWords = { id: string, course: string, task: string, name: string, date: string, };
+
+/**
+ * The name of an assignment, or what is still missing.
+ */
+export type Named = { name: string | null, problem: string | null, };
 
 /**
  * What a glance into a PDF tells.
@@ -111,7 +169,19 @@ limit: Limit | null, clean: boolean,
 /**
  * Save the smallest one when nothing fits.
  */
-orSmallest: boolean, } | { "does": "to-word", microsoft: boolean, } | { "does": "read", languages: Array<string>, 
+orSmallest: boolean, } | { "does": "pack", 
+/**
+ * Without ".zip".
+ */
+name: string, 
+/**
+ * Inside the folder.
+ */
+putBack: string[], 
+/**
+ * The ZIP may have so many bytes.
+ */
+most: number | null, } | { "does": "to-word", microsoft: boolean, } | { "does": "read", languages: Array<string>, 
 /**
  * A PDF that looks like the scan, and not only the text.
  */
