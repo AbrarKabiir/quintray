@@ -125,8 +125,15 @@ pub struct Part {
 
 /// The sentence around the words. Where they stand close together, if they are there often.
 pub fn snippet(text: &str, question: &Question) -> Vec<Part> {
+    cut_out(text, question).0
+}
+
+/// The same, and where the first of the words in it stands, in bytes.
+pub(super) fn cut_out(text: &str, question: &Question) -> (Vec<Part>, usize) {
     let marks = question.marks(text);
     let window = best_window(text, &marks);
+    let first = marks.iter().find(|mark| mark.start >= window.start);
+    let first = first.map_or(window.start, |mark| mark.start);
     let mut parts = Vec::new();
     if !text[..window.start].trim().is_empty() {
         parts.push(Part {
@@ -147,7 +154,7 @@ pub fn snippet(text: &str, question: &Question) -> Vec<Part> {
     if !text[window.end..].trim().is_empty() {
         push(&mut parts, "…", false);
     }
-    parts
+    (parts, first)
 }
 
 /// Adds text with every gap as one space. Parts of the same kind become one.

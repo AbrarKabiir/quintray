@@ -738,3 +738,13 @@ A thousand test files are made while the test runs. They look mixed, but every r
 - `fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str`: the result lives as long as the texts in the list, and not as long as the dice. Without `'a` the compiler would tie it to the dice, and I could not roll again while I hold a word.
 - `(condition).then_some(value)` makes `Some(value)` or `None`. It is an `if` that gives an `Option`.
 - Each file holds one word that is nowhere else. So a test can ask "do you find it, and on the right page?" for all files at once, without anybody writing down a thousand answers.
+
+## 3. Two programs, one type
+
+Quintray and its small helper program talk in lines of JSON. Both are built from the same `enum Reply`, so neither can say something that the other does not know. `#[derive(Serialize, Deserialize)]` writes the code for both directions.
+
+- Likely question: "Why a second program and not a thread?" A crash in a thread that runs C++ takes the whole program with it. A second program can crash, hang or eat its memory, and Windows takes only that one away.
+- `File::open(path).map_err(unreadable)?` is the usual way from an error of the standard library to one of mine. The `?` leaves the function at once, so the rest reads as if nothing could go wrong.
+- `&mut dyn FnMut(Piece)` is a closure that is lent to somebody who may call it often. `FnMut` means that it may change what it has caught, here a list. The reader does not know whether the pieces go into a pipe or into a test.
+- `impl Drop for Sha256` gives the number back to Windows when the value goes out of scope, also when an error ends the function early. Nobody can forget it.
+- `String::from_utf8(bytes)` checks every byte and gives the same memory back as a `String`. If it fails, the error holds the bytes, and `into_bytes()` returns them. Nothing is copied.

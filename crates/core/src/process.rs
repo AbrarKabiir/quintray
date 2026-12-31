@@ -79,6 +79,7 @@ pub struct Run {
     input: Option<PathBuf>,
     save_to: Option<PathBuf>,
     patience: Duration,
+    longest_silence: Option<Duration>,
     most_memory: Option<usize>,
     ends_itself: bool,
 }
@@ -92,6 +93,7 @@ impl Run {
             input: None,
             save_to: None,
             patience: Duration::from_secs(60),
+            longest_silence: None,
             most_memory: None,
             ends_itself: false,
         }
@@ -140,6 +142,14 @@ impl Run {
         self
     }
 
+    /// How long the engine may say nothing, however hard it works. For one that tells every small
+    /// step: a file from a stranger can keep it busy for ever.
+    #[must_use]
+    pub fn longest_silence(mut self, longest: Duration) -> Self {
+        self.longest_silence = Some(longest);
+        self
+    }
+
     /// How many bytes the engine may use. A file from a stranger can be made to ask for all of them.
     #[must_use]
     pub fn most_memory(mut self, bytes: usize) -> Self {
@@ -183,9 +193,15 @@ impl Run {
         let heard = listen(&mut engine.0);
         let mut log = Vec::new();
         let mut pulse = Pulse::new(self.patience);
+        let mut silent = Duration::ZERO;
+        let mut last_tick = Instant::now();
         let exit = loop {
             match heard.recv_timeout(TICK) {
-                Ok(Heard::Output(bytes)) => on_output(&bytes),
+                Ok(Heard::Output(bytes)) => {
+                    on_output(&bytes);
+                    silent = Duration::ZERO;
+                    last_tick = Instant::now();
+                }
                 Ok(Heard::Log(bytes)) => {
                     let room = LOG_LIMIT.saturating_sub(log.len());
                     log.extend_from_slice(bytes.get(..room).unwrap_or(&bytes));
@@ -198,7 +214,11 @@ impl Run {
                     thread::sleep(TICK);
                 }
             }
-            if pulse.has_stopped(&engine.0)? {
+            // As below, the hours that the PC sleeps do not count.
+            silent += last_tick.elapsed().min(TICK * 4);
+            last_tick = Instant::now();
+            let too_silent = self.longest_silence.is_some_and(|longest| silent > longest);
+            if too_silent || pulse.has_stopped(&engine.0)? {
                 return Err(RunError::Stuck);
             }
             if cancel.is_cancelled() {

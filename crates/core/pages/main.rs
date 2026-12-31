@@ -2,21 +2,25 @@
 //!
 //! PDFium is a large library in C++, and a PDF can come from anywhere. If one makes it crash, only
 //! this small program ends, and Quintray says that the file is damaged (ADR 14). It reads a file and
-//! answers with one line of JSON for each thing it found, see `quintray_core::pdf::Line`.
+//! answers with one line of JSON for each thing it found, see `quintray_core::pdf::Line`. For the search
+//! it reads other files too, see `quintray_core::find::read`.
 
 use std::ffi::OsString;
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, error};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use pdfium_render::prelude::*;
+use quintray_core::find::index::Piece;
+use quintray_core::find::read::{self, Order, Reply, Skip};
 use quintray_core::pdf::{
     About, Drawn, Line, NO_LIBRARY, Page, compared_at, library_version, sketch_of,
 };
+use serde::Serialize;
 
 type Any<T> = Result<T, Box<dyn error::Error>>;
 
@@ -64,11 +68,35 @@ fn run(pdfium: &Pdfium, args: &[OsString]) -> Any<()> {
             };
             draw(pdfium, &order, &args[7])
         }
+        // `read`: the files stand in the standard input, one in each line.
+        ["read"] => read(pdfium),
         _ => Err("unknown order".into()),
     }
 }
 
-fn say(line: &Line) -> Any<()> {
+/// Reads files for the search, one after the other.
+fn read(pdfium: &Pdfium) -> Any<()> {
+    for line in io::stdin().lines() {
+        let order: Order = serde_json::from_str(&line?)?;
+        let pages = |path: &Path, on_piece: &mut dyn FnMut(Piece)| words(pdfium, path, on_piece);
+        let mut lost = None;
+        let end = read::answer(&order, &pages, &mut |piece| {
+            lost = lost.take().or(say(&Reply::Piece(piece)).err());
+        });
+        // Nobody listens any more.
+        if let Some(error) = lost {
+            return Err(error);
+        }
+        say(&Reply::End(end))?;
+    }
+    Ok(())
+}
+
+fn words(_: &Pdfium, _: &Path, _: &mut dyn FnMut(Piece)) -> Result<Vec<u32>, Skip> {
+    Err(Skip::OtherKind)
+}
+
+fn say(line: &impl Serialize) -> Any<()> {
     let mut out = io::stdout().lock();
     serde_json::to_writer(&mut out, line)?;
     out.write_all(b"\n")?;

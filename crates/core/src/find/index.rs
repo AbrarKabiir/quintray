@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
 
-use super::ask::{Part, Question, Term, snippet};
+use super::ask::{Part, Question, Term, cut_out};
 use super::words::words;
 
 /// The file in the data folder.
@@ -24,7 +25,7 @@ const OTHERS: usize = 20;
 type Sql<T> = rusqlite::Result<T>;
 
 /// Where a piece of text stands in its file.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Place {
     /// The file itself has this name.
     Name,
@@ -34,6 +35,7 @@ pub enum Place {
     Slide(u32),
     /// What the speaker wants to say about a slide.
     Notes(u32),
+    /// In the index, where a piece begins. In a result, where the words stand.
     Line(u32),
     /// Below this heading.
     Heading(String),
@@ -78,7 +80,7 @@ impl Place {
 }
 
 /// A stretch of text that is shown as one: a page, a slide, some lines.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Piece {
     pub place: Place,
     pub text: String,
@@ -364,10 +366,13 @@ fn piece(db: &Connection, id: i64, question: &Question) -> Sql<Option<(i64, Stri
     )?
     .query_row([id], |row| {
         let text: String = row.get(5)?;
-        let other = Other {
-            place: Place::join(row.get(2)?, row.get(3)?, row.get(4)?),
-            snippet: snippet(&text, question),
-        };
+        let (snippet, at) = cut_out(&text, question);
+        let mut place = Place::join(row.get(2)?, row.get(3)?, row.get(4)?);
+        if let Place::Line(line) = &mut place {
+            let before = text[..at].bytes().filter(|byte| *byte == b'\n').count();
+            *line = line.saturating_add(u32::try_from(before).unwrap_or(u32::MAX));
+        }
+        let other = Other { place, snippet };
         Ok((row.get(0)?, row.get(1)?, other))
     })
     .optional()

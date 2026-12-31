@@ -9,6 +9,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT};
+use windows::Win32::Security::Cryptography::{
+    BCRYPT_HASH_HANDLE, BCRYPT_SHA256_ALG_HANDLE, BCryptCreateHash, BCryptDestroyHash,
+    BCryptFinishHash, BCryptHashData,
+};
 use windows::Win32::Storage::FileSystem::{
     FileTimeToLocalFileTime, GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW,
     MOVEFILE_WRITE_THROUGH, MoveFileExW, VS_FIXEDFILEINFO, VerQueryValueW,
@@ -429,6 +433,43 @@ pub fn physical_cores() -> Option<usize> {
         cores += 1;
     }
     (cores > 0).then_some(cores)
+}
+
+/// Adds bytes up to one number of 256 bits. Windows does it with the help of the processor.
+pub struct Sha256(BCRYPT_HASH_HANDLE);
+
+impl Sha256 {
+    pub fn new() -> io::Result<Self> {
+        let mut hash = BCRYPT_HASH_HANDLE::default();
+        // SAFETY: the first handle always exists, and `hash` outlives the call.
+        unsafe { BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &raw mut hash, None, None, 0) }
+            .ok()
+            .map_err(as_io)?;
+        Ok(Sha256(hash))
+    }
+
+    pub fn add(&mut self, bytes: &[u8]) -> io::Result<()> {
+        // SAFETY: the handle lives as long as `self`.
+        unsafe { BCryptHashData(self.0, bytes, 0) }
+            .ok()
+            .map_err(as_io)
+    }
+
+    pub fn finish(self) -> io::Result<[u8; 32]> {
+        let mut number = [0; 32];
+        // SAFETY: the same, and the place has the size of the answer.
+        unsafe { BCryptFinishHash(self.0, &mut number, 0) }
+            .ok()
+            .map_err(as_io)?;
+        Ok(number)
+    }
+}
+
+impl Drop for Sha256 {
+    fn drop(&mut self) {
+        // SAFETY: nobody else has this handle.
+        let _ = unsafe { BCryptDestroyHash(self.0) };
+    }
 }
 
 /// Windows refuses paths over 260 characters unless they start with `\\?\`.

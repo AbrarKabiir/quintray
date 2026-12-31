@@ -28,6 +28,8 @@ path = "office/main.rs"
 test = false
 
 [dependencies]
+chardetng = "1.0.0"
+encoding_rs = "0.8.44"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "pnm", "tiff", "webp"] }
 # Without `thread_safe` it crashes at the first page (ADR 14).
 pdfium-render = { version = "0.9.8", default-features = false, features = ["image_latest", "pdfium_latest", "thread_safe"] }
@@ -46,6 +48,7 @@ version = "0.62"
 features = [
     "Win32_Foundation",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Diagnostics_ToolHelp",
