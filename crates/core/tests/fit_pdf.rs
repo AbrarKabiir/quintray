@@ -16,11 +16,12 @@ use quintray_core::limits::Limit;
 fn wish(work: &Workplace, input: &Path, bytes: Option<u64>) -> Fit {
     Fit {
         input: input.to_owned(),
-        limit: Limit {
+        limit: Some(Limit {
             name: "Test".to_owned(),
             bytes,
             width: None,
-        },
+        }),
+        clean: false,
         or_smallest: false,
         folder: work.folder().to_owned(),
     }
@@ -195,11 +196,11 @@ fn some_pdfs_are_left_alone() {
     assert!(matches!(problem, Problem::FitsAlready), "{problem:?}");
     // A width says nothing about a PDF.
     let only_width = Fit {
-        limit: Limit {
+        limit: Some(Limit {
             name: "Wide".into(),
             bytes: None,
             width: Some(1080),
-        },
+        }),
         ..wish(&work, &fixture("notes.pdf"), None)
     };
     assert!(matches!(

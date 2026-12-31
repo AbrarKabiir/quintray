@@ -1,5 +1,6 @@
 //! The adapter for FFmpeg: videos and sounds.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
@@ -188,6 +189,60 @@ pub(crate) fn probe(
         }
     }
     Ok(media)
+}
+
+/// What every program writes into a video. It says nothing about the person.
+const HARMLESS: [&str; 8] = [
+    "major_brand",
+    "minor_version",
+    "compatible_brands",
+    "handler_name",
+    "vendor_id",
+    "encoder",
+    "language",
+    "duration",
+];
+
+#[derive(Deserialize)]
+struct TagOutput {
+    #[serde(default)]
+    streams: Vec<Tagged>,
+    #[serde(default)]
+    chapters: Vec<Tagged>,
+    #[serde(default)]
+    format: Tagged,
+}
+
+#[derive(Deserialize, Default)]
+struct Tagged {
+    #[serde(default)]
+    tags: BTreeMap<String, String>,
+}
+
+/// The names of all notes in a video, such as "location" and "creation_time".
+pub(crate) fn tags(
+    engines: &Engines,
+    path: &Path,
+    format: Format,
+    cancel: &Cancel,
+) -> Result<Vec<String>, Problem> {
+    let said = engines
+        .run(Engine::Ffprobe)
+        .args(["-v", "error", "-of", "json"])
+        .args(["-show_entries", "format_tags:stream_tags:chapter_tags"])
+        .args(open(format))
+        .input(path)
+        .read(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::Ffprobe))?;
+    let found: TagOutput =
+        serde_json::from_slice(&said.stdout).map_err(|e| Problem::Damaged(e.to_string()))?;
+    let all = found.streams.into_iter().chain(found.chapters);
+    let names = all
+        .chain([found.format])
+        .flat_map(|part| part.tags.into_keys());
+    Ok(names
+        .filter(|name| !HARMLESS.contains(&name.to_lowercase().as_str()))
+        .collect())
 }
 
 /// The file comes in as an open handle. The engine may not open anything that the file points to.
@@ -400,6 +455,17 @@ fn arguments(
     {
         // OGG keeps the title and artist with the sound, all others with the file.
         add(&["-map_metadata:g", &format!("0:s:{}", sound.index)]);
+    }
+    if plan.clean {
+        // Without "bitexact", FFmpeg writes its own name into the file.
+        add(&[
+            "-map_metadata",
+            "-1",
+            "-map_chapters",
+            "-1",
+            "-fflags",
+            "+bitexact",
+        ]);
     }
     for (i, part) in plan.parts.iter().enumerate() {
         let Some(stream) = media.streams.iter().find(|s| s.index == part.stream) else {

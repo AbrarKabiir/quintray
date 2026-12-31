@@ -93,6 +93,26 @@ pub(crate) fn look_at_new(
     })
 }
 
+/// Everything that is written into a picture goes, but the colour profile stays.
+pub(crate) const ONLY_PROFILE: [&str; 2] = ["+profile", "!icc,*"];
+
+/// All that ImageMagick finds in the notes of a picture, one in each line.
+pub(crate) fn notes(
+    engines: &Engines,
+    path: &Path,
+    format: Format,
+    cancel: &Cancel,
+) -> Result<String, Problem> {
+    let work = own_folder(engines)?;
+    let said = page_run(engines, &work)
+        .args([&format!("{}:-[0]", coder(format)), "-ping"])
+        .args(["-format", "%[EXIF:*]", "info:"])
+        .input(path)
+        .read(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))?;
+    Ok(String::from_utf8_lossy(&said.stdout).into_owned())
+}
+
 /// Writes the picture to a new file. `settings` come last, so they win against the usual ones.
 pub(crate) fn write(
     engines: &Engines,

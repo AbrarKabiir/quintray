@@ -138,7 +138,7 @@ struct Made {
 
 pub(crate) fn make(job: &mut Job) -> Result<Done, Problem> {
     let before = fs::metadata(job.input()).map_err(Problem::Input)?.len();
-    let Some(most) = job.limit().bytes else {
+    let Some(most) = job.most() else {
         return Err(Problem::Unsupported(
             "This limit is a width, and a PDF has none. Choose a limit with a size.",
         ));

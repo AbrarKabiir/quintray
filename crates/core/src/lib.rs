@@ -1,6 +1,7 @@
 //! The part of Quintray that does the work. It knows nothing about windows, buttons or Tauri.
 
 pub mod arrivals;
+mod clean;
 pub mod convert;
 pub mod documents;
 pub mod engines;
@@ -31,6 +32,7 @@ pub mod scan;
 mod scan_pdf;
 pub mod session;
 pub mod shrink;
+mod strip;
 mod sys;
 
 /// The version shown in Settings and printed by `quintray --version`.

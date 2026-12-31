@@ -610,3 +610,13 @@ The bits for each second come from a division: the limit in bits, through the le
 - Likely question: "What can a Rust `enum` do that one in C or Java cannot?" Each variant can carry its own data. `FitsAlready` has none, `CannotFit` has a number, `Damaged` has a text. Whoever wants the number has to look at the variant first, so nobody can read it from the wrong one.
 - `let Problem::CannotFit { smallest } = problem else { panic!(..) };` takes the number out, or stops. The part behind `else` has to leave the function.
 - Adding a variant broke every `match` that lists them all, and the compiler named each place. That is why `next()` has no `_ =>` at its end.
+
+## 7. Reading bytes that a stranger wrote
+
+A photo says "the next part is 60,000 bytes long". Maybe the file ends after 10. In C this is how programs get broken into. Here `bytes.get(at..at + long)?` gives `None` when the range is not there, and `?` leaves the function. No line of `strip.rs` can read outside the file, whatever the file claims.
+
+- Likely question: "What does `?` do on an `Option`?" On `None` it returns `None` from the whole function at once. On `Some(x)` it gives you `x`. With a `Result` it does the same for `Err`.
+- `bytes[a..b]` panics when the range is wrong, `bytes.get(a..b)` does not. For data from outside, take the second one.
+- `checked_add` gives `None` when the number would get too large to store. A length of 4,294,967,295 plus 12 is a trap that some files set on purpose.
+- `proptest` feeds the function with thousands of random and damaged files. It does not check that the result is right, only that the function always comes back.
+- `u32::from_be_bytes` and `from_le_bytes`: a PNG writes the large end of a number first, a WebP the small one.

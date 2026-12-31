@@ -128,6 +128,8 @@ pub struct Plan {
     pub notes: Vec<String>,
     /// Set when the new file has to fit under a limit.
     pub target: Option<Target>,
+    /// Leave out all that is written about the film: place, time, camera, title.
+    pub clean: bool,
 }
 
 /// How large a picture may be, and how many bits a second gets.
@@ -252,6 +254,7 @@ fn plan(media: &Media, to: Format, smallest: bool) -> Result<Plan, Problem> {
         smallest: smallest && to.kind() == Kind::Video,
         notes,
         target: None,
+        clean: false,
     })
 }
 

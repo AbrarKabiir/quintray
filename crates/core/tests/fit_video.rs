@@ -16,11 +16,12 @@ use quintray_core::process::Cancel;
 fn wish(work: &Workplace, input: &Path, bytes: Option<u64>, width: Option<u32>) -> Fit {
     Fit {
         input: input.to_owned(),
-        limit: Limit {
+        limit: Some(Limit {
             name: "Test".to_owned(),
             bytes,
             width,
-        },
+        }),
+        clean: false,
         or_smallest: false,
         folder: work.folder().to_owned(),
     }

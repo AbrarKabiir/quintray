@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
+use crate::clean;
 use crate::convert::{Done, Problem, Stage};
 use crate::fit::Job;
 use crate::formats::Format::{self, Avif, Jpg, Png, Webp};
 use crate::look::{Allowed, Look};
 use crate::output::{check_space, size};
-use crate::pictures::{self, Colours};
+use crate::pictures::{self, Colours, ONLY_PROFILE};
 
 /// So many times it may guess a smaller width. Each guess comes much closer than the one before.
 const ROUNDS: u32 = 8;
@@ -54,7 +55,7 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
     let facts = pictures::probe(job.engines, job.input(), from, work.path(), job.cancel)?;
     let before = pictures::look(job.engines, job.input(), from, job.cancel)?;
     let full = before.width as u32;
-    let width = job.limit().width.map_or(full, |most| most.min(full));
+    let width = job.widest().map_or(full, |most| most.min(full));
     if width == full && job.has_room_for(before_bytes) {
         return Err(Problem::FitsAlready);
     }
@@ -72,7 +73,14 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
 
     check_space(&job.folder, made.bytes)?;
     let output = job.output(made.shape.to.extension())?;
-    fs::copy(&made.path, output.partial())?;
+    let bytes = fs::read(&made.path)?;
+    let to = made.shape.to;
+    let bytes = if job.wish.clean {
+        clean::tidy(bytes, to)
+    } else {
+        bytes
+    };
+    fs::write(output.partial(), &bytes)?;
     (job.on_stage)(Stage::Checking);
     let mut notes = Vec::new();
     if facts.pages > 1 {
@@ -80,7 +88,10 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
         notes.push(format!("Only the first of {pages} pictures is in it."));
     }
     let after = check(job, output.partial(), made.shape, &before, colours)?;
-    if before.photo_data && !after.photo_data {
+    if job.wish.clean {
+        clean::check(job, output.partial(), to, &after)?;
+        notes.push("No place, time or camera is in it.".into());
+    } else if before.photo_data && !after.photo_data {
         notes.push("The date, camera and place were left out to save room.".into());
     }
     notes.extend(job.note_if_above(made.bytes));
@@ -112,19 +123,14 @@ impl Maker<'_, '_> {
                     width,
                     quality: None,
                 })?;
-                if self
-                    .job
-                    .limit()
-                    .bytes
-                    .is_some_and(|most| made.bytes <= most)
-                {
+                if self.job.most().is_some_and(|most| made.bytes <= most) {
                     return Ok(made);
                 }
                 Jpg
             }
             _ => Jpg,
         };
-        if self.job.limit().bytes.is_none() {
+        if self.job.most().is_none() {
             return self.write(Shape {
                 to,
                 width,
@@ -204,7 +210,7 @@ impl Maker<'_, '_> {
 
     /// The next width to try, after this one needed so many bytes.
     fn narrower(&self, width: u32, bytes: u64, power: f64) -> u32 {
-        let most = self.job.limit().bytes.unwrap_or(bytes);
+        let most = self.job.most().unwrap_or(bytes);
         let share = (most as f64 / bytes as f64).powf(power).min(0.95);
         ((f64::from(width) * share) as u32).max(NARROWEST.min(width))
     }
@@ -222,11 +228,8 @@ impl Maker<'_, '_> {
 
     fn write(&mut self, shape: Shape) -> Result<Made, Problem> {
         let path = self.work.path().join(format!("try-{}", self.tries));
-        let notes = self
-            .job
-            .limit()
-            .bytes
-            .is_none_or(|most| most > NO_ROOM_FOR_NOTES);
+        let room = self.job.most().is_none_or(|most| most > NO_ROOM_FOR_NOTES);
+        let notes = room && !self.job.wish.clean;
         let settings = settings(shape, notes);
         pictures::write(
             self.job.engines,
@@ -255,8 +258,7 @@ fn qualities(to: Format) -> RangeInclusive<u8> {
 fn settings(shape: Shape, notes: bool) -> Vec<String> {
     let mut args = vec!["-resize".to_owned(), format!("{}x>", shape.width)];
     if !notes {
-        // Everything but the colour profile.
-        args.extend(["+profile".to_owned(), "!icc,*".to_owned()]);
+        args.extend(ONLY_PROFILE.map(str::to_owned));
     }
     if let Some(quality) = shape.quality {
         args.extend(["-quality".to_owned(), quality.to_string()]);

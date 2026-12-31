@@ -15,11 +15,12 @@ use quintray_core::output;
 fn wish(work: &Workplace, input: &Path, bytes: u64, or_smallest: bool) -> Fit {
     Fit {
         input: input.to_owned(),
-        limit: Limit {
+        limit: Some(Limit {
             name: "Test".to_owned(),
             bytes: Some(bytes),
             width: None,
-        },
+        }),
+        clean: false,
         or_smallest,
         folder: work.folder().to_owned(),
     }

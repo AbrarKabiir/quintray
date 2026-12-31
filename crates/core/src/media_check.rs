@@ -7,7 +7,7 @@ use crate::engines::Engine;
 use crate::formats::Format::{self, Gif};
 use crate::formats::{Recognised, recognise};
 use crate::look::{Allowed, Look};
-use crate::media::{Faults, number, open, picture_filter, probe, ratio};
+use crate::media::{Faults, number, open, picture_filter, probe, ratio, tags};
 use crate::media_plan::{How, Media, Part, Plan, Stream, StreamKind, Target};
 use crate::process::{RunError, Said};
 
@@ -71,6 +71,12 @@ pub(crate) fn verify(
         let measured = measure(job, original)?;
         if (measured - length).abs() > tolerance {
             return Err(wrong(format!("{length} s instead of {measured} s")));
+        }
+    }
+    if plan.clean {
+        let left = tags(job.engines, job.output, job.to, job.cancel)?;
+        if !left.is_empty() || new.streams.iter().any(|s| s.kind == StreamKind::Other) {
+            return Err(wrong(format!("still in it: {}", left.join(", "))));
         }
     }
     let mut notes = plan.notes.clone();

@@ -59,7 +59,6 @@ Small choices I made, so that you can object:
 | qpdf | Replace pictures in a PDF | 12.4.4, already here | Experiment above |
 | ImageMagick, FFmpeg | Smaller pictures and videos | Already here | Used since 0.1 |
 | zip | Write and read the assignment | 9.10.1, MIT, already here | crates.io |
-| img-parts | Take the location out of JPG, PNG and WebP without saving the picture again | 0.4.2, MIT or Apache-2.0 | crates.io. Its handling of all three is tested in step 7 before it is used |
 
 ## 5. The design in short
 
@@ -88,7 +87,7 @@ As before: a failing test first, all checks at the end, one commit for each step
 
 ### Part C: before it leaves the PC
 
-- [ ] **7. Remove place and camera.** Photos and videos. A second program reads the result and must find neither. `cargo test -p quintray-core --test place`
+- [x] **7. Remove place and camera.** Photos and videos. A second program reads the result and must find neither. `cargo test -p quintray-core --test place`
 - [ ] **8. What goes into an assignment.** Folders to leave out, secrets, links that lead outside, the list with a reason for each file. `cargo test -p quintray-core --test pack_list`
 - [ ] **9. Pack and prove.** Name, limit, zip, unpack, compare. `cargo test -p quintray-core --test pack`
 - [ ] **10. The command line learns it.** `fit`, `clean`, `pack`. `cargo test -p quintray-cli`
@@ -123,7 +122,7 @@ Four sizes, both seasons, by keyboard, without motion. I look at every picture.
 
 ## 8. Downloads
 
-Only the crate `img-parts` from crates.io, with its checksum in `Cargo.lock`, to `D:\dev\tools\cargo`.
+None. The crate `img-parts` was planned, but it covers only a part of the job (ADR 21).
 
 ## 9. Questions
 

@@ -3,6 +3,7 @@
 
 use std::fs;
 
+use crate::clean;
 use crate::convert::{self, Done, Problem, Stage};
 use crate::fit::Job;
 use crate::formats::Format::{self, Mp4};
@@ -37,22 +38,27 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
     let before = fs::metadata(job.input()).map_err(Problem::Input)?.len();
     let media = media::probe_whole(job.engines, job.input(), from, job.cancel)?;
     let mut plan = plan(&media)?;
+    if job.wish.clean {
+        plan.clean = true;
+        clean::leave_out_subtitles(&mut plan, from);
+    }
     let film = media
         .streams
         .iter()
         .find(|stream| stream.kind == StreamKind::Video)
         .ok_or(Problem::NoPicture)?;
     let (width, height) = film.upright();
-    let width_now = job.limit().width.map_or(width, |most| most.min(width));
+    let width_now = job.widest().map_or(width, |most| most.min(width));
     if width_now == width && job.has_room_for(before) && !job.wish.or_smallest {
         return Err(Problem::FitsAlready);
     }
     check_space(
         &job.folder,
-        job.limit().bytes.map_or(before, |most| most.min(before)),
+        job.most().map_or(before, |most| most.min(before)),
     )?;
     let output = job.output("mp4")?;
     let input = job.input().to_owned();
+    let most = job.most();
     let mut inner = convert::Job {
         engines: job.engines,
         input: &input,
@@ -78,7 +84,6 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
         rate: film.frames_per_second,
     };
 
-    let most = job.wish.limit.bytes;
     let mut budget = None;
     if let Some(most) = most {
         let wanted = most as f64 * 8.0 * PACKED / seconds;
@@ -171,6 +176,9 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
         notes.push(format!(
             "The picture is {new} × {high} now, instead of {width} × {height}."
         ));
+    }
+    if job.wish.clean {
+        notes.push("No place, time or camera is in it.".into());
     }
     notes.extend(job.note_if_above(made));
     job.stop_if_cancelled()?;

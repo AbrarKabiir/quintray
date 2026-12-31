@@ -133,6 +133,8 @@ pub enum Problem {
     NotSmaller,
     #[error("Quintray cannot make this file any smaller.")]
     CannotShrink,
+    #[error("There is no place, time or camera in this file.")]
+    NothingToRemove,
     #[error("This fits already. Send it as it is.")]
     FitsAlready,
     #[error("It cannot get that small. The smallest Quintray can make is {}.", size(*smallest))]
@@ -228,6 +230,7 @@ impl Problem {
             | Problem::NoSuchPage
             | Problem::NotSmaller
             | Problem::CannotShrink
+            | Problem::NothingToRemove
             | Problem::FitsAlready
             | Problem::NoWords
             | Problem::NoLanguage(_)
