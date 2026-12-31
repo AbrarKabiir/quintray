@@ -74,7 +74,7 @@ As before, on the branch `release-0.4`.
 ### Part A: the index
 
 - [x] **1. An index that finds.** English, Bangla, code names such as `next_fit`, phrases, unfinished words, order of results. `cargo test -p quintray-core --test index`
-- [ ] **2. Test files.** 1,000 generated files of all kinds, made at test time and not kept in git. `cargo test -p quintray-core --test fixtures`
+- [x] **2. Test files.** 1,000 generated files of all kinds, made at test time and not kept in git. `cargo test -p quintray-core --test fixtures`
 
 ### Part B: readers
 

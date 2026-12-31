@@ -729,3 +729,12 @@ A program that works here can still fail on a new PC. The rehearsal unpacks the 
 - A `String` is UTF-8. `text[3..7]` counts bytes, and a letter of Bangla has three. Cutting inside a letter is a panic, not a wrong letter. A test found exactly that: I had added 1 for a space, and the space in many PDFs has two bytes. `len_utf8()` knows.
 - `Mutex<Connection>` twice, one to write and one to read. SQLite in WAL mode lets both work at the same time, so nobody waits for a file that is just being read in.
 - `proptest!` makes up hundreds of texts and looks for one that breaks a rule. A rule such as "a folded word stays as it is when it is folded again" is easy to state and hard to test by hand.
+
+## 2. Chance that is always the same
+
+A thousand test files are made while the test runs. They look mixed, but every run makes the same ones. Each file gets a `Dice` that starts with its number, and from there on every roll is a sum. If a test fails today, it fails tomorrow with the same file.
+
+- Likely question: "Why `wrapping_mul`?" In a debug build Rust stops the program when a number gets too large. Here the overflow is wanted, and the name of the function says so to the next reader.
+- `fn pick<'a>(&mut self, from: &[&'a str]) -> &'a str`: the result lives as long as the texts in the list, and not as long as the dice. Without `'a` the compiler would tie it to the dice, and I could not roll again while I hold a word.
+- `(condition).then_some(value)` makes `Some(value)` or `None`. It is an `if` that gives an `Option`.
+- Each file holds one word that is nowhere else. So a test can ask "do you find it, and on the right page?" for all files at once, without anybody writing down a thousand answers.

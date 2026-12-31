@@ -7,6 +7,7 @@
     reason = "test code, and not every test file uses all of it"
 )]
 
+pub mod library;
 pub mod made;
 
 use std::fs;

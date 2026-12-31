@@ -5,8 +5,11 @@ mod common;
 
 use std::process::Command;
 
-use common::{fixture, made};
+use common::{fixture, library, made};
+use quintray_core::documents::{Document, recognise};
 use quintray_core::engines::{Engine, Engines};
+use quintray_core::find::index::Place;
+use quintray_core::office::App;
 use quintray_core::pdf::{self, Depth};
 use quintray_core::process::Cancel;
 
@@ -315,4 +318,57 @@ fn the_pdf_of_all_kinds_has_all_kinds() {
     ] {
         assert!(holds(part), "{part}");
     }
+}
+
+#[test]
+fn a_folder_of_a_thousand_files_is_always_the_same() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let files = library::fill(folder.path(), 1000);
+    assert_eq!(files.len(), 1000);
+    let again = tempfile::tempdir().expect("a folder");
+    for (old, new) in files.iter().zip(library::fill(again.path(), 100)) {
+        let read = |path| std::fs::read(path).expect("it can be read");
+        // A ZIP holds the time at which it was made.
+        if !["docx", "pptx"].contains(&ending(&old.path)) {
+            assert!(read(&old.path) == read(&new.path), "{:?}", old.path);
+        }
+        assert_eq!(old.word, new.word);
+    }
+
+    let engines = common::engines();
+    for file in &files[..100] {
+        let is = recognise(&file.path);
+        let wanted = match ending(&file.path) {
+            "pdf" => Document::Pdf,
+            "docx" => Document::Office(App::Word),
+            "pptx" => Document::Office(App::PowerPoint),
+            _ => continue,
+        };
+        assert_eq!(is.expect("it opens"), wanted, "{:?}", file.path);
+        let Some((word, Place::Page(page))) = &file.word else {
+            continue;
+        };
+        if wanted == Document::Pdf {
+            let pdf = pdf::look(
+                &engines,
+                &file.path,
+                Depth::Whole,
+                &Cancel::default(),
+                &mut |_| {},
+            );
+            let pages = pdf.expect("it opens").pages;
+            let with: Vec<_> = (1..)
+                .zip(&pages)
+                .filter(|(_, page)| page.text.contains(word))
+                .collect();
+            assert_eq!(with.len(), 1);
+            assert_eq!(with[0].0, *page);
+        }
+    }
+}
+
+fn ending(path: &std::path::Path) -> &str {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
 }

@@ -109,16 +109,17 @@ pub const KINDS: [&str; 10] = [
 pub const ACROSS: u32 = 1500;
 pub const DOWN: u32 = 1000;
 
-struct Pdf(Vec<Vec<u8>>);
+/// The objects of a PDF, in order.
+pub struct Pdf(pub Vec<Vec<u8>>);
 
 impl Pdf {
     /// Returns the number of the object.
-    fn add(&mut self, object: impl Into<Vec<u8>>) -> usize {
+    pub fn add(&mut self, object: impl Into<Vec<u8>>) -> usize {
         self.0.push(object.into());
         self.0.len()
     }
 
-    fn stream(&mut self, head: &str, data: &[u8]) -> usize {
+    pub fn stream(&mut self, head: &str, data: &[u8]) -> usize {
         let start = format!("<< {head} /Length {} >>\nstream\n", data.len());
         self.add([start.as_bytes(), data, b"\nendstream"].concat())
     }
@@ -131,7 +132,7 @@ impl Pdf {
         )
     }
 
-    fn write(&self) -> Vec<u8> {
+    pub fn write(&self) -> Vec<u8> {
         let mut pdf = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n".to_vec();
         let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", self.0.len() + 1);
         for (i, object) in self.0.iter().enumerate() {
