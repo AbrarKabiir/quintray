@@ -92,6 +92,7 @@ pub fn run() -> tauri::Result<()> {
             commands::office,
             commands::languages,
             commands::show_languages,
+            commands::limits,
             commands::copy_text,
             commands::cancel,
             commands::cancel_all,

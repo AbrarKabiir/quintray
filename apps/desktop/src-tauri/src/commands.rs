@@ -14,6 +14,7 @@ use base64::prelude::BASE64_STANDARD;
 use quintray_core::arrivals;
 use quintray_core::formats::{Format, Kind};
 use quintray_core::languages;
+use quintray_core::limits;
 use quintray_core::pdf::{self, Depth};
 use quintray_core::pdf_pictures;
 use quintray_core::process::Cancel;
@@ -24,8 +25,8 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 use crate::desk::Desk;
 use crate::settings::{self, Settings};
 use crate::wire::{
-    Drag, Engines, FoundFile, Glance, JobNews, Language, OfficeFound, PaperWish, PastJob, Start,
-    Wish, text,
+    Drag, Engines, FoundFile, Glance, JobNews, Language, Limit, OfficeFound, PaperWish, PastJob,
+    Room, Start, Wish, text,
 };
 
 /// How many jobs the page shows from the history.
@@ -76,22 +77,25 @@ const PAPERS: [&str; 15] = [
 ];
 
 #[tauri::command(async)]
-pub fn choose_files(desk: State<Desk>, window: WebviewWindow, papers: bool) -> Vec<String> {
+pub fn choose_files(desk: State<Desk>, window: WebviewWindow, room: Room) -> Vec<String> {
     let Ok(_only_one) = desk.dialog.try_lock() else {
         return Vec::new();
     };
     let known = Format::ALL
         .into_iter()
         .filter(|format| !format.targets().is_empty())
-        .filter(|format| !papers || format.kind() == Kind::Picture)
+        .filter(|format| match room {
+            Room::Convert => true,
+            Room::Documents => format.kind() == Kind::Picture,
+            Room::Share => format.kind() != Kind::Sound,
+        })
         .flat_map(Format::extensions);
-    let (title, name, known): (_, _, Vec<_>) = if papers {
-        let known = PAPERS.into_iter().chain(known).collect();
-        ("Choose documents", "Documents and photos of pages", known)
-    } else {
-        let name = "Photos, videos and sound";
-        ("Choose files to convert", name, known.collect())
+    let (title, name, papers): (_, _, &[&str]) = match room {
+        Room::Convert => ("Choose files to convert", "Photos, videos and sound", &[]),
+        Room::Documents => ("Choose documents", "Documents and photos of pages", &PAPERS),
+        Room::Share => ("Choose files to send", "Photos, videos and PDFs", &["pdf"]),
     };
+    let known: Vec<_> = papers.iter().copied().chain(known).collect();
     let chosen = dialog(&window, title)
         .add_filter(name, &known)
         // For a file with a wrong name. Its content decides.
@@ -186,6 +190,13 @@ pub fn copy_text(text: String) -> bool {
         let _ = done.send(result.is_ok());
     });
     copied.recv_timeout(PATIENCE).unwrap_or(false)
+}
+
+/// What files may be at most, for each place they can go to.
+#[tauri::command(async)]
+pub fn limits(desk: State<Desk>) -> Vec<Limit> {
+    let all = limits::load(&desk.data);
+    all.into_iter().map(Limit::from).collect()
 }
 
 #[tauri::command(async)]

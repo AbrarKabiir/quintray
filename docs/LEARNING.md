@@ -648,3 +648,12 @@ A ZIP that was written without an error can still be wrong: a file changed while
 - `#[derive(Parser)]` is a macro that writes code from the struct. The `///` comments become the help text, so the help cannot be out of date.
 - `match names[..]` looks at a slice: `[]` is none, `[_]` is exactly one, `_` is more. Three cases, three answers for the person.
 - `limit.cloned()` turns an `Option<&Limit>` into an `Option<Limit>`. Every job gets a copy of its own, because the jobs run in other threads and may outlive the function.
+
+## 11. Two types for one thing
+
+`Limit` exists twice in Rust: in the core, and in `wire.rs` for the page. They look the same today. The core's one is written into `limits.json`, and the page's one is turned into TypeScript. If they were one type, a new field for the file would change the page, and a new name for the page would make old files unreadable.
+
+- Likely question: "Is that not repetition?" It is a border. `impl From<limits::Limit> for Limit` is the only place where one becomes the other, and after it `.into()` is enough. Take the fields apart by name, `let Limit { name, bytes, width } = …`, and the compiler complains as soon as one side gets a new field.
+- `fine: bool` is only sent when it is true: `skip_serializing_if = "std::ops::Not::not"`. `Not::not` is the function behind `!`, so it reads "skip it when not fine".
+- `matches!(self, Problem::FitsAlready | Problem::NothingToRemove)` is a `match` that answers yes or no.
+- On the page: the field keeps what somebody has written, even when it makes no sense. A field that corrects a person while they write is hard to use.

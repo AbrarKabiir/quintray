@@ -51,7 +51,7 @@ export const core: Core = {
     });
   },
   look: (paths) => invoke('look', { paths }),
-  chooseFiles: (papers) => invoke('choose_files', { papers }),
+  chooseFiles: (room) => invoke('choose_files', { room }),
   paste: () => invoke('paste'),
   convert: (wishes) => forJobs(() => invoke('convert', { wishes: wishes.map(numbered) })),
   work: (wishes) => forJobs(() => invoke('work', { wishes: wishes.map(numbered) })),
@@ -60,6 +60,7 @@ export const core: Core = {
   office: () => invoke('office'),
   languages: () => invoke('languages'),
   showLanguages: () => void invoke('show_languages'),
+  limits: () => invoke('limits'),
   copyText: (text) => invoke('copy_text', { text }),
   cancel: (job) => void forJobs(() => invoke('cancel', { job: BASE + job })),
   cancelAll: () => void forJobs(() => invoke('cancel_all')),

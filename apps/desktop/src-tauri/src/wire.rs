@@ -9,6 +9,7 @@ use quintray_core::engines::{Chip, Engine};
 use quintray_core::formats::Format;
 use quintray_core::history::{Outcome, Record};
 use quintray_core::languages::Language as Known;
+use quintray_core::limits;
 use quintray_core::office::to_word::{Report as Compared, Why as Reason};
 use quintray_core::office::{App, Office};
 use quintray_core::pdf::Pdf;
@@ -102,6 +103,36 @@ pub struct Wish {
     pub folder: Option<PathBuf>,
 }
 
+/// A room that takes files.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum Room {
+    Convert,
+    Documents,
+    Share,
+}
+
+/// What a file may be at most, in one place. It has a size, a width, or both.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+pub struct Limit {
+    pub name: String,
+    pub bytes: Option<u64>,
+    /// In pixels, for photos and videos.
+    pub width: Option<u32>,
+}
+
+impl From<limits::Limit> for Limit {
+    fn from(limits::Limit { name, bytes, width }: limits::Limit) -> Self {
+        Limit { name, bytes, width }
+    }
+}
+
+impl From<Limit> for limits::Limit {
+    fn from(Limit { name, bytes, width }: Limit) -> Self {
+        limits::Limit { name, bytes, width }
+    }
+}
+
 /// What a glance into a PDF tells.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "is", rename_all = "kebab-case", rename_all_fields = "camelCase")]
@@ -178,6 +209,15 @@ pub enum Work {
     ToPdf {
         microsoft: bool,
     },
+    /// Under a limit, and without place, time and camera.
+    #[serde(rename_all = "camelCase")]
+    Fit {
+        /// `null` when any size is fine.
+        limit: Option<Limit>,
+        clean: bool,
+        /// Save the smallest one when nothing fits.
+        or_smallest: bool,
+    },
     ToWord {
         microsoft: bool,
     },
@@ -215,6 +255,10 @@ pub enum JobState {
         path: String,
         proof: String,
         notes: Vec<String>,
+        /// How large it is, when the job was about that.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        bytes: Option<u64>,
         /// What became of a PDF that is a Word file now.
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
@@ -227,6 +271,14 @@ pub enum JobState {
     Failed {
         reason: String,
         next: NextStep,
+        /// Nothing is wrong: the original can be sent as it is.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        #[ts(optional, as = "Option<bool>")]
+        fine: bool,
+        /// The size it can have, when the limit is out of reach.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        smallest: Option<u64>,
         log: String,
     },
     Cancelled,
@@ -349,10 +401,17 @@ impl From<&State> for JobState {
                 path: text(&done.path),
                 proof: done.proof.clone(),
                 notes: done.notes.clone(),
+                bytes: done.bytes,
                 report: done.report.as_ref().map(Report::from),
                 reading: done.reading.as_ref().map(pages_of),
             },
-            State::Failed { reason, next, log } => JobState::Failed {
+            State::Failed {
+                reason,
+                next,
+                fine,
+                smallest,
+                log,
+            } => JobState::Failed {
                 reason: reason.clone(),
                 next: match next {
                     Next::Again => NextStep::Again,
@@ -365,6 +424,8 @@ impl From<&State> for JobState {
                     Next::Engine => NextStep::Engine,
                     Next::None => NextStep::None,
                 },
+                fine: *fine,
+                smallest: *smallest,
                 log: log.clone(),
             },
             State::Cancelled => JobState::Cancelled,
@@ -529,9 +590,11 @@ pub fn declarations() -> Vec<String> {
         one::<Trouble>(&config),
         one::<Paper>(&config),
         one::<FoundFile>(&config),
+        one::<Room>(&config),
         one::<Glance>(&config),
         one::<Wish>(&config),
         one::<Leaf>(&config),
+        one::<Limit>(&config),
         one::<Work>(&config),
         one::<PaperWish>(&config),
         one::<NextStep>(&config),

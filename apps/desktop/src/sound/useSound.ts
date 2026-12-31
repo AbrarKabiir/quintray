@@ -10,8 +10,8 @@ const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
 export function useSound(
   settings: Settings,
   busy: boolean,
-  files: readonly Works[],
-  papers: readonly Works[],
+  /** The work of each room. */
+  ...rooms: readonly (readonly Works[])[]
 ): void {
   const { sound: on, volume, season } = settings;
   const [sound] = useState(() => new Sound());
@@ -51,14 +51,15 @@ export function useSound(
   useEffect(() => () => sound.close(), [sound]);
 
   // Whoever turns it on, or changes how loud it is, hears it at once.
-  const before = useRef({ on, volume, files, papers });
+  const before = useRef({ on, volume, rooms });
   useEffect(() => {
     const was = before.current;
-    before.current = { on, volume, files, papers };
+    before.current = { on, volume, rooms };
     if (on && !was.on) sound.ring('two');
     else if (volume !== was.volume) sound.ring('one');
     // Each room rings for its own work.
-    const note = noteFor(was.files, files) ?? noteFor(was.papers, papers);
+    const notes = rooms.map((room, i) => noteFor(was.rooms[i] ?? [], room));
+    const note = notes.find((note) => note !== null);
     if (note) sound.ring(note);
-  }, [sound, on, volume, files, papers]);
+  });
 }

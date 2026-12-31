@@ -2,6 +2,7 @@ import type { Format, Kind } from '../core/core';
 import { ALL, facts, nameOf } from '../core/formats';
 import type { Wanted } from '../papers/papers';
 import type { Season, Tool } from '../scene/seasons';
+import type { SendWish } from '../share/share';
 import { COMING, TOOL_NAMES } from '../words';
 
 export type Does =
@@ -10,6 +11,8 @@ export type Does =
   | { is: 'convert'; kind: Kind; to: Format }
   /** Papers that are there, or that are brought now, are for this. */
   | { is: 'papers'; wanted: Wanted }
+  /** What is there, or brought now, should be sent. */
+  | { is: 'share'; wanted: SendWish }
   | { is: 'season'; season: Season }
   | { is: 'sound'; on: boolean }
   | { is: 'aside'; aside: 'history' | 'settings' };
@@ -96,6 +99,20 @@ const PAPERS = [
   ]),
 ];
 
+const send = (wanted: SendWish, name: string, also: string): Command => ({
+  ...{ name, side: TOOL_NAMES.share, also },
+  does: { is: 'share', wanted },
+});
+
+const SHARE = [
+  send('fit', 'Make a file fit a limit', 'smaller size mb portal email whatsapp teams send small'),
+  send(
+    'clean',
+    'Take the place out of photos and videos',
+    'location gps camera time date metadata exif private remove send',
+  ),
+];
+
 const LATER = (Object.keys(COMING) as (keyof typeof COMING)[]).flatMap((tool) =>
   COMING[tool].plans.map((plan): Command => {
     const name = plan.charAt(0).toUpperCase() + plan.slice(1);
@@ -127,6 +144,7 @@ export function commands(season: Season, sound: boolean): Command[] {
       also: 'wind notes volume mute quiet',
       does: { is: 'sound', on: !sound },
     },
+    ...SHARE,
     ...PAPERS.slice(2),
     ...OTHERS,
     ...LATER,

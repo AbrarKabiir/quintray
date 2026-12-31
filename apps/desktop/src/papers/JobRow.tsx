@@ -1,5 +1,6 @@
 import { FileName } from '../convert/FileName';
 import { works } from '../jobs';
+import { Bar } from '../panel/Bar';
 import { lastPart } from '../words';
 import { hasShare, jobName, jobText, nextButton, type PaperJob, type Sheet } from './papers';
 import { checkThem, reportOf } from './report';
@@ -54,7 +55,7 @@ export function JobRow({ job, papers, alone, onEngine }: Props) {
         </button>
       )}
       {running && !stopping && hasShare(job) && (
-        <Bar name={name} share={state.is === 'running' ? state.share : 1} />
+        <Bar label={`Working on ${name}`} share={state.is === 'running' ? state.share : 1} />
       )}
       {state.is === 'failed' && state.log && (
         <details>
@@ -107,20 +108,5 @@ function Action({ job, papers, onEngine, name }: Omit<Props, 'alone'> & { name: 
     >
       ×
     </button>
-  );
-}
-
-function Bar({ name, share }: { name: string; share: number }) {
-  return (
-    <div
-      className="bar"
-      role="progressbar"
-      aria-label={`Working on ${name}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.floor(share * 100)}
-    >
-      <i style={{ transform: `scaleX(${share})` }} />
-    </div>
   );
 }

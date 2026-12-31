@@ -57,6 +57,11 @@ paper: Paper | null,
 trouble: Trouble | null, };
 
 /**
+ * A room that takes files.
+ */
+export type Room = "convert" | "documents" | "share";
+
+/**
  * What a glance into a PDF tells.
  */
 export type Glance = { "is": "opens", pages: number, 
@@ -89,7 +94,24 @@ page: number,
  */
 turn: number, };
 
-export type Work = { "does": "join" } | { "does": "arrange", leaves: Array<Leaf>, } | { "does": "split-every", pages: number, } | { "does": "split-at", parts: Array<[number, number]>, } | { "does": "shrink", smallest: boolean, } | { "does": "pictures", to: Format, dpi: number, } | { "does": "album" } | { "does": "to-pdf", microsoft: boolean, } | { "does": "to-word", microsoft: boolean, } | { "does": "read", languages: Array<string>, 
+/**
+ * What a file may be at most, in one place. It has a size, a width, or both.
+ */
+export type Limit = { name: string, bytes: number | null, 
+/**
+ * In pixels, for photos and videos.
+ */
+width: number | null, };
+
+export type Work = { "does": "join" } | { "does": "arrange", leaves: Array<Leaf>, } | { "does": "split-every", pages: number, } | { "does": "split-at", parts: Array<[number, number]>, } | { "does": "shrink", smallest: boolean, } | { "does": "pictures", to: Format, dpi: number, } | { "does": "album" } | { "does": "to-pdf", microsoft: boolean, } | { "does": "fit", 
+/**
+ * `null` when any size is fine.
+ */
+limit: Limit | null, clean: boolean, 
+/**
+ * Save the smallest one when nothing fits.
+ */
+orSmallest: boolean, } | { "does": "to-word", microsoft: boolean, } | { "does": "read", languages: Array<string>, 
 /**
  * A PDF that looks like the scan, and not only the text.
  */
@@ -150,13 +172,25 @@ export type JobState = { "is": "queued" } | { "is": "running",
  */
 share: number, } | { "is": "checking" } | { "is": "done", path: string, proof: string, notes: Array<string>, 
 /**
+ * How large it is, when the job was about that.
+ */
+bytes?: number, 
+/**
  * What became of a PDF that is a Word file now.
  */
 report?: Report, 
 /**
  * The words of a scan, page by page.
  */
-reading?: Array<ReadPage>, } | { "is": "failed", reason: string, next: NextStep, log: string, } | { "is": "cancelled" };
+reading?: Array<ReadPage>, } | { "is": "failed", reason: string, next: NextStep, 
+/**
+ * Nothing is wrong: the original can be sent as it is.
+ */
+fine?: boolean, 
+/**
+ * The size it can have, when the limit is out of reach.
+ */
+smallest?: number, log: string, } | { "is": "cancelled" };
 
 export type JobNews = { job: number, state: JobState, };
 

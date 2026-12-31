@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { leftOut } from '../bring/route';
 import type { Look } from '../bring/useLook';
 import type { Core, FoundFile, Language, OfficeFound } from '../core/core';
-import { hear, works } from '../jobs';
+import { again, hear, works } from '../jobs';
 import { allPages, type Place } from './pages';
 import {
   add,
-  again,
   aloud,
   begin,
   type Choices,
@@ -232,7 +231,7 @@ export function usePapers({ core, look, folder, microsoft, ...on }: Props) {
     /** Papers from Windows' own dialog. With a wish, that one is chosen for them. */
     chooseFiles: (chosen?: Wanted) =>
       void core
-        .chooseFiles(true)
+        .chooseFiles('documents')
         .then(look)
         .then((found) => {
           if (found.length === 0) return;

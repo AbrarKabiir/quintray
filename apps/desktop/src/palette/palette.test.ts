@@ -49,6 +49,14 @@ describe('the Ctrl K box', () => {
     expect(first?.does).toEqual({ is: 'papers', wanted: 'read' });
   });
 
+  it('knows what a file needs before it is sent', () => {
+    expect(found('fit')).toEqual(['Make a file fit a limit']);
+    expect(found('whatsapp')).toEqual(['Make a file fit a limit']);
+    expect(found('gps')).toEqual(['Take the place out of photos and videos']);
+    const [first] = search(commands('winter', false), 'location');
+    expect(first?.does).toEqual({ is: 'share', wanted: 'clean' });
+  });
+
   it('knows what comes later, and says when', () => {
     const [first] = search(commands('winter', false), 'deadlines');
     expect(first?.name).toBe('Remind you of deadlines');

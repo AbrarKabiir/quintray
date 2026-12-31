@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 1421;
+/** A second copy of the project can be tested at the same time, on another port. */
+const PORT = Number(process.env.QUINTRAY_PORT ?? 1421);
 
 /** The page on its own in the installed Edge, with a stand-in for the core. */
 export default defineConfig({

@@ -82,6 +82,7 @@ fn picture(job: &mut Job, from: Format) -> Result<Done, Problem> {
         path: output.finish()?,
         proof: "Checked. The same picture, and no place, time or camera is in it.".into(),
         notes,
+        bytes: Some(bytes.len() as u64),
         ..Done::default()
     })
 }
@@ -173,11 +174,13 @@ fn video(job: &mut Job, from: Format) -> Result<Done, Problem> {
     };
     let faults = media::run(&mut inner, &media, &plan, None, Pass::Only)?;
     let passed = verify(&mut inner, &media, &plan, faults)?;
+    let bytes = fs::metadata(output.partial())?.len();
     job.stop_if_cancelled()?;
     Ok(Done {
         path: output.finish()?,
         proof: format!("{} No place, time or camera is in it.", passed.proof),
         notes: passed.notes,
+        bytes: Some(bytes),
         ..Done::default()
     })
 }

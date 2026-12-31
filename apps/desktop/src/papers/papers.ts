@@ -10,8 +10,8 @@ import type {
   PaperWish,
   Work,
 } from '../core/core';
-import { hasEnded, nextJob, passed, type Works, works } from '../jobs';
-import { howManyReady, lastPart, list, size } from '../words';
+import { hasEnded, nextJob, passed, type Stoppable, works } from '../jobs';
+import { howManyReady, lastPart, list, savedWhere, size } from '../words';
 import { isChanged, kept, type Place } from './pages';
 
 /** One file on the desk. Sheets are never changed, only replaced, so React sees what is new. */
@@ -56,13 +56,11 @@ export const USUAL: Choices = {
   searchable: false,
 };
 
-export interface PaperJob extends Works {
+export interface PaperJob extends Stoppable {
   wanted: Wanted;
   /** The sheets it takes. */
   of: readonly Sheet[];
   work: Work;
-  /** The person has said stop, and the core has not answered yet. */
-  stopping: boolean;
 }
 
 export type Phase = 'empty' | 'ready' | 'busy' | 'done';
@@ -329,18 +327,6 @@ export function begin({ sheets, wanted, choices, places }: Desk, microsoft: bool
   }
 }
 
-/** The same work once more, as a new job. */
-export function again(jobs: readonly PaperJob[], wanted: (job: PaperJob) => boolean) {
-  const fresh: PaperJob[] = [];
-  const next = jobs.map((one) => {
-    if (!wanted(one)) return one;
-    const job: PaperJob = { ...one, job: nextJob(), state: { is: 'queued' }, stopping: false };
-    fresh.push(job);
-    return job;
-  });
-  return { jobs: next, fresh };
-}
-
 export const wishes = (jobs: readonly PaperJob[], folder: string | null): PaperWish[] =>
   jobs.flatMap(({ job, of, work }) =>
     job === null ? [] : [{ job, paths: of.map(({ file }) => file.path), work, folder }],
@@ -490,8 +476,6 @@ export function headline(sheets: readonly Sheet[], jobs: readonly PaperJob[]): s
   }
 }
 
-const folderOf = (path: string) => path.slice(0, path.lastIndexOf('\\'));
-
 export function story(
   sheets: readonly Sheet[],
   jobs: readonly PaperJob[],
@@ -507,13 +491,10 @@ export function story(
       return `You can keep working. Outside, ${air} is resting too.`;
     case 'done': {
       if (!jobs.some(passed)) return 'Nothing was saved. Your originals are safe.';
-      const beside = jobs.every(
-        ({ of: [first], state }) =>
-          state.is !== 'done' || (first && folderOf(first.file.path) === folderOf(state.path)),
+      const places = jobs.flatMap(({ of: [first], state }) =>
+        first && state.is === 'done' ? [{ from: first.file.path, to: state.path }] : [],
       );
-      const there = jobs.map(({ state }) => (state.is === 'done' ? folderOf(state.path) : ''));
-      if (!folder && beside) return 'Saved next to the original.';
-      return `Saved in ${lastPart(there.find(Boolean) ?? folder ?? '')}.`;
+      return savedWhere(places, folder);
     }
   }
 }

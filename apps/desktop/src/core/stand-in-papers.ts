@@ -1,4 +1,4 @@
-import type { JobState, PaperWish } from './core';
+import type { JobState, Limit, PaperWish } from './core';
 
 /** What the office would give back, for the stand-in. */
 export function pretended({ paths, work }: PaperWish): JobState {
@@ -41,10 +41,35 @@ export function pretended({ paths, work }: PaperWish): JobState {
         `${stem} as pictures`,
         '12 pictures compared with the PDF. The largest is 1240 × 1754.',
       );
+    case 'fit': {
+      const { limit } = work;
+      const bytes = limit?.bytes ? Math.round(limit.bytes * 0.98) : 3_100_000;
+      return {
+        ...done(
+          `${stem} ${limit ? 'small' : 'without place'}.${first.split('.').pop()}`,
+          `${bytes / 1e6} MB instead of 48.2 MB. Every page compared with the original.`,
+          limit ? ['Photos have 150 dots per inch now.'] : [],
+        ),
+        bytes,
+      };
+    }
     case 'to-pdf':
       return done(`${stem}.pdf`, '2 pages, as many as in Office. 412 of 412 words found in it.');
   }
 }
+
+const limit = (name: string, bytes: number | null, width: number | null = null): Limit => ({
+  ...{ name, bytes, width },
+});
+/** The same as in `crates/core/src/limits.rs`. */
+export const LIMITS = [
+  limit('University portal', 10_000_000),
+  limit('WhatsApp', 64_000_000),
+  limit('Instagram', null, 1080),
+  limit('Facebook', null, 2048),
+  limit('Teams', 100_000_000),
+  limit('Email', 20_000_000),
+];
 
 const REPORT = {
   pages: [12, 12] as [number, number],

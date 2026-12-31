@@ -102,7 +102,7 @@ export function useConvert(
     () => ({
       chooseFiles: () =>
         void core
-          .chooseFiles(false)
+          .chooseFiles('convert')
           .then(look)
           .then((found) => take(found)),
       /** Files that wait get this choice. If there are none, the person is asked for some. */
@@ -112,7 +112,7 @@ export function useConvert(
         if (now.current.some(fits)) change(chooseAll(now.current, kind, to));
         else
           void core
-            .chooseFiles(false)
+            .chooseFiles('convert')
             .then(look)
             .then((found) => take(found, { kind, to }));
       },

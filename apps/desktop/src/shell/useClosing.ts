@@ -3,11 +3,11 @@ import type { Core } from '../core/core';
 import { passed, type Works, works } from '../jobs';
 
 /** The question that is open while the window waits for an answer, or `null`. */
-export function useClosing(core: Core, files: readonly Works[], papers: readonly Works[]) {
+export function useClosing(core: Core, files: readonly Works[], others: readonly Works[]) {
   const [open, setOpen] = useState(false);
-  const all = [...files, ...papers];
+  const all = [...files, ...others];
   const jobs = all.filter(works).length;
-  const onlyFiles = !papers.some(works);
+  const onlyFiles = !others.some(works);
   const busy = useRef(false);
   useEffect(() => {
     busy.current = jobs > 0;

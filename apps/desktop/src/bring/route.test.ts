@@ -15,22 +15,36 @@ const file = (name: string, over: Partial<FoundFile> = {}): FoundFile => ({
 const unknown = (name: string) => file(name, { trouble: 'unknown' });
 
 describe('which room opens', () => {
+  it('stays the post room there, for everything that can be sent', () => {
+    expect(roomFor([file('a.jpg')], 'share')).toBe('share');
+    expect(roomFor([file('a.pdf'), file('b.mp3')], 'share')).toBe('share');
+    expect(roomFor([file('b.mp3')], 'share')).toBe('convert');
+    expect(roomFor([file('b.docx')], 'share')).toBe('documents');
+    expect(roomFor([unknown('b.xyz')], 'share')).toBe('share');
+  });
+
   it('is the office for papers and the workshop for the rest', () => {
-    expect(roomFor([file('a.pdf')], false)).toBe('documents');
-    expect(roomFor([file('a.jpg')], false)).toBe('convert');
+    expect(roomFor([file('a.pdf')], 'convert')).toBe('documents');
+    expect(roomFor([file('a.jpg')], 'convert')).toBe('convert');
     // Something here can be converted, so nobody has to go back for it.
-    expect(roomFor([file('a.jpg'), file('a.pdf')], false)).toBe('convert');
+    expect(roomFor([file('a.jpg'), file('a.pdf')], 'convert')).toBe('convert');
   });
 
   it('stays the office there, where a photo is a page', () => {
-    expect(roomFor([file('a.jpg')], true)).toBe('documents');
-    expect(roomFor([file('a.jpg'), file('b.mp4')], true)).toBe('documents');
-    expect(roomFor([file('b.mp4')], true)).toBe('convert');
-    expect(roomFor([unknown('b.xyz')], true)).toBe('documents');
+    expect(roomFor([file('a.jpg')], 'documents')).toBe('documents');
+    expect(roomFor([file('a.jpg'), file('b.mp4')], 'documents')).toBe('documents');
+    expect(roomFor([file('b.mp4')], 'documents')).toBe('convert');
+    expect(roomFor([unknown('b.xyz')], 'documents')).toBe('documents');
   });
 });
 
 describe('what was left out', () => {
+  it('has its own words in the post room', () => {
+    expect(leftOut([file('a.mp3'), file('b.docx'), file('c.gif')], 'share')).toBe(
+      'Left out: a.mp3, because it belongs in Convert. b.docx, because it belongs in Documents. c.gif, because Quintray can make a GIF, but it cannot change one.',
+    );
+  });
+
   it('says why, and where it belongs', () => {
     expect(leftOut([], 'documents')).toBe('');
     expect(leftOut([file('a.mp4')], 'documents')).toBe(

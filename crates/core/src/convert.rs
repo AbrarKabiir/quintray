@@ -66,6 +66,8 @@ pub struct Done {
     pub proof: String,
     /// What the person should know about the new file, in full sentences.
     pub notes: Vec<String>,
+    /// How large it is, when the job was about that.
+    pub bytes: Option<u64>,
     /// The words, if the job was to read a scan.
     pub reading: Option<Reading>,
     /// What became of a PDF that is a Word document now.
@@ -216,6 +218,19 @@ fn cannot_open(error: &io::Error) -> &'static str {
 }
 
 impl Problem {
+    /// Nothing is wrong: the file can be sent as it is.
+    pub fn is_fine(&self) -> bool {
+        matches!(self, Problem::FitsAlready | Problem::NothingToRemove)
+    }
+
+    /// The size it can have, when the limit is out of reach.
+    pub fn smallest(&self) -> Option<u64> {
+        match self {
+            Problem::CannotFit { smallest } => Some(*smallest),
+            _ => None,
+        }
+    }
+
     pub fn next(&self) -> NextStep {
         match self {
             Problem::Empty | Problem::Damaged(_) => NextStep::OtherCopy,

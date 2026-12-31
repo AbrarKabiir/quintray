@@ -191,6 +191,7 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
             size(before)
         ),
         notes,
+        bytes: Some(made),
         ..Done::default()
     })
 }

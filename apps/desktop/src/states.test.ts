@@ -30,6 +30,12 @@ const SHOWN: Record<string, Record<string, string>> = {
     'text with unclear words marked': 'scan-text',
     copied: 'scan-copied',
   },
+  Share: {
+    'Choose a limit': 'share-limit',
+    shrinking: 'share-shrinking',
+    'ready to send': 'share-ready',
+    'cannot get that small': 'share-cannot',
+  },
   'Do something (Ctrl K)': {
     Suggestions: 'palette-suggestions',
     filtered: 'palette-filtered',
@@ -49,7 +55,7 @@ const SHOWN: Record<string, Record<string, string>> = {
 };
 
 /** These come later. */
-const LATER = ['Share', 'Find', 'Study'];
+const LATER = ['Find', 'Study'];
 
 const table = design
   .split('## Every screen')[1]

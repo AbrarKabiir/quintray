@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { FoundFile, Glance, JobState, OfficeFound, Paper } from '../core/core';
+import { again } from '../jobs';
 import { allPages, isChanged } from './pages';
 import {
   add,
-  again,
   aloud,
   begin,
   type Desk,

@@ -27,6 +27,18 @@ export function size(bytes: number): string {
 /** The last name in a path. */
 export const lastPart = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf('\\'));
+
+/** Where new files are. A pasted picture has no folder of its own, so its new file is elsewhere. */
+export function savedWhere(
+  places: readonly { from: string; to: string }[],
+  folder: string | null,
+): string {
+  const beside = places.every(({ from, to }) => folderOf(from) === folderOf(to));
+  if (!folder && beside) return 'Saved next to the original.';
+  return `Saved in ${lastPart(folderOf(places[0]?.to ?? '') || (folder ?? ''))}.`;
+}
+
 /** The programs that do the work. */
 export const ENGINES = {
   ffmpeg: { name: 'FFmpeg', makes: 'videos and sound', licence: 'GPL 3.' },
@@ -68,16 +80,6 @@ export const TOOL_NAMES = {
 
 /** What the dark rooms promise. It follows SPEC section 4. */
 export const COMING = {
-  share: {
-    room: 'post room',
-    version: '0.3',
-    plans: [
-      'make a file fit a limit, such as 10 MB',
-      'know the limits of the portal, WhatsApp and Teams',
-      'remove the location from photos',
-      'pack an assignment and check that it opens',
-    ],
-  },
   find: {
     room: 'library',
     version: '0.4',

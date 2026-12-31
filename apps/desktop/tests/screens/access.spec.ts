@@ -102,6 +102,25 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.evaluate(() => window.standIn.finish());
     await expect(page.locator('.reading')).toBeVisible();
   },
+  sending: async (page) => {
+    await open(page);
+    await go(page, 'Share');
+    await page.evaluate(() => window.standIn.dropPapers('final-report.pdf', 'beach.jpg'));
+    await expect(page.locator('.places')).toBeVisible();
+  },
+  'what cannot get that small': async (page) => {
+    await open(page);
+    await go(page, 'Share');
+    await page.evaluate(() => window.standIn.dropPapers('final-report.pdf'));
+    await page.locator('.main').click();
+    await page.evaluate(() =>
+      window.standIn.say('final-report.pdf', {
+        ...{ is: 'failed', next: 'smallest', smallest: 12_400_000, log: '' },
+        reason: 'It cannot get that small. The smallest Quintray can make is 12.4 MB.',
+      }),
+    );
+    await expect(page.locator('.weight')).toBeVisible();
+  },
   'dark room': async (page) => {
     await open(page);
     await go(page, 'Study');

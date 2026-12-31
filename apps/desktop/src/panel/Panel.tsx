@@ -50,7 +50,9 @@ export function Panel({ view, title, aloud = title, intro, children, action, onC
       if (event.key !== 'Enter' || event.defaultPrevented) return;
       if (event.repeat) event.preventDefault();
       else if (
-        document.activeElement?.matches('body, .offers input, .options input, .prints > *')
+        document.activeElement?.matches(
+          'body, .offers input, .options input, .aim input, .prints > *',
+        )
       ) {
         // The main button may get the focus now, and the same key must not press it once more.
         event.preventDefault();

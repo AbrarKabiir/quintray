@@ -87,6 +87,7 @@ impl Task for Pack {
                 size(bytes)
             ),
             notes,
+            bytes: Some(bytes),
             ..Done::default()
         })
     }

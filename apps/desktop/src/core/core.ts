@@ -7,9 +7,11 @@ import type {
   JobNews,
   Kind,
   Language,
+  Limit,
   OfficeFound,
   PaperWish,
   PastJob,
+  Room,
   Settings,
   Start,
   Wish,
@@ -22,13 +24,13 @@ export interface Core {
   start(): Promise<Start>;
   /** Looks at the first bytes of each file, and into folders. Everything is only read. */
   look(paths: string[]): Promise<FoundFile[]>;
-  /** Windows' own dialog, for the office or for the workshop. Empty when nothing was chosen. */
-  chooseFiles(papers: boolean): Promise<string[]>;
+  /** Windows' own dialog, with what this room takes. Empty when nothing was chosen. */
+  chooseFiles(room: Room): Promise<string[]>;
   /** Files, or a picture, that were copied before. */
   paste(): Promise<string[]>;
   /** Puts the wishes in the queue. News about them comes through `onJobs`. */
   convert(wishes: Wish[]): Promise<void>;
-  /** The same for the jobs of the office. */
+  /** The same for the jobs of the office and of the post room. */
   work(wishes: PaperWish[]): Promise<void>;
   /** How many pages a PDF has, and what its owner allows. */
   glance(path: string): Promise<Glance>;
@@ -40,6 +42,8 @@ export interface Core {
   languages(): Promise<Language[]>;
   /** Opens the folder where more languages go. */
   showLanguages(): void;
+  /** What files may be at most, for each place they can go to. */
+  limits(): Promise<Limit[]>;
   /** False when it did not work. */
   copyText(text: string): Promise<boolean>;
   cancel(job: number): void;

@@ -8,6 +8,7 @@ use std::{fs, io};
 use quintray_core::arrivals::keep_picture;
 use quintray_core::convert::Request;
 use quintray_core::engines::Engines;
+use quintray_core::fit::Fit;
 use quintray_core::office::to_pdf::OfficePdf;
 use quintray_core::office::to_word::ToWord;
 use quintray_core::pages::{Arrange, Leaf, Parts, Split};
@@ -229,6 +230,17 @@ fn task(wish: PaperWish, folder: PathBuf, languages: PathBuf) -> Option<Arc<dyn 
             microsoft,
             folder,
         }),
+        Work::Fit {
+            limit,
+            clean,
+            or_smallest,
+        } => Arc::new(Fit {
+            input,
+            limit: limit.map(Into::into),
+            clean,
+            or_smallest,
+            folder,
+        }),
         Work::Read {
             languages: codes,
             pdf,
@@ -300,6 +312,14 @@ mod tests {
             (Work::Album, "Album"),
             (Work::ToPdf { microsoft: false }, "OfficePdf"),
             (Work::ToWord { microsoft: true }, "ToWord"),
+            (
+                Work::Fit {
+                    limit: None,
+                    clean: true,
+                    or_smallest: false,
+                },
+                "Fit",
+            ),
         ];
         for (work, name) in works {
             let wish = PaperWish {

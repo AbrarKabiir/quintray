@@ -80,6 +80,10 @@ pub enum State {
         /// For the person.
         reason: String,
         next: NextStep,
+        /// Nothing is wrong: the original can be sent as it is.
+        fine: bool,
+        /// The size it can have, when the limit is out of reach.
+        smallest: Option<u64>,
         /// What the engine said.
         log: String,
     },
@@ -375,11 +379,15 @@ impl Shared {
                 Ok(Err(problem)) => State::Failed {
                     reason: problem.to_string(),
                     next: problem.next(),
+                    fine: problem.is_fine(),
+                    smallest: problem.smallest(),
                     log: problem.log().to_owned(),
                 },
                 Err(_) => State::Failed {
                     reason: "Quintray made a mistake with this file.".into(),
                     next: NextStep::OtherFormat,
+                    fine: false,
+                    smallest: None,
                     log: "panic".into(),
                 },
             };

@@ -12,7 +12,7 @@ import type {
   Wish,
 } from './core';
 import { formatOfName } from './formats';
-import { drawnPage, pretended } from './stand-in-papers';
+import { drawnPage, LIMITS, pretended } from './stand-in-papers';
 
 /**
  * Takes the place of the core while the page runs in a browser: for work on the look (`npm run dev`)
@@ -35,6 +35,9 @@ const SIZES: Record<string, number> = {
   'lecture-07.mkv': 812_000_000,
   'old-camera.avi': 96_000_000,
   'lab-report.pdf': 2_400_000,
+  'final-report.pdf': 48_200_000,
+  'beach.jpg': 14_300_000,
+  'defence.mp4': 312_000_000,
   'cover.pdf': 84_000,
   'appendix.pdf': 7_900_000,
   'scan-03.pdf': 5_100_000,
@@ -200,9 +203,10 @@ export const core: Core = {
     },
   }),
   look: async (paths) => paths.map(find),
-  chooseFiles: async (papers) => {
+  chooseFiles: async (room) => {
     calls.push(['chooseFiles']);
-    return papers ? [`${DESK}lab-report.pdf`] : SAMPLES;
+    if (room === 'share') return [`${DESK}final-report.pdf`];
+    return room === 'documents' ? [`${DESK}lab-report.pdf`] : SAMPLES;
   },
   paste: async () => (asked.get('clipboard') === 'empty' ? [] : [`${HOME}Screenshot 41.png`]),
   convert: async (wishes) => {
@@ -230,6 +234,7 @@ export const core: Core = {
     { code: 'ben', name: 'Bangla' },
     { code: 'eng', name: 'English' },
   ],
+  limits: async () => LIMITS,
   showLanguages: () => calls.push(['showLanguages']),
   copyText: async (text) => {
     calls.push(['copyText', text]);

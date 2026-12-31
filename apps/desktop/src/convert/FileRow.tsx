@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { Format } from '../core/core';
 import { facts } from '../core/formats';
+import { Bar } from '../panel/Bar';
 import { stats } from '../stats';
 import { lastPart } from '../words';
 import { FileName } from './FileName';
@@ -35,7 +36,7 @@ export const FileRow = memo(function FileRow(props: Props) {
       <Actions {...props} name={name} />
       {/* Pictures are done before a bar would mean something, and their engine gives no number. */}
       {working && from.kind !== 'picture' && (
-        <Bar name={name} share={state.is === 'running' ? state.share : 1} />
+        <Bar label={`Converting ${name}`} share={state.is === 'running' ? state.share : 1} />
       )}
       {state.is === 'failed' && state.log && (
         <details>
@@ -104,20 +105,5 @@ function Actions({ row, name, does, onAgain, onElsewhere, onEngine }: Props & { 
     >
       ×
     </button>
-  );
-}
-
-function Bar({ name, share }: { name: string; share: number }) {
-  return (
-    <div
-      className="bar"
-      role="progressbar"
-      aria-label={`Converting ${name}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.floor(share * 100)}
-    >
-      <i style={{ transform: `scaleX(${share})` }} />
-    </div>
   );
 }
