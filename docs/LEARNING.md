@@ -684,3 +684,11 @@ A photo has 3 MB and a video has 900 MB. On a dial with even steps every photo w
 - The same idea in Rust is a "pure function": the same input always gives the same output, and nothing else changes. The core has many, such as `media_plan`, which decides everything before FFmpeg starts.
 - A spring does not know how long it takes. It has a stiffness and a brake, and it comes to rest by itself. After that no picture is drawn any more, and a test counts the pictures to prove it.
 - The dial is a picture that is painted once for each number and then kept. When a new one comes, the old one is given back with `dispose()`. JavaScript cleans up its own memory, but not the memory of the graphics chip. In Rust `Drop` would do that by itself.
+
+## 15. Somebody else has to agree
+
+Quintray says "No place, time or camera is in it". A test that asks Quintray again would only repeat its opinion. So the test for the real window asks ImageMagick, which has read the notes in photos for decades. The ZIP file is unpacked by Windows, as a teacher would do it, and not by the library that packed it.
+
+- Likely question: "What is the difference between a unit test and these?" A unit test calls one function in the same program. These start the finished program, drop real files into its window and look at the drive afterwards. They are slow, so there are few of them, and they find what falls between the parts.
+- The program under test writes its data into a folder of its own: `QUINTRAY_DATA_DIR`. Without that, a test would change the settings of the person who runs it.
+- `file.fill(…)`, `blur()` and `press('Enter')` go through the real keyboard and the real focus. The restart in the last test closes the whole program and opens it again, so only what is on the drive can survive.

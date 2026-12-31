@@ -25,6 +25,7 @@ export const ENDED = 40_000;
 export class Desk {
   readonly folder = mkdtempSync(path.join(tmpdir(), 'quintray-desk-'));
   private readonly before = new Map<string, string>();
+  private readonly folders = new Set<string>();
 
   path = (name: string) => path.join(this.folder, name);
 
@@ -73,8 +74,36 @@ export class Desk {
     return this.keep(name);
   }
 
+  /** Twelve million noisy points, as from a phone at night. It has a place and a camera in it. */
+  photo(name: string): string {
+    const kept = path.join(MADE, 'night.jpg');
+    if (!existsSync(kept)) {
+      mkdirSync(MADE, { recursive: true });
+      const half = path.join(MADE, 'half-night.jpg');
+      execFileSync(path.join(ENGINES, 'imagemagick/magick.exe'), [
+        path.join(FIXTURES, 'photo.jpg'),
+        ...['-resize', '4000x3000!', '-seed', '7', '-attenuate', '0.4', '+noise', 'Gaussian'],
+        ...['-quality', '95', half],
+      ]);
+      renameSync(half, kept);
+    }
+    copyFileSync(kept, this.path(name));
+    return this.keep(name);
+  }
+
+  /** A folder with these files in it. */
+  project(name: string, files: Record<string, string>): string {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(this.path(`${name}/${file}`)), { recursive: true });
+      this.write(`${name}/${file}`, text);
+    }
+    this.folders.add(name);
+    return this.path(name);
+  }
+
   /** What is there besides the files the person had. */
-  made = () => readdirSync(this.folder).filter((name) => !this.before.has(name));
+  made = () =>
+    readdirSync(this.folder).filter((name) => !this.before.has(name) && !this.folders.has(name));
 
   check(): void {
     for (const [name, was] of this.before) expect(hash(this.path(name)), name).toBe(was);
