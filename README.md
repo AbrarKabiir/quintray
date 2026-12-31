@@ -1,10 +1,10 @@
 # Quintray
 
-Converts pictures, videos and sounds, and works on your documents, on your own Windows PC. Your files never leave it.
+Converts pictures, videos and sounds, works on your documents and gets files ready to send, on your own Windows PC. Your files never leave it.
 
 ![The Convert room in winter: a small house in the snow, and beside it three files that wait to be converted](apps/desktop/tests/screens/pictures/convert-ready-winter.jpg)
 
-This is version 0.2. Its house has five rooms. The workshop and the office are open, and the other three follow in later versions: sharing, finding and studying.
+This is version 0.3. Its house has five rooms. The workshop, the office and the post room are open, and the other two follow in later versions: finding and studying.
 
 ## What it converts
 
@@ -37,9 +37,24 @@ This is version 0.2. Its house has five rooms. The workshop and the office are o
 - **Another language:** put its file from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) into the folder that `quintray languages` shows.
 - A PDF with a password is not opened. A signed PDF loses its signature when its pages change, and Quintray says so before.
 
+## What it does before you send something
+
+![The Share room in winter: a parcel on a scale, and the limits of the places it can go to](apps/desktop/tests/screens/pictures/share-limit-winter.jpg)
+
+| You want to | Quintray |
+| --- | --- |
+| Get a file below a limit | Makes a picture, video, sound or PDF small enough for WhatsApp, Teams, email, your portal or any size you type. You see how much quality that costs before you use it |
+| Send a photo without saying where you live | Takes the place, the time and the camera out. The photo itself is not saved again, so it loses nothing |
+| Hand in an assignment | Puts the folder into a ZIP with the name your teacher wants, and leaves out what does not belong there |
+
+- **You see the list before anything is packed.** Passwords and keys (`.env`, private keys, known kinds of access keys), `node_modules`, `.git` and what a compiler makes again stay at home, each with the reason. You can put any of it back.
+- **The ZIP is unpacked again and compared with your folder,** file by file, before it is called ready.
+- **If a file cannot get small enough, Quintray says how small it can get.** It never turns the pages of a PDF into pictures to get there.
+- **The limits can be edited,** because apps change them. No list of secrets is complete, so look at the list before you send code.
+
 ## Good to know
 
-- Converted photos keep their date, camera and place. If you send them to somebody, that goes along. TIFF and BMP files made by Quintray do not have it.
+- Converted photos keep their date, camera and place. If you send them to somebody, that goes along, unless you switch on "Take out where it was made" in Share. TIFF and BMP files made by Quintray do not have it.
 - HDR pictures are refused, because their colours would come out wrong.
 - Films with copy protection cannot be converted.
 
@@ -49,12 +64,12 @@ You need Windows 10 or 11 with 64 bits. There are two installers on the [release
 
 | File | For whom |
 | --- | --- |
-| `Quintray-0.2.0-setup.exe` | Everybody. It works without the internet |
-| `Quintray-0.2.0-setup-online.exe` | A smaller download. It needs the internet only if your PC does not have WebView2, which Windows 11 always has |
+| `Quintray-0.3.0-setup.exe` | Everybody. It works without the internet |
+| `Quintray-0.3.0-setup-online.exe` | A smaller download. It needs the internet only if your PC does not have WebView2, which Windows 11 always has |
 
 Neither needs administrator rights. They are not signed yet, so Windows may say that it does not know the publisher.
 
-If you have version 0.1, install the new one over it. Your history and settings stay.
+If you have an older version, install the new one over it. Your history and settings stay.
 
 To remove Quintray, use "Installed apps" in the settings of Windows. Your converted files stay where they are. The list of past jobs and your settings stay too, unless you ask for them to be deleted.
 
@@ -69,6 +84,11 @@ quintray join chapter1.pdf chapter2.pdf
 quintray split book.pdf --at 1-3,4-10
 quintray read scan.pdf --language eng,ben
 quintray to-word notes.pdf
+quintray fit lecture.mp4 --under whatsapp
+quintray fit report.pdf --under 10mb
+quintray clean *.jpg
+quintray pack homework --name CSE321_lab2 --list
+quintray limits
 quintray formats
 quintray history
 ```
@@ -101,10 +121,11 @@ npm run release                              # both installers, in target/instal
 | `npm run test:app` | Drives the real window |
 | `npm run test:offline` | The same, and fails if anything wants out to the network |
 | `npm run measure` | Speed, memory, and that nothing is drawn at rest |
+| `npm run release:try` | Unpacks the smaller installer and tries what is in it. Nothing is installed |
 | `npm run release:check` | Installs each installer, converts files with it and uninstalls it. It stops if you use Quintray on this PC |
 | `scripts/admin-checks.ps1` | With administrator rights: everything with the network blocked, and on a drive that is really full |
 
-`docs/SPEC.md` says what Quintray promises, `docs/DESIGN.md` how it looks, `docs/adr` why it is built this way, and `docs/REVIEW-0.1.md` and `docs/REVIEW-0.2.md` what was looked at.
+`docs/SPEC.md` says what Quintray promises, `docs/DESIGN.md` how it looks, `docs/adr` why it is built this way, and the files `docs/REVIEW-….md` what was looked at.
 
 ## Licence
 

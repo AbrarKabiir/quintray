@@ -8,7 +8,8 @@ const IN_WINDOWS = new Set(
   `advapi32 avicap32 avrt bcrypt bcryptprimitives combase comctl32 comdlg32 crypt32 cryptbase
   d2d1 d3d11 dbghelp dnsapi dwmapi dwrite dxgi gdi32 gdiplus imm32 iphlpapi kernel32 msimg32
   ncrypt ntdll ole32 oleaut32 opengl32 powrprof propsys psapi rpcrt4 secur32 setupapi shell32
-  shlwapi ucrtbase urlmon user32 userenv uxtheme version wininet winmm winspool wldap32 ws2_32`
+  shlwapi ucrtbase urlmon user32 userenv uxtheme version wininet winmm winspool wldap32 ws2_32
+  xmllite`
     .split(/\s+/)
     .map((name) => `${name}.dll`),
 );

@@ -130,6 +130,9 @@ foreach ($file in 'policy.xml', 'display-p3.icc', 'srgb.icc') {
     Copy-Item (Join-Path $repository "crates\core\assets\$file") (Join-Path $Tools 'engines\imagemagick') -Force
 }
 
+# Tesseract understands paths in every script only when Windows is told so by this file beside it.
+Copy-Item (Join-Path $repository 'crates\core\assets\tesseract.exe.manifest') (Join-Path $Tools 'engines\tesseract') -Force
+
 # ImageMagick cannot start without this file from Microsoft, and a new Windows does not have it.
 # The Visual C++ build tools bring it along, in the folder of files that may be passed on.
 $openmp = Get-ChildItem (Join-Path $Tools 'VSBuildTools\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP\vcomp140.dll') |

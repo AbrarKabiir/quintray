@@ -710,3 +710,12 @@ Quintray says "No place, time or camera is in it". A test that asks Quintray aga
 - `path.components().all(|part| matches!(part, Component::Normal(_)))` is true only for a path that goes down. `..`, `C:\` and `\\server` are other kinds of `Component`. Looking for the text `..` would forget half of them.
 - `let named = |error| one_of_them(&entry.path, error);` is a closure that borrows the path. It stands once and serves three `map_err`, so every message names its file.
 - For its rules about names, Windows itself is asked, through `std::path::absolute`. A list of forbidden names in my code would be out of date one day: `aux.c` was forbidden for thirty years, and today it is not.
+
+## 18. Code that runs before the program exists
+
+A program that works here can still fail on a new PC. The rehearsal unpacks the installer into a folder with a Bangla name and looks into every `.exe` for the libraries that it asks for. Two of ours asked for `vcruntime140.dll`, which only came to this PC with the tools of a programmer.
+
+- Likely question: "What is `build.rs`?" A small Rust program that Cargo compiles and runs before the crate itself. It tells Cargo what to do by printing lines such as `cargo:rustc-link-arg=…`. Here it links that library into the program. What it needs stands under `[build-dependencies]` and does not end up in the finished program.
+- `std::env::var("PROFILE")` is read while building. `env!("CARGO_BIN_EXE_quintray-pages")` in a test is different: the compiler replaces it with the path, and a wrong name is a compile error.
+- A path in Rust is an `OsString` and not a `String`, so names in every script arrive whole. Tesseract is written in C++ and used the old way of Windows, with one byte for a letter. `ছবি` became `???`.
+- `Drop` runs when a value has no owner any more. In my first draft of the test `let Home { work, .. } = Home::new();` threw the rest away at once, and with it the temporary folder. A name for it, `place: _place`, keeps it until the end.

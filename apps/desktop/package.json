@@ -1,7 +1,7 @@
 {
   "name": "quintray-desktop",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
     "watch-office": "node scripts/window.mjs office",
     "measure": "node scripts/window.mjs measure",
     "release": "node scripts/release.mjs",
+    "release:try": "node scripts/release.mjs try",
     "release:check": "node scripts/release.mjs check",
     "tauri": "tauri"
   },

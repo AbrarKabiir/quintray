@@ -2904,7 +2904,7 @@ dependencies = [
 
 [[package]]
 name = "quintray-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "ctrlc",
@@ -2916,7 +2916,7 @@ dependencies = [
 
 [[package]]
 name = "quintray-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "flate2",
  "image",
@@ -2926,6 +2926,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "static_vcruntime",
  "tempfile",
  "thiserror 2.0.27",
  "windows",
@@ -2935,7 +2936,7 @@ dependencies = [
 
 [[package]]
 name = "quintray-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "base64 0.23.1",

@@ -58,6 +58,9 @@ features = [
     "Win32_UI_WindowsAndMessaging",
 ]
 
+[build-dependencies]
+static_vcruntime = "3.0"
+
 [dev-dependencies]
 flate2 = "1"
 proptest = "1.12"

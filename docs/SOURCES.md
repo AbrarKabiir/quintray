@@ -1,12 +1,12 @@
 # Source code of everything in the installers
 
-Quintray 0.2.0 comes with programs that other people wrote. Their licences give you the right to get their source code. This page says where it is. If an address stops working, open an issue in this repository.
+Quintray 0.3.0 comes with programs that other people wrote. Their licences give you the right to get their source code. This page says where it is. If an address stops working, open an issue in this repository.
 
 The licence texts are in the folder `licences` of the installed program.
 
 ## Quintray
 
-GPL 3 or later. The source code is this repository, at the tag `v0.2.0`. The README says how to build it. The libraries inside it are named with their exact versions in `Cargo.lock` and `apps/desktop/package-lock.json`.
+GPL 3 or later. The source code is this repository, at the tag `v0.3.0`. The README says how to build it. The libraries inside it are named with their exact versions in `Cargo.lock` and `apps/desktop/package-lock.json`.
 
 ## FFmpeg 9.1
 
@@ -117,7 +117,7 @@ BSD licence. `pdfium.dll` is a build by the project pdfium-binaries, unchanged. 
 
 ## Tesseract 5.5.6
 
-Apache licence 2.0. The files come out of the installer of the Tesseract project, unchanged.
+Apache licence 2.0. The files come out of the installer of the Tesseract project, unchanged. `tesseract.exe.manifest` beside them is ours: it tells Windows that the program understands paths in every script.
 
 | What | Where |
 | --- | --- |
