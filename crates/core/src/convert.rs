@@ -131,6 +131,8 @@ pub enum Problem {
     NoSuchPage,
     #[error("This PDF is already as small as Quintray can make it.")]
     NotSmaller,
+    #[error("Quintray cannot make this file any smaller.")]
+    CannotShrink,
     #[error("This fits already. Send it as it is.")]
     FitsAlready,
     #[error("It cannot get that small. The smallest Quintray can make is {}.", size(*smallest))]
@@ -225,6 +227,7 @@ impl Problem {
             | Problem::NoPages
             | Problem::NoSuchPage
             | Problem::NotSmaller
+            | Problem::CannotShrink
             | Problem::FitsAlready
             | Problem::NoWords
             | Problem::NoLanguage(_)

@@ -602,3 +602,11 @@ The bits for each second come from a division: the limit in bits, through the le
 - `Pass<'a>` borrows a path and says so with `'a`. The compiler makes sure that the folder is not deleted while an engine still writes into it.
 - `Option<Target>` inside `Plan` means "no limit" with `None`. The code of release 0.1 goes on as it was, because it sets `None`.
 - `let Some(most) = most else { break };` takes the value out, or leaves the loop. After that line `most` is a plain number.
+
+## 6. An error that carries a number
+
+"It cannot get that small" is only half an answer. `Problem::CannotFit { smallest }` brings the size along, so the sentence can name it and the window can offer to save that. My test found a mistake here: for a picture of 16 pixels the "smallest" file was larger than the original. Now that case is a different error.
+
+- Likely question: "What can a Rust `enum` do that one in C or Java cannot?" Each variant can carry its own data. `FitsAlready` has none, `CannotFit` has a number, `Damaged` has a text. Whoever wants the number has to look at the variant first, so nobody can read it from the wrong one.
+- `let Problem::CannotFit { smallest } = problem else { panic!(..) };` takes the number out, or stops. The part behind `else` has to leave the function.
+- Adding a variant broke every `match` that lists them all, and the compiler named each place. That is why `next()` has no `_ =>` at its end.

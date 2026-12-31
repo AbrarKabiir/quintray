@@ -43,6 +43,8 @@ struct Maker<'a, 'b> {
     colours: Colours,
     work: TempDir,
     tries: u32,
+    /// The size of the original.
+    before: u64,
 }
 
 pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
@@ -63,6 +65,7 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
         from,
         work,
         tries: 0,
+        before: before_bytes,
     };
     let made = maker.search(width, before.see_through)?;
     let Maker { job, colours, .. } = maker;
@@ -208,11 +211,12 @@ impl Maker<'_, '_> {
 
     fn too_large(&self, last: Option<Made>) -> Result<Made, Problem> {
         match last {
+            Some(made) if made.bytes >= self.before => Err(Problem::CannotShrink),
             Some(made) if self.job.wish.or_smallest => Ok(made),
             Some(made) => Err(Problem::CannotFit {
                 smallest: made.bytes,
             }),
-            None => Err(Problem::FitsAlready),
+            None => Err(Problem::CannotShrink),
         }
     }
 

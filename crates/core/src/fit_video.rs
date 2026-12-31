@@ -86,7 +86,7 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
         if wanted < least {
             let smallest = (least * seconds / 8.0 / PACKED).ceil() as u64;
             if smallest >= before {
-                return Err(Problem::NotSmaller);
+                return Err(Problem::CannotShrink);
             }
             if !job.wish.or_smallest {
                 return Err(Problem::CannotFit { smallest });
