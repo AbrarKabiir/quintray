@@ -53,3 +53,7 @@ The words were made up for the tests. The PDFs hold parts of two fonts, Instrume
 | `letter.docx` | 2 pages with text, a table, a picture and a line of Bangla |
 | `marks.xlsx` | 1 sheet with 3 columns and a sum |
 | `slides.pptx` | 2 slides |
+
+## Files that are not here
+
+Some tests need large files: a photo of several megabytes, long clips, a PDF with ten kinds of pictures, a project folder with made-up keys. `crates/core/tests/common/made.rs` makes them when a test asks for them, and they are deleted after it. Git should not carry them, and a made-up key in a repository looks like a real one to every scanner.

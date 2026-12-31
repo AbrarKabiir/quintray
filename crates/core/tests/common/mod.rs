@@ -7,6 +7,8 @@
     reason = "test code, and not every test file uses all of it"
 )]
 
+pub mod made;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;

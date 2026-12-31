@@ -5,8 +5,10 @@ mod common;
 
 use std::process::Command;
 
-use common::fixture;
+use common::{fixture, made};
 use quintray_core::engines::{Engine, Engines};
+use quintray_core::pdf::{self, Depth};
+use quintray_core::process::Cancel;
 
 fn ask(engine: Engine, args: &[&str], file: &str) -> String {
     let out = Command::new(Engines::find().path(engine))
@@ -261,5 +263,56 @@ fn the_list_of_fixtures_is_complete() {
             name == "README.md" || list.contains(&name),
             "{name} is not in tests/fixtures/README.md"
         );
+    }
+}
+
+#[test]
+fn the_large_files_that_tests_make_are_what_they_claim() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let photo = image::load_from_memory(made::photo()).expect("a photo");
+    assert_eq!((photo.width(), photo.height()), (3000, 2000));
+    assert!(made::photo().len() > 3_000_000, "{}", made::photo().len());
+
+    let clip = folder.path().join("clip.mp4");
+    made::clip(&clip, "640x360", 2);
+    let said = common::ffprobe("stream=codec_name,width,height", &clip);
+    assert_eq!(said, ["h264,640,360", "aac"]);
+
+    let project = made::project(folder.path());
+    assert!(project.join("src/deep/er/Käse.java").is_file());
+}
+
+#[test]
+fn the_pdf_of_all_kinds_has_all_kinds() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = made::pdf_of_all_kinds(folder.path());
+    let engines = common::engines();
+    let pdf = pdf::look(
+        &engines,
+        &path,
+        Depth::Whole,
+        &Cancel::default(),
+        &mut |_| {},
+    );
+    let pdf = pdf.expect("it opens");
+    assert_eq!(pdf.pages.len(), made::KINDS.len());
+    for (page, kind) in pdf.pages.iter().zip(made::KINDS) {
+        assert!(page.text.contains(kind), "{kind}: {}", page.text);
+        // The upper part of the page has the picture, so it is not white there.
+        let dark = page.sketch.iter().filter(|value| **value < 200).count();
+        assert!(dark > 200, "{kind} is not drawn: {dark}");
+    }
+    let text = std::fs::read(&path).expect("it can be read");
+    let holds = |what: &str| text.windows(what.len()).any(|part| part == what.as_bytes());
+    for part in [
+        "/DCTDecode",
+        "/FlateDecode",
+        "/SMask",
+        "/DeviceCMYK",
+        "/Indexed",
+        "/ICCBased",
+        "/Form",
+    ] {
+        assert!(holds(part), "{part}");
     }
 }

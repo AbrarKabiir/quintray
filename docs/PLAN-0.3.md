@@ -77,7 +77,7 @@ As before: a failing test first, all checks at the end, one commit for each step
 ### Part A: the ground
 
 - [x] **1. Limits as data.** Built in, edited, reset. A damaged file gives the built-in ones back. `cargo test -p quintray-core --test limits`
-- [ ] **2. Test files.** Large pictures, a PDF with each kind of picture, clips of three lengths, project folders with made-up secrets. `cargo test -p quintray-core --test fixtures`
+- [x] **2. Test files.** Large pictures, a PDF with each kind of picture, clips of three lengths, project folders with made-up secrets. `cargo test -p quintray-core --test fixtures`
 
 ### Part B: make it fit
 

@@ -567,3 +567,11 @@ A limit comes from a person or from a file, so it can be nonsense: no name, no s
 - `HashSet::insert` returns `false` when the value was there already. One line asks and remembers.
 - `..limit.clone()` fills the fields that I did not name. When a field is added later, it is not forgotten here.
 - `#[from] io::Error` writes the `From` that `?` needs. That is why `keep::replace(..)?` turns an `io::Error` into a `LimitError` without a word.
+
+## 2. Made once, when somebody asks
+
+The large test files are made by the tests themselves. Drawing the photo takes a second, and a dozen tests want it. `OnceLock` holds a value that is worked out by whoever comes first. All others get a reference to the same one.
+
+- Likely question: "How do you share something between threads without `static mut`?" A plain `static` cannot change, and `static mut` needs `unsafe`, because two threads could write at once. `OnceLock<Vec<u8>>` can be filled exactly once. When two threads come together, one works and the other waits.
+- `get_or_init` returns `&'static [u8]`. The lifetime says that it is valid until the program ends, so any thread may keep it.
+- The picture is always the same, because the noise in it has a fixed start. A test with real chance in it fails on some days and nobody can say why.
