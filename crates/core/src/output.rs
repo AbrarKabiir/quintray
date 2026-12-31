@@ -7,7 +7,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::sys;
 
@@ -207,18 +207,42 @@ pub const PARTIAL: &str = ".partial";
 /// Removes what a job has left: a file, or a folder and the files in it that are `ours`. A folder
 /// inside that folder is never ours, so it stays with everything in it.
 ///
-/// Nothing can be done if this fails. The next start tries again.
+/// A virus scanner may be reading one of them, so this waits up to two seconds for it.
 pub(crate) fn remove(partial: &Path, ours: impl Fn(&Path) -> bool) {
+    let end = Instant::now() + Duration::from_secs(2);
     if !partial.is_dir() {
-        let _ = fs::remove_file(partial);
+        when_nobody_reads(end, || fs::remove_file(partial));
         return;
     }
-    let files = fs::read_dir(partial).into_iter().flatten().flatten();
-    for file in files.map(|entry| entry.path()).filter(|path| ours(path)) {
-        let _ = fs::remove_file(file);
+    let mut stays = false;
+    for file in fs::read_dir(partial).into_iter().flatten().flatten() {
+        let file = file.path();
+        if file.is_dir() || !ours(&file) {
+            stays = true;
+        } else {
+            when_nobody_reads(end, || fs::remove_file(&file));
+        }
     }
-    // Only works on an empty folder.
-    let _ = fs::remove_dir(partial);
+    if !stays {
+        // Only works on an empty folder.
+        when_nobody_reads(end, || fs::remove_dir(partial));
+    }
+}
+
+/// Tries again as long as the reason is that another program has it open.
+fn when_nobody_reads(end: Instant, remove: impl Fn() -> io::Result<()>) {
+    const OPEN_ELSEWHERE: i32 = 32;
+    while let Err(e) = remove() {
+        let may_pass = e.raw_os_error() == Some(OPEN_ELSEWHERE)
+            || matches!(
+                e.kind(),
+                io::ErrorKind::PermissionDenied | io::ErrorKind::DirectoryNotEmpty
+            );
+        if !may_pass || Instant::now() >= end {
+            return;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// A link that leads nowhere is still a taken name.
@@ -472,5 +496,44 @@ mod tests {
         });
         assert_eq!(output.finish().unwrap(), folder.path().join("Pages"));
         read.join().unwrap();
+    }
+
+    /// A virus scanner or the search of Windows often opens a file that has just been made.
+    #[test]
+    fn what_is_left_goes_as_soon_as_nobody_reads_it() {
+        use std::os::windows::fs::OpenOptionsExt;
+        const OTHERS_MAY_READ: u32 = 1;
+        let folder = folder();
+        let place = Output::announced_folder(folder.path(), "Pages", &mut |_| {}).unwrap();
+        let file = Output::announced(folder.path(), "photo", "jpg", &mut |_| {}).unwrap();
+        let inside = place.partial().join("1.pdf");
+        fs::write(&inside, "half").unwrap();
+        let readers = [inside.as_path(), file.partial()].map(|path| {
+            let mut how = File::options();
+            how.read(true)
+                .share_mode(OTHERS_MAY_READ)
+                .open(path)
+                .unwrap()
+        });
+        let read = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(readers);
+        });
+        drop(place);
+        drop(file);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+        read.join().unwrap();
+    }
+
+    #[test]
+    fn nobody_waits_for_a_folder_that_has_to_stay() {
+        let folder = folder();
+        let output = Output::announced_folder(folder.path(), "Pages", &mut |_| {}).unwrap();
+        let theirs = output.partial().join("theirs");
+        fs::create_dir(&theirs).unwrap();
+        let start = Instant::now();
+        drop(output);
+        assert!(theirs.is_dir());
+        assert!(start.elapsed() < Duration::from_millis(500));
     }
 }
