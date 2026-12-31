@@ -18,7 +18,7 @@ const SMALL: u64 = 256 * 256;
 
 /// Where a picture's colours come from, and so what has to happen to them.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Colours {
+pub(crate) enum Colours {
     /// Red, green and blue. They stay as they are, together with their profile.
     Keep,
     /// The container says "Display P3" with a number. The new file needs a real profile.
@@ -40,15 +40,7 @@ pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
     let folder = job.output.parent().unwrap_or(Path::new("."));
     check_space(folder, pixels * bytes_per_pixel)?;
 
-    let before = Look::of(engines, job.input, from, job.cancel).map_err(|e| match e {
-        LookError::Run(e) => Problem::from_run(e, Engine::Ffmpeg),
-        LookError::Decode(image::ImageError::Unsupported(_) | image::ImageError::Limits(_)) => {
-            Problem::Unsupported(
-                "Quintray cannot check this rare kind of picture, so it leaves it.",
-            )
-        }
-        LookError::Decode(e) => Problem::Damaged(e.to_string()),
-    })?;
+    let before = look(engines, job.input, from, job.cancel)?;
 
     let colours = colours(job.input, from, to, &facts)?;
     let log = engines
@@ -67,6 +59,65 @@ pub(crate) fn convert(job: &mut Job) -> Result<Passed, Problem> {
 
     (job.on_stage)(Stage::Checking);
     verify(job, before, colours, facts.pages)
+}
+
+/// Looks at a picture that a person brought.
+pub(crate) fn look(
+    engines: &Engines,
+    input: &Path,
+    from: Format,
+    cancel: &Cancel,
+) -> Result<Look, Problem> {
+    Look::of(engines, input, from, cancel).map_err(|e| match e {
+        LookError::Run(e) => Problem::from_run(e, Engine::Ffmpeg),
+        LookError::Decode(image::ImageError::Unsupported(_) | image::ImageError::Limits(_)) => {
+            Problem::Unsupported(
+                "Quintray cannot check this rare kind of picture, so it leaves it.",
+            )
+        }
+        LookError::Decode(e) => Problem::Damaged(e.to_string()),
+    })
+}
+
+/// Looks at a picture that Quintray made. If it does not open, that is no fault of the original.
+pub(crate) fn look_at_new(
+    engines: &Engines,
+    path: &Path,
+    format: Format,
+    cancel: &Cancel,
+) -> Result<Look, Problem> {
+    Look::of(engines, path, format, cancel).map_err(|e| match e {
+        LookError::Run(crate::process::RunError::Failed { log, .. }) => Problem::CheckFailed(log),
+        LookError::Run(e) => Problem::from_run(e, Engine::Ffmpeg),
+        LookError::Decode(e) => Problem::CheckFailed(e.to_string()),
+    })
+}
+
+/// Writes the picture to a new file. `settings` come last, so they win against the usual ones.
+pub(crate) fn write(
+    engines: &Engines,
+    (input, from): (&Path, Format),
+    (path, to): (&Path, Format),
+    (colours, settings): (Colours, &[String]),
+    work: &Path,
+    cancel: &Cancel,
+) -> Result<(), Problem> {
+    File::create_new(path)?;
+    let log = engines
+        .run(Engine::ImageMagick)
+        .env("MAGICK_TEMPORARY_PATH", work)
+        .args([format!("{}:-[0]", coder(from))])
+        .args(plan(to, colours, false))
+        .args(settings)
+        .args([format!("{}:-", coder(to))])
+        .input(input)
+        .save_to(path)
+        .finish(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))?;
+    if tells_of_damage(&log) {
+        return Err(Problem::Damaged(log));
+    }
+    Ok(())
 }
 
 /// The picture upright, in the usual colours and exactly this large.
@@ -173,7 +224,7 @@ pub(crate) fn turn(
 
 /// ImageMagick puts large pictures into files while it works, and leaves them there when it is
 /// stopped. So each run gets a folder that disappears with it.
-fn own_folder(engines: &Engines) -> Result<TempDir, Problem> {
+pub(crate) fn own_folder(engines: &Engines) -> Result<TempDir, Problem> {
     Ok(tempfile::Builder::new()
         .prefix("quintray-")
         .tempdir_in(engines.scratch())?)
@@ -196,15 +247,15 @@ fn save_page(run: Run, from: &Path, to: &Path, cancel: &Cancel) -> Result<String
         .map_err(|e| Problem::from_run(e, Engine::ImageMagick))
 }
 
-struct Facts {
+pub(crate) struct Facts {
     width: u64,
     height: u64,
-    pages: u64,
+    pub pages: u64,
     colour_space: String,
 }
 
 /// Reads only the start of the file. A picture that cannot be opened at all fails here.
-fn probe(
+pub(crate) fn probe(
     engines: &Engines,
     input: &Path,
     from: Format,
@@ -233,7 +284,12 @@ fn probe(
     }
 }
 
-fn colours(input: &Path, from: Format, to: Format, facts: &Facts) -> Result<Colours, Problem> {
+pub(crate) fn colours(
+    input: &Path,
+    from: Format,
+    to: Format,
+    facts: &Facts,
+) -> Result<Colours, Problem> {
     const P3: u16 = 12;
     const HDR: [u16; 2] = [16, 18];
     let mut p3 = false;
@@ -325,11 +381,7 @@ fn tells_of_damage(log: &str) -> bool {
 fn verify(job: &Job, before: Look, colours: Colours, pages: u64) -> Result<Passed, Problem> {
     let to = job.to;
     let failed = |why: &str| Problem::CheckFailed(why.to_owned());
-    let after = Look::of(job.engines, job.output, to, job.cancel).map_err(|e| match e {
-        LookError::Run(crate::process::RunError::Failed { log, .. }) => Problem::CheckFailed(log),
-        LookError::Run(e) => Problem::from_run(e, Engine::Ffmpeg),
-        LookError::Decode(e) => Problem::CheckFailed(e.to_string()),
-    })?;
+    let after = look_at_new(job.engines, job.output, to, job.cancel)?;
 
     let mut notes = Vec::new();
     if pages > 1 {

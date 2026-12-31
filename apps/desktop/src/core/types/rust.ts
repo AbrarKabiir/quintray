@@ -107,7 +107,7 @@ folder: string | null, };
 /**
  * What the person can do after a failure.
  */
-export type NextStep = "again" | "other-format" | "other-copy" | "other-folder" | "ask-first" | "read-scan" | "engine" | "none";
+export type NextStep = "again" | "other-format" | "other-copy" | "other-folder" | "ask-first" | "read-scan" | "smallest" | "engine" | "none";
 
 export type PageToCheck = { 
 /**

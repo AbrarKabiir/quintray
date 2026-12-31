@@ -568,6 +568,7 @@ export function nextButton(
     'other-folder': { label: 'Save elsewhere', does: 'folder' },
     'ask-first': { label: 'Allow it', does: 'ask' },
     'read-scan': { label: 'Read it', does: 'read' },
+    smallest: null,
     'other-format': null,
     'other-copy': null,
     none: null,

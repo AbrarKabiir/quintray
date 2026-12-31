@@ -575,3 +575,12 @@ The large test files are made by the tests themselves. Drawing the photo takes a
 - Likely question: "How do you share something between threads without `static mut`?" A plain `static` cannot change, and `static mut` needs `unsafe`, because two threads could write at once. `OnceLock<Vec<u8>>` can be filled exactly once. When two threads come together, one works and the other waits.
 - `get_or_init` returns `&'static [u8]`. The lifetime says that it is valid until the program ends, so any thread may keep it.
 - The picture is always the same, because the noise in it has a fixed start. A test with real chance in it fails on some days and nobody can say why.
+
+## 3. Half of the half
+
+A photo has 33 possible qualities. Trying all of them would take a minute. The search tries the middle one: if that fits, everything below it fits too, so only the upper half is left. After five or six tries one quality is left, and it was really written and weighed.
+
+- Likely question: "What must be true for a binary search?" The answers have to be in order: once a quality is too large, every higher one is too. Then each try halves what is left, so n choices need about log2(n) tries.
+- `RangeInclusive<u8>` is a type like any other. `60..=92` can be returned from a function, and `range.start()` asks for its lower end.
+- `Shape { quality: Some(middle), ..best.shape }` copies the other fields. It works without a move because `Shape` is `Copy`: a few small numbers.
+- `let Maker { job, colours, .. } = maker;` takes a struct apart. The borrowed `job` comes back out of it, so it can be used again. The fields behind `..` are not taken, and they stay until the end of the function.

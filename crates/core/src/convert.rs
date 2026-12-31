@@ -7,7 +7,7 @@ use crate::engines::{Engine, Engines};
 use crate::formats::{Format, Kind, Recognised, recognise};
 use crate::office::App;
 use crate::office::to_word::Report;
-use crate::output::{Output, SaveError, check_space, in_words};
+use crate::output::{Output, SaveError, check_space, in_words, size};
 use crate::process::{Cancel, RunError};
 use crate::queue::{Lane, Task};
 use crate::scan::Reading;
@@ -91,6 +91,8 @@ pub enum NextStep {
     AskFirst,
     /// The pages are photos, so the words have to be read first.
     ReadScan,
+    /// Save the smallest file that can be made, though it is above the limit.
+    Smallest,
     /// An engine is missing.
     Engine,
     None,
@@ -129,6 +131,10 @@ pub enum Problem {
     NoSuchPage,
     #[error("This PDF is already as small as Quintray can make it.")]
     NotSmaller,
+    #[error("This fits already. Send it as it is.")]
+    FitsAlready,
+    #[error("It cannot get that small. The smallest Quintray can make is {}.", size(*smallest))]
+    CannotFit { smallest: u64 },
     #[error("No printed words were found. Quintray cannot read handwriting.")]
     NoWords,
     #[error("The file for reading {0} is missing.")]
@@ -208,6 +214,7 @@ impl Problem {
             Problem::Refused(..) | Problem::CheckFailed(_) => NextStep::OtherFormat,
             Problem::AskFirst(_) => NextStep::AskFirst,
             Problem::IsScan | Problem::MixedUp => NextStep::ReadScan,
+            Problem::CannotFit { .. } => NextStep::Smallest,
             Problem::OneOfThem(_, problem) => problem.next(),
             Problem::Unknown
             | Problem::Folder
@@ -218,6 +225,7 @@ impl Problem {
             | Problem::NoPages
             | Problem::NoSuchPage
             | Problem::NotSmaller
+            | Problem::FitsAlready
             | Problem::NoWords
             | Problem::NoLanguage(_)
             | Problem::OfficePassword
