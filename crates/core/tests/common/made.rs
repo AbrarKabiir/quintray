@@ -128,12 +128,17 @@ impl Pdf {
 
     fn write(&self) -> Vec<u8> {
         let mut pdf = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n".to_vec();
+        let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", self.0.len() + 1);
         for (i, object) in self.0.iter().enumerate() {
+            table += &format!("{:010} 00000 n \n", pdf.len());
             pdf.extend(format!("{} 0 obj\n", i + 1).bytes());
             pdf.extend(object);
             pdf.extend(b"\nendobj\n");
         }
-        pdf.extend(b"trailer << /Root 1 0 R >>\n%%EOF\n");
+        let (start, count) = (pdf.len(), self.0.len() + 1);
+        pdf.extend(table.bytes());
+        let end = format!("trailer << /Root 1 0 R /Size {count} >>\nstartxref\n{start}\n%%EOF\n");
+        pdf.extend(end.bytes());
         pdf
     }
 }

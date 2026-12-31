@@ -5,6 +5,7 @@ pub mod convert;
 pub mod documents;
 pub mod engines;
 pub mod fit;
+mod fit_pdf;
 mod fit_picture;
 pub mod formats;
 pub mod history;

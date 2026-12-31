@@ -584,3 +584,12 @@ A photo has 33 possible qualities. Trying all of them would take a minute. The s
 - `RangeInclusive<u8>` is a type like any other. `60..=92` can be returned from a function, and `range.start()` asks for its lower end.
 - `Shape { quality: Some(middle), ..best.shape }` copies the other fields. It works without a move because `Shape` is `Copy`: a few small numbers.
 - `let Maker { job, colours, .. } = maker;` takes a struct apart. The borrowed `job` comes back out of it, so it can be used again. The fields behind `..` are not taken, and they stay until the end of the function.
+
+## 4. The compiler said no, and it was right
+
+Four threads make the photos smaller. My first version gave each of them the whole job. It did not compile: ``dyn FnMut(Stage)` cannot be shared between threads safely`. The job also holds the function that tells the window how far it is, and two threads that call it at once would write into each other's data. Now the threads get only what they need: the engines, the photos, and the switch for cancelling.
+
+- Likely question: "What are `Send` and `Sync`?" `Send`: the value may move to another thread. `Sync`: many threads may look at it at the same time, so `&T` is `Send`. The compiler works both out from the fields. One field that is not `Sync` makes the whole struct not `Sync`.
+- `thread::scope` waits for its threads before it returns. That is why they may borrow local variables, which `thread::spawn` forbids.
+- `AtomicUsize::fetch_add(1)` hands out the numbers 0, 1, 2. Each thread takes the next photo when it is done, so a slow one does not hold up the rest.
+- `Mutex::lock()` can fail when another thread panicked while it held the lock. `unwrap_or_else(|e| e.into_inner())` takes the value anyway: here a half-written map cannot happen.

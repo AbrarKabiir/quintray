@@ -4,13 +4,14 @@
 use std::path::{Path, PathBuf};
 
 use crate::convert::{Done, Problem, Stage};
+use crate::documents::{self, Document};
 use crate::engines::Engines;
-use crate::fit_picture;
 use crate::formats::{Kind, Recognised, recognise};
 use crate::limits::Limit;
-use crate::output::{Output, SaveError};
+use crate::output::{Output, SaveError, size};
 use crate::process::Cancel;
 use crate::queue::{Lane, Task};
+use crate::{fit_pdf, fit_picture};
 
 #[derive(Debug, Clone)]
 pub struct Fit {
@@ -51,7 +52,12 @@ impl Task for Fit {
         };
         let done = match recognise(&self.input).map_err(Problem::Input)? {
             Recognised::Empty => Err(Problem::Empty),
-            Recognised::Unknown => Err(Problem::Unknown),
+            Recognised::Unknown => match documents::recognise(&self.input)? {
+                Document::Pdf => fit_pdf::make(&mut job),
+                _ => Err(Problem::Unsupported(
+                    "Make a PDF of it first. Then Quintray can make that fit.",
+                )),
+            },
             Recognised::Known { format, .. } => match format.kind() {
                 Kind::Picture => fit_picture::make(&mut job, format),
                 Kind::Video | Kind::Sound => Err(Problem::Unsupported(
@@ -97,6 +103,12 @@ impl Job<'_> {
         Output::announced(&self.folder, &name, extension, &mut |partial| {
             (self.on_stage)(Stage::Naming(partial.to_owned()));
         })
+    }
+
+    /// The person asked for the smallest file, and it is still too large.
+    pub fn note_if_above(&self, bytes: u64) -> Option<String> {
+        let most = self.limit().bytes.filter(|most| bytes > *most)?;
+        Some(format!("This is larger than the limit of {}.", size(most)))
     }
 
     pub fn stop_if_cancelled(&self) -> Result<(), Problem> {

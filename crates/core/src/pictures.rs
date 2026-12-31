@@ -120,6 +120,32 @@ pub(crate) fn write(
     Ok(())
 }
 
+/// A photo from inside a PDF. The PDF knows how it lies and what its colours mean, so nothing about
+/// that is changed or written down.
+pub(crate) fn write_plain_jpg(
+    engines: &Engines,
+    (input, is_jpg): (&Path, bool),
+    path: &Path,
+    ((width, height), quality, grey): ((u32, u32), u8, bool),
+    cancel: &Cancel,
+) -> Result<(), Problem> {
+    let work = own_folder(engines)?;
+    File::create_new(path)?;
+    let log = page_run(engines, &work)
+        .args([if is_jpg { "jpg:-" } else { "png:-" }])
+        .args(["-resize", &format!("{width}x{height}!"), "-strip"])
+        .args(["-type", if grey { "Grayscale" } else { "TrueColor" }])
+        .args(["-quality", &quality.to_string(), "jpg:-"])
+        .input(input)
+        .save_to(path)
+        .finish(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))?;
+    if tells_of_damage(&log) {
+        return Err(Problem::Damaged(log));
+    }
+    Ok(())
+}
+
 /// The picture upright, in the usual colours and exactly this large.
 pub(crate) fn draw(
     engines: &Engines,

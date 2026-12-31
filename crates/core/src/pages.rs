@@ -11,7 +11,7 @@ use crate::convert::{Done, Problem, Stage, name_of};
 use crate::engines::{Engine, Engines};
 use crate::output::{self, Output, check_space};
 use crate::pdf::{self, Depth, Page, Pdf};
-use crate::process::Cancel;
+use crate::process::{Cancel, Said};
 use crate::queue::{Lane, Task};
 use crate::sys;
 
@@ -307,13 +307,22 @@ fn write(
     qpdf(engines, &args, cancel)
 }
 
-/// Starts qpdf. A thousand pages need more room than Windows gives to a command line, so the
-/// arguments are in a file, one in each line.
+/// Starts qpdf to make a file. Returns what it had to complain about.
 pub(crate) fn qpdf(
     engines: &Engines,
     args: &[OsString],
     cancel: &Cancel,
 ) -> Result<String, Problem> {
+    ask_qpdf(engines, args, cancel).map(|said| said.log)
+}
+
+/// Starts qpdf and returns all that it wrote. A thousand pages need more room than Windows gives to
+/// a command line, so the arguments are in a file, one in each line.
+pub(crate) fn ask_qpdf(
+    engines: &Engines,
+    args: &[OsString],
+    cancel: &Cancel,
+) -> Result<Said, Problem> {
     let mut list = tempfile::Builder::new()
         .prefix("pages")
         .tempfile_in(engines.scratch())?;
@@ -334,7 +343,7 @@ pub(crate) fn qpdf(
         // A repaired original is a good one. What it said is in the log.
         .args(["--warning-exit-0"])
         .args([order])
-        .finish(cancel)
+        .read(cancel)
         .map_err(|error| Problem::from_run(error, Engine::Qpdf))
 }
 

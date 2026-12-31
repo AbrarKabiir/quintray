@@ -80,6 +80,7 @@ pub(crate) fn make(job: &mut Job, from: Format) -> Result<Done, Problem> {
     if before.photo_data && !after.photo_data {
         notes.push("The date, camera and place were left out to save room.".into());
     }
+    notes.extend(job.note_if_above(made.bytes));
     job.stop_if_cancelled()?;
     Ok(Done {
         path: output.finish()?,
