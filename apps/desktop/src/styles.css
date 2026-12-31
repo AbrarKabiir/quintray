@@ -389,6 +389,11 @@ button {
     scroll-padding: 12px 0 120px;
   }
 
+  /* A line above the button says what is missing. */
+  html:has(.waits):not(:has(.prints)) {
+    scroll-padding-bottom: 156px;
+  }
+
   html,
   body,
   #root {

@@ -45,8 +45,9 @@ const SHOWN: Record<string, Record<string, string>> = {
     'One sentence, which engines were found, "Bring something in". No tour': 'first-run',
   },
   Settings: {
-    'Save location, sound volume, season, app limits, assignment name pattern, engines and licences':
-      'settings',
+    'Save location, sound volume, season': 'settings',
+    'app limits, assignment name pattern': 'limits',
+    'engines and licences': 'settings-end',
   },
   History: { 'Past jobs with result and "Open folder"': 'history-full', empty: 'history-empty' },
   'Missing engine': {

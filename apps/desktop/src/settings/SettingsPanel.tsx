@@ -12,12 +12,14 @@ interface Props {
   choices: Choices;
   onSeason: (season: Season) => void;
   onEngine: () => void;
+  /** The way to the limits and the pattern of names. */
+  onRules: () => void;
   /** The name of the tool behind it. */
   back: string;
   onBack: () => void;
 }
 
-export function SettingsPanel({ core, choices, onSeason, onEngine, back, onBack }: Props) {
+export function SettingsPanel({ core, choices, onSeason, onEngine, onRules, back, onBack }: Props) {
   const { settings, unsaved, change } = choices;
   const { engines } = useEngines(core);
   const office = engines?.office;
@@ -114,6 +116,10 @@ export function SettingsPanel({ core, choices, onSeason, onEngine, back, onBack 
           onSwitch={(microsoft) => change({ microsoft })}
         />
       )}
+      <h3>For sending</h3>
+      <button type="button" className="link more" onClick={onRules}>
+        Limits and names of assignments
+      </button>
       <h3>Engines and licences</h3>
       <EngineList engines={engines} licences onEngine={onEngine} />
       <p className="licence">

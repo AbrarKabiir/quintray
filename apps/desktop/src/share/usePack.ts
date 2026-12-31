@@ -24,7 +24,7 @@ interface Props {
 }
 
 /** The day on this PC, as it stands in names of files. */
-const today = () => {
+export const today = () => {
   const now = new Date();
   const two = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;

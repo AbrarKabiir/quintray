@@ -11,6 +11,7 @@ import './papers/reading.css';
 import './share/share.css';
 import './shell/dialog.css';
 import './palette/palette.css';
+import './settings/limits.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { core } from '#core';

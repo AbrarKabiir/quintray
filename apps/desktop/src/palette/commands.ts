@@ -15,7 +15,7 @@ export type Does =
   | { is: 'share'; wanted: SendWish }
   | { is: 'season'; season: Season }
   | { is: 'sound'; on: boolean }
-  | { is: 'aside'; aside: 'history' | 'settings' };
+  | { is: 'aside'; aside: 'history' | 'settings' | 'limits' };
 
 export interface Command {
   name: string;
@@ -146,6 +146,12 @@ export function commands(season: Season, sound: boolean): Command[] {
       does: { is: 'sound', on: !sound },
     },
     ...SHARE,
+    {
+      name: 'Change the limits and names of assignments',
+      side: 'Settings',
+      also: 'rules places edit pattern',
+      does: { is: 'aside', aside: 'limits' },
+    },
     ...PAPERS.slice(2),
     ...OTHERS,
     ...LATER,

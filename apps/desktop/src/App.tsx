@@ -5,7 +5,7 @@ import { useBring } from './bring/useBring';
 import { useLook } from './bring/useLook';
 import { Convert } from './convert/Convert';
 import { useBelt, useConvert } from './convert/useConvert';
-import type { Core, Start } from './core/core';
+import type { Core, Settings, Start } from './core/core';
 import { EnginePanel } from './engines/EnginePanel';
 import { FirstRun } from './engines/FirstRun';
 import { HistoryPanel } from './history/HistoryPanel';
@@ -20,9 +20,11 @@ import { usePapers } from './papers/usePapers';
 import type { Chimney } from './scene/House';
 import { SafeHouse } from './scene/SafeHouse';
 import { airOf, isBright, lookOf, type Season, type Tool } from './scene/seasons';
+import { LimitsPage } from './settings/LimitsPage';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { useSettings } from './settings/useSettings';
 import { ShareRoom } from './share/ShareRoom';
+import { useLimits } from './share/useLimits';
 import { useShare } from './share/useShare';
 import { Closing } from './shell/Closing';
 import { Header } from './shell/Header';
@@ -38,7 +40,7 @@ import { TOOL_NAMES } from './words';
 const BUILT = ['convert', 'documents', 'share'] as const;
 
 /** A page in the panel that belongs to no room. */
-export type Aside = 'first-run' | 'history' | 'settings' | 'engine' | null;
+export type Aside = 'first-run' | 'history' | 'settings' | 'limits' | 'engine' | null;
 
 export function App({ core, start }: { core: Core; start: Start }) {
   const [tool, setTool] = useState<Tool>('convert');
@@ -46,7 +48,12 @@ export function App({ core, start }: { core: Core; start: Start }) {
   const { settings, change } = choices;
   const { season } = settings;
   const [aside, setAside] = useState<Aside>(settings.welcomed ? null : 'first-run');
+  const [fromSettings, setFromSettings] = useState(false);
   const [asking, setAsking] = useState(false);
+  const toAside = (aside: Aside, from = false) => {
+    setAside(aside);
+    setFromSettings(from);
+  };
 
   const open = useCallback((next: Tool) => {
     setTool(next);
@@ -79,12 +86,18 @@ export function App({ core, start }: { core: Core; start: Start }) {
     onFolder: setFolder,
     onMicrosoft: useCallback((microsoft: boolean) => change({ microsoft }), [change]),
   });
+  const list = useLimits(core);
+  const setAssignment = useCallback(
+    (assignment: Settings['assignment']) => change({ assignment }),
+    [change],
+  );
   const share = useShare({
     core,
     look,
+    list,
     folder: settings.folder,
     assignment: settings.assignment,
-    onAssignment: useCallback((assignment) => change({ assignment }), [change]),
+    onAssignment: setAssignment,
     onOpen: useCallback(() => open('share'), [open]),
     onFolder: setFolder,
   });
@@ -121,7 +134,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     if (does.is === 'convert') convert.does.want(does.kind, does.to);
     else if (does.is === 'papers') papers.does.want(does.wanted);
     else if (does.is === 'share') share.does.want(does.wanted);
-    else if (does.is === 'aside') setAside(does.aside);
+    else if (does.is === 'aside') toAside(does.aside);
     else open(does.tool);
     // The panel has something new, so the person goes on there.
     requestAnimationFrame(focusMain);
@@ -150,7 +163,18 @@ export function App({ core, start }: { core: Core; start: Start }) {
             {...{ core, choices, back }}
             onSeason={setSeason}
             onEngine={toEngine}
+            onRules={() => toAside('limits', true)}
             onBack={close}
+          />
+        );
+      case 'limits':
+        return (
+          <LimitsPage
+            {...{ core, list }}
+            assignment={settings.assignment}
+            onAssignment={setAssignment}
+            back={fromSettings ? 'the settings' : back}
+            onBack={() => (fromSettings ? setAside('settings') : close())}
           />
         );
       case 'engine': {
@@ -166,7 +190,8 @@ export function App({ core, start }: { core: Core; start: Start }) {
     const shared = { looking, season, folder: settings.folder, onEngine: toEngine };
     if (tool === 'convert') return <Convert convert={convert} {...shared} />;
     if (tool === 'documents') return <Documents papers={papers} {...shared} />;
-    if (tool === 'share') return <ShareRoom share={share} {...shared} />;
+    if (tool === 'share')
+      return <ShareRoom share={share} {...shared} onRules={() => toAside('limits')} />;
     return <DarkRoom tool={tool} onBack={() => open('convert')} />;
   };
 

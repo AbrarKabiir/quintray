@@ -48,6 +48,10 @@ export interface Core {
   showLanguages(): void;
   /** What files may be at most, for each place they can go to. */
   limits(): Promise<Limit[]>;
+  /** Keeps the whole list and gives it back in good order. Throws a sentence when it cannot. */
+  saveLimits(all: Limit[]): Promise<Limit[]>;
+  /** Back to the ones that Quintray came with. */
+  resetLimits(): Promise<Limit[]>;
   /** False when it did not work. */
   copyText(text: string): Promise<boolean>;
   cancel(job: number): void;

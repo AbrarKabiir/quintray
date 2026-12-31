@@ -65,6 +65,7 @@ const calls: [string, ...unknown[]][] = [];
 const jobs = new Map<number, string>();
 const stopped = new Set<number>();
 let last: PaperWish[] = [];
+let limits = LIMITS;
 const listeners = new Set<(news: JobNews[]) => void>();
 let gone = (asked.get('missing')?.split(',') ?? []) as EngineId[];
 let tellDrag: (drag: Drag) => void = () => {};
@@ -240,7 +241,18 @@ export const core: Core = {
     { code: 'ben', name: 'Bangla' },
     { code: 'eng', name: 'English' },
   ],
-  limits: async () => LIMITS,
+  limits: async () => limits,
+  saveLimits: async (all) => {
+    calls.push(['saveLimits', all]);
+    if (asked.has('broken')) throw 'The limits could not be saved: the drive is full.';
+    limits = all;
+    return limits;
+  },
+  resetLimits: async () => {
+    calls.push(['resetLimits']);
+    limits = LIMITS;
+    return limits;
+  },
   showLanguages: () => calls.push(['showLanguages']),
   copyText: async (text) => {
     calls.push(['copyText', text]);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { leftOut } from '../bring/route';
 import type { Look } from '../bring/useLook';
-import type { Core, FoundFile, Limit, Settings } from '../core/core';
+import type { Core, FoundFile, Settings } from '../core/core';
 import { again, hear, works } from '../jobs';
 import { type Aim, ANY, inWords, read, same } from './aim';
 import {
@@ -17,6 +17,7 @@ import {
   smallestOf,
   wishes,
 } from './share';
+import type { LimitList } from './useLimits';
 import { usePack } from './usePack';
 
 interface State {
@@ -40,6 +41,7 @@ const NOTHING: State = {
 interface Props {
   core: Core;
   look: Look;
+  list: LimitList;
   folder: string | null;
   assignment: Settings['assignment'];
   onAssignment: (assignment: Settings['assignment']) => void;
@@ -48,10 +50,10 @@ interface Props {
 }
 
 /** Holds what the person wants to send while the window is open, whichever room is shown. */
-export function useShare({ core, look, folder, assignment, ...on }: Props) {
+export function useShare({ core, look, list, folder, assignment, ...on }: Props) {
   const { onAssignment, onOpen, onFolder } = on;
   const [state, setState] = useState(NOTHING);
-  const [limits, setLimits] = useState<readonly Limit[]>([]);
+  const { limits, load } = list;
   /** What stands in the field while somebody writes in it, or while it makes no sense. */
   const [written, setWritten] = useState<string | null>(null);
   const [said, setSaid] = useState('');
@@ -74,15 +76,16 @@ export function useShare({ core, look, folder, assignment, ...on }: Props) {
 
   const pack = usePack({ core, limits, folder, assignment, onAssignment, onOpen, onFolder });
   const packs = pack.packing !== null;
-  // They can be edited in the settings, so they are asked for whenever something new comes in.
   const isEmpty = state.parcels.length === 0 && !packs;
   useEffect(() => {
-    if (!isEmpty) void core.limits().then(setLimits);
-  }, [core, isEmpty]);
+    if (!isEmpty) load();
+  }, [load, isEmpty]);
 
   const first = limits[0];
-  const aim = state.aim ?? (first ? { bytes: first.bytes, width: first.width } : TEN_MB);
-  const place = state.aim ? state.place : (first?.name ?? null);
+  // The limits can be edited meanwhile. Then the place counts, and not the number of before.
+  const chosen = state.aim ? limits.find(({ name }) => name === state.place) : first;
+  const aim = chosen ? { bytes: chosen.bytes, width: chosen.width } : (state.aim ?? TEN_MB);
+  const place = chosen?.name ?? null;
 
   useEffect(
     () =>

@@ -223,6 +223,21 @@ pub fn limits(desk: State<Desk>) -> Vec<Limit> {
     all.into_iter().map(Limit::from).collect()
 }
 
+/// Keeps the whole list, or nothing of it. Gives back what is kept now.
+#[tauri::command(async)]
+pub fn save_limits(desk: State<Desk>, all: Vec<Limit>) -> Result<Vec<Limit>, String> {
+    let all: Vec<_> = all.into_iter().map(limits::Limit::from).collect();
+    limits::save(&desk.data, &all).map_err(|error| error.to_string())?;
+    Ok(self::limits(desk))
+}
+
+/// The ones that Quintray came with.
+#[tauri::command(async)]
+pub fn reset_limits(desk: State<Desk>) -> Result<Vec<Limit>, String> {
+    limits::reset(&desk.data).map_err(|error| error.to_string())?;
+    Ok(self::limits(desk))
+}
+
 #[tauri::command(async)]
 pub fn cancel(desk: State<Desk>, job: u64) {
     desk.queue.cancel(job);

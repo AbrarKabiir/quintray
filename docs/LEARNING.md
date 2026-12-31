@@ -666,3 +666,12 @@ The page asks what an assignment would contain. The answer is `PackSeen`: either
 - `#[serde(tag = "is")]` decides that the name of the case stands inside the object. Without it serde writes `{"Seen":{…}}`.
 - `BTreeSet<PathBuf>` holds what the person has put back: each path once, always in the same order. A `HashSet` would have its order change with every start, and a test on it would fail now and then.
 - Found by a test that failed once in many runs: a virus scanner can hold a file that has just been made, and then Windows refuses to delete it. `when_nobody_reads(end, || …)` takes the deletion as a closure and tries again for up to two seconds. `impl Fn() -> io::Result<()>` means "anything that can be called more than once".
+
+## 13. A command that saves everything or nothing
+
+`save_limits` takes the whole list. If one limit makes no sense, nothing is written and the old list stays. Two lines carry that: `limits::save(…).map_err(|error| error.to_string())?` ends the command with the sentence for the person, and only behind it the saved list is read again and sent back. The page shows what the drive holds now, and not what it hoped for.
+
+- Likely question: "What does `map_err` do?" It changes only the error of a `Result` and leaves a success alone. Here a `LimitError` becomes a `String`, because Tauri has to send it to the page as JSON.
+- `into_iter()` gives the list away and `iter()` only lends it. The command owns the list that came from the page, so it gives it away and no name is copied.
+- `State<Desk>` is not a parameter that the page sends. Tauri keeps one `Desk` for the whole app and hands it to every command that asks for the type.
+- On the page: a press takes the focus out of a field first, and only then does it become a click. If a message appears in between, the button moves away from under the pointer and the click is lost. So the check waits until the press is over.

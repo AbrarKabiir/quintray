@@ -31,13 +31,15 @@ interface Props {
   folder: string | null;
   /** It was only a folder with photos. */
   onOneByOne: (root: string) => void;
+  /** The way to the pattern of the name. */
+  onRules: () => void;
 }
 
 /** So many names are enough to see that it is the right folder. */
 const SHOWN = 300;
 
 /** An assignment before it is packed, while, and after. */
-export function PackPage({ pack, packing, season, folder, onOneByOne }: Props) {
+export function PackPage({ pack, packing, season, folder, onOneByOne, onRules }: Props) {
   const { does, said } = pack;
   const { seen, root, putBack, job } = packing;
   const now = packPhase(packing);
@@ -95,9 +97,14 @@ export function PackPage({ pack, packing, season, folder, onOneByOne }: Props) {
               )}
             </details>
           )}
-          <button type="button" className="link more" onClick={() => onOneByOne(root)}>
-            This is no assignment
-          </button>
+          <div className="side-links">
+            <button type="button" className="link" onClick={onRules}>
+              Change the name pattern
+            </button>
+            <button type="button" className="link" onClick={() => onOneByOne(root)}>
+              This is no assignment
+            </button>
+          </div>
         </>
       )}
       {weight && <p className="weight">{weight}</p>}
@@ -125,6 +132,7 @@ function Name({ pack, packing }: { pack: Pack; packing: Packing }) {
               {FIELDS[field]}
               <input
                 type="text"
+                className="field"
                 autoComplete="off"
                 spellCheck={false}
                 maxLength={60}

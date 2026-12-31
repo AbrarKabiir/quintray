@@ -121,6 +121,22 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     );
     await expect(page.locator('.weight')).toBeVisible();
   },
+  'an assignment': async (page) => {
+    await open(page, 'id=2211043');
+    await go(page, 'Share');
+    await page.evaluate(() => window.standIn.dropPapers('Lab3'));
+    await expect(page.locator('.rows.left')).toBeVisible();
+  },
+  'limits and names': async (page) => {
+    await open(page);
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type('limits');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.takes')).toBeVisible();
+    await page.getByLabel('Limit of WhatsApp').fill('a lot');
+    await page.getByLabel('Limit of WhatsApp').press('Enter');
+    await expect(page.locator('.panel [role=alert]')).toBeVisible();
+  },
   'dark room': async (page) => {
     await open(page);
     await go(page, 'Study');

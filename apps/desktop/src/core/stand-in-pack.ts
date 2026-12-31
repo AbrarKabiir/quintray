@@ -31,6 +31,12 @@ export function packSeen(root: string, putBack: readonly string[]): PackSeen {
 }
 
 export function named(pattern: string, words: PackWords): Named {
+  const wrong = (problem: string): Named => ({ name: null, problem });
+  if (!pattern.trim()) return wrong('The name is empty.');
+  if (/\{[^}]*$/.test(pattern)) return wrong('In the pattern, a { is never closed.');
+  const strange = /\{(?!(?:id|course|task|name|date)\})(.*?)\}/.exec(pattern)?.[1];
+  if (strange !== undefined)
+    return wrong(`The pattern has {${strange}} in it, and Quintray does not know what that is.`);
   let missing = '';
   const name = pattern.replaceAll(/\{(\w+)\}/g, (_, word: string) => {
     const text = words[word as keyof PackWords].trim();

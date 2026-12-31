@@ -14,16 +14,18 @@ interface Props {
   season: Season;
   folder: string | null;
   onEngine: () => void;
+  /** The way to the limits and the pattern of names. */
+  onRules: () => void;
 }
 
 /** The post room: what a file may weigh, and what it weighs now. */
-export function ShareRoom({ share, looking, season, folder, onEngine }: Props) {
+export function ShareRoom({ share, looking, season, folder, onEngine, onRules }: Props) {
   const { parcels, jobs, desk, does, pack } = share;
   if (pack.packing) {
     const { packing } = pack;
     return (
       <PackPage
-        {...{ pack, packing, season, folder }}
+        {...{ pack, packing, season, folder, onRules }}
         onOneByOne={(root) => void does.oneByOne(root)}
       />
     );
@@ -83,9 +85,14 @@ export function ShareRoom({ share, looking, season, folder, onEngine }: Props) {
       )}
       {share.note && <p className="left-out">{share.note}</p>}
       {now === 'ready' && (
-        <button type="button" className="link more" onClick={does.chooseFiles}>
-          Add more files
-        </button>
+        <div className="side-links">
+          <button type="button" className="link" onClick={does.chooseFiles}>
+            Add more files
+          </button>
+          <button type="button" className="link" onClick={onRules}>
+            Change the limits
+          </button>
+        </div>
       )}
     </Panel>
   );

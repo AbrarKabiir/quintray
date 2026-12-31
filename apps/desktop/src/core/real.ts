@@ -61,6 +61,8 @@ export const core: Core = {
   languages: () => invoke('languages'),
   showLanguages: () => void invoke('show_languages'),
   limits: () => invoke('limits'),
+  saveLimits: (all) => invoke('save_limits', { all }),
+  resetLimits: () => invoke('reset_limits'),
   copyText: (text) => invoke('copy_text', { text }),
   cancel: (job) => void forJobs(() => invoke('cancel', { job: BASE + job })),
   cancelAll: () => void forJobs(() => invoke('cancel_all')),

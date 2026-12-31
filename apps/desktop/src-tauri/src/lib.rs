@@ -93,6 +93,8 @@ pub fn run() -> tauri::Result<()> {
             commands::languages,
             commands::show_languages,
             commands::limits,
+            commands::save_limits,
+            commands::reset_limits,
             commands::folders,
             commands::pack_list,
             commands::pack_name,
