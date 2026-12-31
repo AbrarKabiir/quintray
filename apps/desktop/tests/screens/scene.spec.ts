@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { JobState } from '../../src/core/core';
 import { expect, look, test } from './look';
 
 const house = (page: Page) =>
@@ -89,6 +90,97 @@ test('what moves stays within the budget, and comes to rest', async ({ page }) =
     calls: number;
     triangles: number;
   };
+  expect(most.calls).toBeGreaterThan(20);
+  expect(most.calls).toBeLessThanOrEqual(100);
+  expect(most.triangles).toBeLessThanOrEqual(100_000);
+  const { frames } = await house(page);
+  await page.waitForTimeout(600);
+  expect((await house(page)).frames).toBe(frames);
+});
+
+// ---- the post room ----
+
+const send = async (page: Page, ...names: string[]) => {
+  await page.goto('/?by-hand&id=2211043');
+  await page.getByRole('navigation').getByRole('button', { name: 'Share' }).click();
+  await scaleOf(page).toEqual({ number: '', size: 0.38, needle: 0, stamped: false });
+  await page.evaluate((all) => window.standIn.dropPapers(...all), names);
+};
+/** In motion it takes as many frames as it takes, and a busy PC draws few of them. */
+const scaleOf = (page: Page) =>
+  expect.poll(
+    async () => {
+      const { rests, scale } = await house(page);
+      return rests ? scale : null;
+    },
+    { timeout: 20_000 },
+  );
+const say = (page: Page, name: string, state: JobState) =>
+  page.evaluate(([n, s]) => window.standIn.say(n, s), [name, state] as const);
+const small: JobState = {
+  ...{ is: 'done', path: 'C:\\Users\\Sam\\Desktop\\beach (small).jpg', proof: 'Checked.' },
+  ...{ notes: [], bytes: 9_600_000 },
+};
+
+test('the parcel follows the limit, and has no number before there is a file', async ({ page }) => {
+  await send(page, 'beach.jpg');
+  await scaleOf(page).toMatchObject({ number: '10 MB', needle: 0.5, stamped: false });
+  const { size } = (await house(page)).scale;
+  await page.getByRole('radio', { name: 'WhatsApp' }).click();
+  await scaleOf(page).toMatchObject({ number: '64 MB' });
+  expect((await house(page)).scale.size).toBeGreaterThan(size);
+  await page.getByRole('radio', { name: 'Instagram' }).click();
+  await scaleOf(page).toMatchObject({ number: '1080 px' });
+  await look(page, 'scene-parcel');
+});
+
+test('what fits gets its tick, and the plane lifts off', async ({ page }) => {
+  await send(page, 'beach.jpg');
+  await page.locator('.panel .main').click();
+  await scaleOf(page).toMatchObject({ number: '10 MB', stamped: false });
+  await say(page, 'beach.jpg', small);
+  await scaleOf(page).toMatchObject({ number: '9.6 MB', stamped: true });
+  await look(page, 'scene-parcel-fits');
+  await page.locator('.panel .main').click();
+  await scaleOf(page).toEqual({ number: '', size: 0.38, needle: 0, stamped: false });
+});
+
+test('what cannot get that small has its needle beyond the mark, and no tick', async ({ page }) => {
+  await send(page, 'final-report.pdf');
+  await page.locator('.panel .main').click();
+  const reason = 'It cannot get that small.';
+  await say(page, 'final-report.pdf', {
+    ...{ is: 'failed', reason, next: 'smallest', log: '', smallest: 32_400_000 },
+  });
+  await scaleOf(page).toMatchObject({ number: '32.4 MB', stamped: false });
+  expect((await house(page)).scale.needle).toBeGreaterThan(0.6);
+  await look(page, 'scene-parcel-heavy');
+});
+
+test('an assignment stands on the same scale', async ({ page }) => {
+  await send(page, 'Lab3');
+  await scaleOf(page).toMatchObject({ number: '10 MB', stamped: false });
+});
+
+test('the parcel stays within the budget, and comes to rest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await send(page, 'beach.jpg');
+  await page.evaluate(() => {
+    const { house } = Reflect.get(window, 'quintray') as typeof import('../../src/stats').stats;
+    const most = { calls: 0, triangles: 0 };
+    Object.assign(window, { most });
+    const watch = () => {
+      most.calls = Math.max(most.calls, house.calls);
+      most.triangles = Math.max(most.triangles, house.triangles);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await page.getByRole('radio', { name: 'WhatsApp' }).click();
+  await page.locator('.panel .main').click();
+  await say(page, 'beach.jpg', small);
+  await scaleOf(page).toMatchObject({ number: '9.6 MB', stamped: true });
+  const most = (await page.evaluate(() => Reflect.get(window, 'most'))) as Record<string, number>;
   expect(most.calls).toBeGreaterThan(20);
   expect(most.calls).toBeLessThanOrEqual(100);
   expect(most.triangles).toBeLessThanOrEqual(100_000);

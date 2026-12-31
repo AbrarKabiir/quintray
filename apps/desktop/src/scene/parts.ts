@@ -5,7 +5,7 @@ import { ground, summer, winter } from './outside';
 import { CARD, card, convertRoom, GEARS, gear } from './rooms/convert';
 import { clip, deskSheet, deskSheetFace, documentsRoom, lid, light } from './rooms/documents';
 import { findRoom } from './rooms/find';
-import { shareRoom } from './rooms/share';
+import { hand, parcel, plane, dialFace as scaleFace, shareRoom, tick } from './rooms/share';
 import { studyRoom } from './rooms/study';
 import type { Tool } from './seasons';
 import { shell } from './shell';
@@ -59,5 +59,10 @@ export function partsOfTheHouse(): Part[] {
     part('clip', clip()),
     part('lid', lid()),
     part('light of the scanner', plain(light()), false),
+    part('parcel', parcel()),
+    part('tick', plain(tick()), false),
+    part('dial of the scale', plain(scaleFace()), false),
+    part('needle', hand(), false),
+    part('paper plane', plane()),
   ];
 }

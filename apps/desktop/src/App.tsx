@@ -23,6 +23,7 @@ import { airOf, isBright, lookOf, type Season, type Tool } from './scene/seasons
 import { LimitsPage } from './settings/LimitsPage';
 import { SettingsPanel } from './settings/SettingsPanel';
 import { useSettings } from './settings/useSettings';
+import { useScale } from './share/onScale';
 import { ShareRoom } from './share/ShareRoom';
 import { useLimits } from './share/useLimits';
 import { useShare } from './share/useShare';
@@ -142,6 +143,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
   const still = useStill();
   const files = useBelt(convert.rows, convert.busy, still);
   const desk = useDesk(papers);
+  const post = useScale({ parcels: share.parcels, jobs: share.jobs, aim: share.desk.aim }, packing);
   // What is moving in this moment arrives at once.
   useEffect(() => {
     if (still) for (const animation of document.getAnimations()) animation.finish();
@@ -223,6 +225,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
               built={BUILT}
               files={files}
               desk={desk}
+              post={post}
               busy={busy}
               still={still}
               panel={panel}

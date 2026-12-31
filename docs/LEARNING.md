@@ -675,3 +675,12 @@ The page asks what an assignment would contain. The answer is `PackSeen`: either
 - `into_iter()` gives the list away and `iter()` only lends it. The command owns the list that came from the page, so it gives it away and no name is copied.
 - `State<Desk>` is not a parameter that the page sends. Tauri keeps one `Desk` for the whole app and hands it to every command that asks for the type.
 - On the page: a press takes the focus out of a field first, and only then does it become a click. If a message appears in between, the button moves away from under the pointer and the click is lost. So the check waits until the press is over.
+
+## 14. A number that has to be seen
+
+A photo has 3 MB and a video has 900 MB. On a dial with even steps every photo would lie at the far left. So the dial counts in steps of ten times as much: `log(value / least) / log(most / least)` is 0 for 100 KB, 1 for 1 GB, and a limit of 10 MB stands in the middle.
+
+- Likely question: "Why is that sum in a file of its own?" `weigh()` takes what the person has chosen and gives back a size, an angle and a text. It knows nothing about 3D, so a test needs no graphics chip and runs in a millisecond. The scene only draws what it is told.
+- The same idea in Rust is a "pure function": the same input always gives the same output, and nothing else changes. The core has many, such as `media_plan`, which decides everything before FFmpeg starts.
+- A spring does not know how long it takes. It has a stiffness and a brake, and it comes to rest by itself. After that no picture is drawn any more, and a test counts the pictures to prove it.
+- The dial is a picture that is painted once for each number and then kept. When a new one comes, the old one is given back with `dispose()`. JavaScript cleans up its own memory, but not the memory of the graphics chip. In Rust `Drop` would do that by itself.

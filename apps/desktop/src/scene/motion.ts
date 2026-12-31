@@ -43,6 +43,12 @@ export interface HouseSprings {
   lid: Spring;
   /** The light of the scanner, from one side to the other. */
   beam: Spring;
+  /** The side of the parcel on the scale. */
+  parcel: Spring;
+  /** From the left end of the dial to the right one. */
+  needle: Spring;
+  /** 1 once the tick is on the parcel and the paper plane is in the air. */
+  sent: Spring;
   /** The gears and the arrows on the machine. */
   turn: Spring;
   /** The angle of the whole house. */
@@ -104,6 +110,9 @@ export function houseSprings(): HouseSprings {
     clip: springs.add(0, 40, 10),
     lid: springs.add(LID_AJAR, 30, 9),
     beam: springs.add(0, 7, 5.2),
+    parcel: springs.add(0.38, 60, 11),
+    needle: springs.add(0, 40, 9),
+    sent: springs.add(0, 9, 4.4),
     turn: springs.add(0, 16, 7, UNSEEN_TURN),
     angle: springs.add(0.3, 20, 8.5),
     pointerX: springs.add(0, 22, 9),
@@ -129,11 +138,15 @@ export function houseSprings(): HouseSprings {
         for (const [name, spring] of Object.entries(paper)) yield [`paper ${i} ${name}`, spring];
       }
       const { clip, lid, beam, turn, angle, pointerX, pointerY } = house;
+      const { parcel, needle, sent } = house;
       const { squash, hop, arrive, light, season } = house;
       yield* Object.entries({
         clip,
         lid,
         beam,
+        parcel,
+        needle,
+        sent,
         turn,
         angle,
         pointerX,

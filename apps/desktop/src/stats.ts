@@ -15,6 +15,8 @@ export const stats = {
     belt: [] as { label: string; colour: string; x: number }[],
     /** What stood on the desk of the office at that moment. */
     desk: { papers: [] as string[], bound: false, open: false },
+    /** What the scale in the post room showed at that moment. */
+    scale: { number: '', size: 0, needle: 0, stamped: false },
   },
   /** How many rows of the list have been drawn. */
   rows: 0,

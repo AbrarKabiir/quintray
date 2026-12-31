@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
-import { INK } from './measures';
+import { INK, PAPER } from './measures';
 
 /** Words and pictures inside the scene. Each is drawn once, with the app's own fonts. */
 
@@ -173,11 +173,69 @@ export function sheetPicture() {
       [label, name] = [nowLabel, nowName];
       redraw.get(texture)?.();
     },
-    dispose: () => {
-      redraw.delete(texture);
-      texture.dispose();
-    },
+    dispose: () => forget(texture),
   };
+}
+
+/** The face of the scale: how far the limit is in green, its mark in red, and a number. */
+export function dialPicture() {
+  let [number, unit] = ['', ''];
+  let mark: number | null = null;
+  const angle = (at: number) => Math.PI * (0.8 + at * 1.4);
+  const texture = drawn(256, 256, (g, w, h) => {
+    fill(g, PAPER, 0, 0, w, h);
+    const arc = (from: number, to: number, colour: string) => {
+      g.strokeStyle = colour;
+      g.beginPath();
+      g.arc(128, 128, 100, from, to);
+      g.stroke();
+    };
+    g.lineWidth = 24;
+    arc(angle(0), angle(1), '#eadfc8');
+    if (mark !== null) {
+      arc(angle(0), angle(mark), '#2f9e5f');
+      arc(angle(mark) - 0.02, angle(mark) + 0.07, '#c8413a');
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = INK;
+    // Four digits have to fit between the ends of the arc.
+    g.font = `700 ${number.length > 3 ? 46 : 60}px "Instrument Sans Variable", sans-serif`;
+    g.fillText(number, 128, 188);
+    g.fillStyle = '#5b5a5e';
+    g.font = '700 32px "Instrument Sans Variable", sans-serif';
+    g.fillText(unit, 128, 229);
+  });
+  return {
+    texture,
+    show: (nowNumber: string, nowUnit: string, nowMark: number | null) => {
+      if (number === nowNumber && unit === nowUnit && mark === nowMark) return;
+      [number, unit, mark] = [nowNumber, nowUnit, nowMark];
+      redraw.get(texture)?.();
+    },
+    dispose: () => forget(texture),
+  };
+}
+
+export function tickPicture() {
+  const texture = drawn(128, 128, (g, w, h) => {
+    fill(g, '#17633d', 0, 0, w, h);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 16;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(36, 68);
+    g.lineTo(56, 88);
+    g.lineTo(94, 44);
+    g.stroke();
+  });
+  return { texture, dispose: () => forget(texture) };
+}
+
+function forget(texture: CanvasTexture) {
+  redraw.delete(texture);
+  texture.dispose();
 }
 
 /** Two arrows that chase each other, on the front of the machine. */
