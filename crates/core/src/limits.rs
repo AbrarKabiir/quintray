@@ -8,7 +8,7 @@ use std::{fs, io};
 use serde::{Deserialize, Serialize};
 
 use crate::keep;
-use crate::output::in_words;
+use crate::output::{in_words, size};
 
 /// The file in the data folder.
 pub const NAME: &str = "limits.json";
@@ -29,6 +29,33 @@ pub struct Limit {
     /// In pixels, for photos and videos.
     #[serde(default)]
     pub width: Option<u32>,
+}
+
+impl Limit {
+    /// "64 MB", "1080 pixels wide", or both.
+    pub fn in_words(&self) -> String {
+        let size = self.bytes.map(size);
+        let width = self.width.map(|width| format!("{width} pixels wide"));
+        let both: Vec<String> = size.into_iter().chain(width).collect();
+        both.join(", ")
+    }
+}
+
+/// "10mb", "1.5 GB" or "800 kb" in bytes. A number alone counts bytes.
+pub fn size_from(text: &str) -> Option<u64> {
+    let text = text.trim().to_lowercase();
+    let end = text.find(|c: char| !c.is_ascii_digit() && c != '.');
+    let (number, unit) = text.split_at(end.unwrap_or(text.len()));
+    let times = match unit.trim() {
+        "" | "b" => 1.0,
+        "k" | "kb" => 1e3,
+        "m" | "mb" => 1e6,
+        "g" | "gb" => 1e9,
+        _ => return None,
+    };
+    let bytes = number.parse::<f64>().ok()? * times;
+    // Far more than any drive holds, and far less than what a double can count exactly.
+    (bytes < 1e15).then_some(bytes.round() as u64)
 }
 
 /// Why a list was not saved, in words for the person.
@@ -119,4 +146,27 @@ fn tidy(limits: &[Limit]) -> Result<Vec<Limit>, LimitError> {
         });
     }
     Ok(tidy)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_are_read_as_people_write_them() {
+        for (text, bytes) in [
+            ("10mb", Some(10_000_000)),
+            (" 1.5 GB ", Some(1_500_000_000)),
+            ("800 kb", Some(800_000)),
+            ("1000", Some(1000)),
+            ("0.29MB", Some(290_000)),
+            ("ten", None),
+            ("10 cats", None),
+            ("1.2.3mb", None),
+            ("", None),
+            ("999999999999gb", None),
+        ] {
+            assert_eq!(size_from(text), bytes, "{text}");
+        }
+    }
 }

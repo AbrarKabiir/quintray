@@ -639,3 +639,12 @@ A ZIP that was written without an error can still be wrong: a file changed while
 - `symmetric_difference` of two sets gives what is in only one of them. One line finds files that are missing and files that are too many.
 - `value: &dyn Fn(&str) -> Option<String>` takes any function that looks up a word. The tests give a small list, the program gives the settings.
 - `Box<Problem>` inside `Problem`: a type that holds itself directly would have no fixed size. The box is a pointer, and that has one.
+
+## 10. Mistakes that are found before the work starts
+
+`--under whatsapp` has to become a limit. clap calls a function of mine for that, `share::limit`, while it reads the command line. When it returns an `Err`, clap prints my sentence, shows how the command is used and ends with code 2. Nothing has been started by then.
+
+- Likely question: "Why a type for each command, and not a list of words?" After `Cli::parse()` the values are a `PathBuf`, a `Limit`, a `bool`. No later line has to ask again whether the text was a number. People call this "parse, don't validate".
+- `#[derive(Parser)]` is a macro that writes code from the struct. The `///` comments become the help text, so the help cannot be out of date.
+- `match names[..]` looks at a slice: `[]` is none, `[_]` is exactly one, `_` is more. Three cases, three answers for the person.
+- `limit.cloned()` turns an `Option<&Limit>` into an `Option<Limit>`. Every job gets a copy of its own, because the jobs run in other threads and may outlive the function.

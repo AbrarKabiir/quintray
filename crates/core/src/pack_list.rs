@@ -32,8 +32,10 @@ const LARGEST_TEXT: u64 = 5_000_000;
 pub enum Reason {
     /// The name of a folder that a program fills by itself.
     MadeAgain,
-    /// What was found, such as "a private key".
+    /// What was found in it, such as "a private key".
     Secret(&'static str),
+    /// What a file with such a name holds.
+    SecretName(&'static str),
     /// It leads to another place, which may be outside the folder.
     Link,
     Clutter,
@@ -45,6 +47,7 @@ impl Reason {
         match self {
             Reason::MadeAgain => "A program makes this again by itself.".into(),
             Reason::Secret(what) => format!("There is {what} in it."),
+            Reason::SecretName(what) => format!("A file with this name holds {what}."),
             Reason::Link => "This only points to another place.".into(),
             Reason::Clutter => "Windows or another program left this behind.".into(),
         }
@@ -141,9 +144,7 @@ impl Walk<'_> {
                 } else if CLUTTER.contains(&name.as_str()) || name.starts_with("~$") {
                     Some(Reason::Clutter)
                 } else {
-                    secret_in(&whole, &name, bytes)
-                        .map_err(Problem::Input)?
-                        .map(Reason::Secret)
+                    secret_in(&whole, &name, bytes).map_err(Problem::Input)?
                 };
                 self.add(path, bytes, 1, reason);
             }
@@ -199,20 +200,20 @@ impl Walk<'_> {
 }
 
 /// Says what is secret in a file, by its name or by its content.
-fn secret_in(path: &Path, name: &str, bytes: u64) -> io::Result<Option<&'static str>> {
+fn secret_in(path: &Path, name: &str, bytes: u64) -> io::Result<Option<Reason>> {
     let ending = Path::new(name)
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or_default();
     let is_example = ["example", "sample", "template", "dist"].contains(&ending);
     if name == ".env" || name.starts_with(".env.") && !is_example {
-        return Ok(Some("passwords, by its name"));
+        return Ok(Some(Reason::SecretName("passwords")));
     }
     if ["pfx", "p12", "jks", "keystore", "kdbx"].contains(&ending) {
-        return Ok(Some("a private key, by its name"));
+        return Ok(Some(Reason::SecretName("a private key")));
     }
     if [".netrc", ".git-credentials", ".pgpass"].contains(&name) {
-        return Ok(Some("a password, by its name"));
+        return Ok(Some(Reason::SecretName("a password")));
     }
     if bytes > LARGEST_TEXT {
         return Ok(None);
@@ -229,7 +230,7 @@ fn secret_in(path: &Path, name: &str, bytes: u64) -> io::Result<Option<&'static 
     if text.iter().take(8000).any(|byte| *byte == 0) {
         return Ok(None);
     }
-    Ok(secret_in_text(&text))
+    Ok(secret_in_text(&text).map(Reason::Secret))
 }
 
 /// How the keys of well-known services begin, how many letters follow at least, and what they are.

@@ -19,8 +19,11 @@ use quintray_core::queue::{Job, Limits, Queue, State, Task};
 use quintray_core::session::{Session, data_folder};
 
 use papers::{Microsoft, Pictures, Place, Range};
+use quintray_core::limits::Limit;
+use share::Assignment;
 
 mod papers;
+mod share;
 mod star;
 
 /// What a program returns after Ctrl+C.
@@ -136,6 +139,50 @@ enum Command {
         #[command(flatten)]
         place: Place,
     },
+    /// Make photos, PDFs and videos fit under a limit
+    Fit {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// A size such as 10mb, or a name from "quintray limits": whatsapp
+        #[arg(long, value_parser = share::limit)]
+        under: Limit,
+        /// If it cannot get that small, save the smallest one
+        #[arg(long)]
+        or_smallest: bool,
+        /// Take out place, time and camera as well
+        #[arg(long)]
+        clean: bool,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Take place, time and camera out of photos and videos
+    Clean {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Put a folder into a ZIP to hand it in, without secrets and without what programs make again
+    Pack {
+        #[arg(value_name = "FOLDER")]
+        folder_to_pack: PathBuf,
+        /// The name of the ZIP. Without this, the name of the folder
+        #[arg(long)]
+        name: Option<String>,
+        /// Do not save it when it is larger than this: 10mb, or a name from "quintray limits"
+        #[arg(long, value_parser = share::limit)]
+        under: Option<Limit>,
+        /// Pack these too, although Quintray would leave them out: bin,keys/server.pem
+        #[arg(long, value_delimiter = ',')]
+        put_back: Vec<PathBuf>,
+        /// Only show what would be in it
+        #[arg(long)]
+        list: bool,
+        #[command(flatten)]
+        place: Place,
+    },
+    /// Show the limits of apps and portals
+    Limits,
     /// Show which languages can be read
     Languages,
     /// Show what each format can become
@@ -240,6 +287,36 @@ fn run(command: Command) -> io::Result<ExitCode> {
         } => together(&files, |files| {
             vec![papers::read(files, language, own_languages(), pdf, &place)]
         }),
+        Command::Fit {
+            files,
+            under,
+            or_smallest,
+            clean,
+            place,
+        } => each(&files, |files| {
+            share::fit(files, Some(&under), clean, or_smallest, &place)
+        }),
+        Command::Clean { files, place } => {
+            each(&files, |files| share::fit(files, None, true, false, &place))
+        }
+        Command::Pack {
+            folder_to_pack,
+            name,
+            under,
+            put_back,
+            list,
+            place,
+        } => share::pack(
+            Assignment {
+                root: absolute(&folder_to_pack),
+                name,
+                limit: under,
+                put_back,
+                only_list: list,
+            },
+            &place,
+        ),
+        Command::Limits => share::list_limits(),
         Command::Languages => list_languages(),
         Command::Formats => formats(),
         Command::Engines => engines(),

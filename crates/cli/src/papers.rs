@@ -240,6 +240,7 @@ pub fn missing(report: &Report) -> Vec<String> {
 pub fn advice(next: NextStep, file: &str) -> Option<String> {
     match next {
         NextStep::AskFirst => Some("If that is fine for you, add --allow-microsoft.".into()),
+        NextStep::Smallest => Some("To save that one, add --or-smallest.".into()),
         NextStep::ReadScan => Some(format!("Try: quintray read \"{file}\"")),
         _ => None,
     }
