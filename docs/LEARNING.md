@@ -692,3 +692,12 @@ Quintray says "No place, time or camera is in it". A test that asks Quintray aga
 - Likely question: "What is the difference between a unit test and these?" A unit test calls one function in the same program. These start the finished program, drop real files into its window and look at the drive afterwards. They are slow, so there are few of them, and they find what falls between the parts.
 - The program under test writes its data into a folder of its own: `QUINTRAY_DATA_DIR`. Without that, a test would change the settings of the person who runs it.
 - `file.fill(…)`, `blur()` and `press('Enter')` go through the real keyboard and the real focus. The restart in the last test closes the whole program and opens it again, so only what is on the drive can survive.
+
+## 16. A number that can be believed
+
+"It feels fast" is no result. So each number has a limit from the spec, and the test fails above it. The one that needs the most care is "the house costs one second at most": the same video is made three times with the 3D scene and three times without it, in turns, and the middle of each three counts.
+
+- Likely question: "Why the middle and not the average?" If Windows starts an update during one run, the average is wrong and the middle one is not. In turns, because a PC that gets warm becomes slower, and then both sides lose the same.
+- "Longest task 0 ms" comes from the browser: a `PerformanceObserver` reports every piece of work that holds up the page for more than 50 ms. Nothing was reported while 5,000 files were looked through, because Rust does that in a thread of its own.
+- In Rust `Instant::now()` and `elapsed()` measure time. `SystemTime` is for dates: it can jump when Windows sets its clock, and `Instant` never goes back.
+- A measurement is only fair when it has the PC for itself. The same test is slower beside a compiler, and that says nothing about Quintray.
