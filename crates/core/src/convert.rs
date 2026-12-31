@@ -137,6 +137,12 @@ pub enum Problem {
     NoFolder,
     #[error("There are more than 20,000 files in it. Choose the folder with your work.")]
     TooManyFiles,
+    #[error("Nothing is left to pack.")]
+    NothingToPack,
+    #[error("The ZIP is {}, and that is too large. The largest files are {largest}.", size(*bytes))]
+    PackTooLarge { bytes: u64, largest: String },
+    #[error("{0} was changed while it was packed. Try again.")]
+    ChangedMeanwhile(String),
     #[error("There is no place, time or camera in this file.")]
     NothingToRemove,
     #[error("This fits already. Send it as it is.")]
@@ -213,9 +219,11 @@ impl Problem {
     pub fn next(&self) -> NextStep {
         match self {
             Problem::Empty | Problem::Damaged(_) => NextStep::OtherCopy,
-            Problem::Input(_) | Problem::InUse(_) | Problem::Stuck(_) | Problem::Windows(_) => {
-                NextStep::Again
-            }
+            Problem::Input(_)
+            | Problem::ChangedMeanwhile(_)
+            | Problem::InUse(_)
+            | Problem::Stuck(_)
+            | Problem::Windows(_) => NextStep::Again,
             Problem::Save(SaveError::Other(_)) => NextStep::Again,
             Problem::Save(_) => NextStep::OtherFolder,
             Problem::EngineMissing(_) => NextStep::Engine,
@@ -236,6 +244,8 @@ impl Problem {
             | Problem::CannotShrink
             | Problem::NoFolder
             | Problem::TooManyFiles
+            | Problem::NothingToPack
+            | Problem::PackTooLarge { .. }
             | Problem::NothingToRemove
             | Problem::FitsAlready
             | Problem::NoWords

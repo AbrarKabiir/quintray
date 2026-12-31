@@ -629,3 +629,13 @@ A folder can hold a link that leads back into itself. A walk that follows it nev
 - `struct Walk<'a>` borrows the folder and the list of exceptions instead of copying them. It lives only as long as the call that made it.
 - `Reason::Secret(&'static str)`: the text is built into the program, so no memory has to be asked for. It is valid as long as the program runs.
 - `fs::FileType` comes with the entry of the folder and costs nothing. `metadata()` opens each file again.
+
+## 9. Proof by doing it
+
+A ZIP that was written without an error can still be wrong: a file changed while it was read, or a name was stored in a way that Windows does not like. So Quintray unpacks it into an empty folder and compares that folder with the original, name by name and byte by byte. The spec asks for hashes. Comparing the bytes says more and costs the same, because both files are read to the end anyway.
+
+- Likely question: "Why `BufReader` and `BufWriter`?" Each `read` or `write` on a `File` asks Windows, and that is slow for small pieces. A buffer collects them in memory and asks once for many.
+- A `BufWriter` that is dropped writes the rest and hides any error. That is why `flush()?` stands at the end: a full drive has to be noticed.
+- `symmetric_difference` of two sets gives what is in only one of them. One line finds files that are missing and files that are too many.
+- `value: &dyn Fn(&str) -> Option<String>` takes any function that looks up a word. The tests give a small list, the program gives the settings.
+- `Box<Problem>` inside `Problem`: a type that holds itself directly would have no fixed size. The box is a pointer, and that has one.

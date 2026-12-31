@@ -20,6 +20,7 @@ mod media_check;
 pub mod media_plan;
 pub mod office;
 pub mod output;
+pub mod pack;
 pub mod pack_list;
 pub mod pages;
 pub mod pdf;

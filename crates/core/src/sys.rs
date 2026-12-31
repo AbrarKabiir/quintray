@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT};
 use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW, MOVEFILE_WRITE_THROUGH,
-    MoveFileExW, VS_FIXEDFILEINFO, VerQueryValueW,
+    FileTimeToLocalFileTime, GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW,
+    MOVEFILE_WRITE_THROUGH, MoveFileExW, VS_FIXEDFILEINFO, VerQueryValueW,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -30,6 +30,7 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
     TerminateProcess, WaitForSingleObject,
 };
+use windows::Win32::System::WindowsProgramming::FileTimeToDosDateTime;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_STYLE, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
     IsWindowVisible, WS_MAXIMIZEBOX,
@@ -57,6 +58,21 @@ pub fn rename_without_replacing(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (long(from)?, long(to)?);
     // SAFETY: both strings end with a zero and live until the call returns.
     unsafe { MoveFileExW(&from, &to, MOVEFILE_WRITE_THROUGH) }.map_err(as_io)
+}
+
+/// Day and time of a file as a ZIP stores them, on the clock of this PC. `None` before 1980.
+pub fn dos_time(written: u64) -> Option<(u16, u16)> {
+    let written = FILETIME {
+        dwLowDateTime: written as u32,
+        dwHighDateTime: (written >> 32) as u32,
+    };
+    let (mut here, mut day, mut time) = (FILETIME::default(), 0, 0);
+    // SAFETY: all of them live until the calls return.
+    unsafe {
+        FileTimeToLocalFileTime(&raw const written, &raw mut here).ok()?;
+        FileTimeToDosDateTime(&raw const here, &raw mut day, &raw mut time).ok()?;
+    }
+    Some((day, time))
 }
 
 /// Bytes this person may still write on the drive that holds `folder`.
