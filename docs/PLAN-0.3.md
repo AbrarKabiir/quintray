@@ -65,7 +65,7 @@ Small choices I made, so that you can object:
 
 - **Aim, make, measure, try again.** Quintray guesses the settings, makes the file, looks at its real size and corrects. It never promises a size it has not measured.
 - **At or under the limit, or not done.** The size of the finished file is part of the verifier.
-- **Limits are data.** They live in a file that the settings screen edits: size, longest side, or both.
+- **Limits are data.** They live in a file that the settings screen edits: size, width, or both.
 - **An assignment is checked by opening it.** The zip is unpacked into a temporary folder and every file is compared by hash with its original.
 
 ADRs: replacing pictures with qpdf, limits as data, what counts as a secret.
@@ -76,7 +76,7 @@ As before: a failing test first, all checks at the end, one commit for each step
 
 ### Part A: the ground
 
-- [ ] **1. Limits as data.** Built in, edited, reset. A damaged file gives the built-in ones back. `cargo test -p quintray-core --test limits`
+- [x] **1. Limits as data.** Built in, edited, reset. A damaged file gives the built-in ones back. `cargo test -p quintray-core --test limits`
 - [ ] **2. Test files.** Large pictures, a PDF with each kind of picture, clips of three lengths, project folders with made-up secrets. `cargo test -p quintray-core --test fixtures`
 
 ### Part B: make it fit
@@ -128,7 +128,7 @@ Only the crate `img-parts` from crates.io, with its checksum in `Cargo.lock`, to
 ## 9. Questions
 
 1. **Build 0.3, 0.4 and 0.5 first, and publish once at the end as 0.5.0?** I suggest yes. The spec line "Ship each one publicly before starting the next" changes to say so. 0.2, 0.3 and 0.4 then never get a public release of their own, and the update is tested from 0.1 straight to 0.5.
-2. **May a limit be a size, a longest side in pixels, or both?** I suggest yes. Instagram gets 1080 pixels, the others a size.
+2. **May a limit be a size, a width in pixels, or both?** I suggest yes. Instagram gets 1080 pixels, the others a size.
 3. **Secrets: leave out `.env` files, private keys and files with a known kind of key in them, and show each with its reason?** I suggest yes, and that you can put a file back with a tick, because a false alarm must not break your assignment.
 
 ## 10. Your answers

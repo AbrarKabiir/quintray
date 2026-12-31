@@ -1,9 +1,9 @@
 //! The person's choices, kept in `settings.json` in the data folder.
 
-use std::fs::{self, File};
-use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
+use quintray_core::keep;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -59,15 +59,8 @@ pub fn load(data: &Path) -> Settings {
     settings
 }
 
-/// The old file stays until the new one is complete, so a power cut never leaves half of one.
 pub fn save(data: &Path, settings: &Settings) -> io::Result<()> {
-    fs::create_dir_all(data)?;
-    let new = data.join("settings.json.new");
-    let mut file = File::create(&new)?;
-    file.write_all(&serde_json::to_vec_pretty(settings)?)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(new, data.join(NAME))
+    keep::replace(&data.join(NAME), &serde_json::to_vec_pretty(settings)?)
 }
 
 #[cfg(test)]

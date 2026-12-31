@@ -556,3 +556,14 @@ Somebody with 0.1 installs 0.2 over it. Its settings and history were written by
 - The table of past jobs got one new column in 0.2, for jobs with several files. Quintray looks whether the column is there and adds it if not, with a default. So 0.1 can still use the same table when somebody goes back. A test holds the words that 0.1 wrote, letter for letter, because nobody can change them on a person's PC any more.
 - `Cargo.toml` says `0.2.0` once, in `[workspace.package]`. Every crate takes it with `version.workspace = true`, and `env!("CARGO_PKG_VERSION")` puts it into the program when it is built. A version that is written in two places is wrong in one of them sooner or later.
 - An installer that works on my PC proves little, because I have every library already. The test reads which DLLs each program asks for and looks whether they come along or belong to Windows.
+
+# Release 0.3
+
+## 1. Checked at the border
+
+A limit comes from a person or from a file, so it can be nonsense: no name, no size, the same name twice. One function, `tidy`, looks at the whole list, and both `load` and `save` go through it. After that the rest of the program can trust a limit.
+
+- Likely question: "When do you return `Option` and when `Result`?" `load` has a sensible answer for every trouble, the built-in list, so it returns a plain `Vec`. `save` has to say why it refused, so it returns `Result<(), LimitError>`. `bytes: Option<u64>` says something else again: having no size is allowed.
+- `HashSet::insert` returns `false` when the value was there already. One line asks and remembers.
+- `..limit.clone()` fills the fields that I did not name. When a field is added later, it is not forgotten here.
+- `#[from] io::Error` writes the `From` that `?` needs. That is why `keep::replace(..)?` turns an `io::Error` into a `LimitError` without a word.
