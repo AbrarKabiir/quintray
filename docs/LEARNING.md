@@ -1025,3 +1025,12 @@ Six cards lie in the attic: three to come and three that are done. After an answ
 - Likely question: "`Vec` or `VecDeque` for a queue?" `Vec::remove(0)` moves every other element, so it is O(n). `VecDeque::pop_front` is O(1).
 - `%` of a negative number is negative in Rust, in C and in JavaScript. `rem_euclid` in Rust is never negative. In TypeScript I wrote it by hand, and the test with a day that has just begun needs it.
 - A test found a loop without an end in my first version. A single letter that was wider than the board was cut again and again. Now a word is cut only while it has more than one letter.
+
+## 16. When is something really written?
+
+A test walks through a whole evening in the real window: a card by hand, two from Anki, a calendar, an answer. Then the program is ended hard, as in the Task Manager. When it starts again, the answer is still there.
+
+- `write()` only gives the bytes to Windows, which keeps them in memory for a while. They survive when the program is killed. When the power goes, they do not. Only `File::sync_all()` waits for the disk.
+- Likely question: "What is a write-ahead log?" Each change is first added to the end of a second file, and later moved to its place. A crash in the middle leaves a half line at the end of the log, and the database itself is whole.
+- The cards use `synchronous = FULL`: each answer waits for the disk. The index for the search uses `NORMAL`, which can lose the last moments but never breaks. An index can be made again, and an answer cannot.
+- The page shows the next card only after Rust has said that the answer is kept. So nobody sees a card go that was lost.
