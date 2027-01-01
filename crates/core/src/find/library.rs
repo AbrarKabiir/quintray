@@ -23,7 +23,7 @@ const PORTION: usize = 64;
 #[derive(Debug)]
 pub struct Library {
     data: PathBuf,
-    index: Index,
+    pub(super) index: Index,
     folders: Mutex<Folders>,
     /// Two at once would only do the same work twice.
     one_at_a_time: Mutex<()>,
@@ -529,7 +529,7 @@ fn known(todo: &Todo, hash: Option<[u8; 32]>, note: Note) -> Known {
     }
 }
 
-fn trouble(error: rusqlite::Error) -> Problem {
+pub(super) fn trouble(error: rusqlite::Error) -> Problem {
     if error.sqlite_error_code() == Some(rusqlite::ErrorCode::DiskFull) {
         return Problem::Save(SaveError::Full);
     }

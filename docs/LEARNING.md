@@ -916,3 +916,12 @@ The manual of Anki says how a file has to look. Whether Anki agrees is another q
 - `letters.next_if_eq(&'"')` on a `Peekable` takes the next letter only when it is a quotation mark. So `""` becomes one mark, and a single one ends the field.
 - A line that begins with `#` is a comment in Anki. The card "#include does what?" would have disappeared without a word. It stands in quotation marks now. This was on the list of difficult cards before the code was written.
 - `ok_or(Error::NoCards)?` turns "there is nothing" (`Option`) into "this went wrong" (`Result`).
+
+## 4. One `impl` in two files
+
+`Library` lives in `library.rs`, but the two methods for cards stand in `source.rs`, in a second `impl Library { … }`. Rust allows as many of them as you like within one crate. So a file can be about one question, "where is the file of this card?", and not about one type.
+
+- `pub(super) index` lets the files beside it use the field, and nobody else. Rust has more steps than public and private: `pub(super)`, `pub(crate)`, `pub`.
+- `match (named.next(), named.next())` looks at the first two results at once. `(Some(path), None)` means "exactly one". Counting all of them first would open every file.
+- Likely question: "What is a hash good for here?" It is a short name for the content. Two files with the same SHA-256 are the same file, whatever they are called. That is how git finds a file that was moved, too.
+- `hash.flatten()` makes one `Option` out of two: "the index knows no such file" and "it was never read" are the same answer here.

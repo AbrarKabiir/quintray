@@ -68,7 +68,7 @@ As before, on the branch `release-0.5`.
 - [x] **1. Cards that are kept.** Make, change, delete, undo, a link to a page. A crash loses nothing. `cargo test -p quintray-core --test cards`
 - [x] **2. When a card comes back.** FSRS with a clock that the test controls. `cargo test -p quintray-core --test schedule`
 - [x] **3. To and from Anki.** Tabs, quotation marks, several lines, Bangla. Out and in again gives the same cards. Anki's own library reads them. `cargo test -p quintray-core --test anki_text`
-- [ ] **4. A card from a Find result.** The link still works after the file has moved inside a searched folder. `cargo test -p quintray-core --test card_source`
+- [x] **4. A card from a Find result.** The link still works after the file has moved inside a searched folder. `cargo test -p quintray-core --test card_source`
 
 ### Part B: practice, each with a second method
 

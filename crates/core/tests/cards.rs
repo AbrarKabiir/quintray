@@ -6,7 +6,8 @@ use std::path::Path;
 use std::process::Command;
 
 use chrono::{DateTime, Duration, FixedOffset};
-use quintray_core::study::cards::{Card, Error, Notice, Source, Study, Typed, Words};
+use quintray_core::find::source::Source;
+use quintray_core::study::cards::{Card, Error, Notice, Study, Typed, Words};
 
 type Now = DateTime<FixedOffset>;
 

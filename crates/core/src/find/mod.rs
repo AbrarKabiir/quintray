@@ -10,6 +10,7 @@ mod office;
 pub mod photo;
 pub mod read;
 pub mod see;
+pub mod source;
 pub(crate) mod text;
 mod walk;
 pub mod words;

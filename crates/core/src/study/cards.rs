@@ -13,6 +13,7 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehav
 use super::day::{Now, day_of, number};
 use crate::find::ask::is_direction;
 use crate::find::index::Place;
+use crate::find::source::Source;
 use crate::output::{SaveError, in_words};
 
 /// The file in the data folder.
@@ -107,17 +108,6 @@ pub struct Words {
     pub tags: Vec<String>,
     /// `None` when the card is only turned over.
     pub typed: Option<Typed>,
-}
-
-/// The page that a card came from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Source {
-    pub path: PathBuf,
-    pub place: Place,
-    /// Of the whole file, to find it when it has moved.
-    pub hash: Option<[u8; 32]>,
-    /// What was asked for, to mark it on the page.
-    pub asked: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -239,6 +229,12 @@ impl Study {
     pub fn bring_back(&self, id: i64) -> Result<()> {
         let order = "UPDATE cards SET deleted = NULL WHERE id = ?1";
         self.change_db(|db| one(db.execute(order, [id])))
+    }
+
+    /// The file of this card is somewhere else now.
+    pub fn follow(&self, id: i64, path: &Path) -> Result<()> {
+        let order = "UPDATE cards SET path = ?2 WHERE id = ?1 AND path IS NOT NULL";
+        self.change_db(|db| one(db.execute(order, params![id, path.to_string_lossy()])))
     }
 
     pub fn card(&self, id: i64) -> Result<Option<Card>> {

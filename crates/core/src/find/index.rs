@@ -395,6 +395,39 @@ impl Index {
             .map(drop)
     }
 
+    /// `None` when the file is not known, or was not read.
+    pub(crate) fn hash_of(&self, path: &Path) -> Sql<Option<[u8; 32]>> {
+        let hash = lock(&self.reader)
+            .prepare_cached("SELECT hash FROM files WHERE path = ?1")?
+            .query_row([text(path)], |row| row.get(0))
+            .optional()?;
+        Ok(hash.flatten())
+    }
+
+    /// Every file with this content.
+    pub(crate) fn with_hash(&self, hash: [u8; 32]) -> Sql<Vec<PathBuf>> {
+        lock(&self.reader)
+            .prepare_cached("SELECT path FROM files WHERE hash = ?1 ORDER BY path")?
+            .query_map([hash], |row| Ok(row.get::<_, String>(0)?.into()))?
+            .collect()
+    }
+
+    /// Every file with this name, in whatever folder.
+    pub(crate) fn named(&self, name: &str) -> Sql<Vec<PathBuf>> {
+        let name = name.to_lowercase();
+        let db = lock(&self.reader);
+        let mut query = db.prepare_cached("SELECT path FROM files")?;
+        let mut paths = Vec::new();
+        for path in query.query_map([], |row| row.get::<_, String>(0))? {
+            let path = PathBuf::from(path?);
+            let is_it = |found: &std::ffi::OsStr| found.to_string_lossy().to_lowercase() == name;
+            if path.file_name().is_some_and(is_it) {
+                paths.push(path);
+            }
+        }
+        Ok(paths)
+    }
+
     /// The words of a file with the same content whose photos were read.
     pub(crate) fn pieces_of(&self, hash: [u8; 32]) -> Sql<Option<Vec<Piece>>> {
         let db = lock(&self.reader);
