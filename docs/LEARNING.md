@@ -1052,3 +1052,12 @@ A PC with an empty battery can believe that it is 2099. Whoever answers a card o
 - A calendar may say "every second, except these million days". It is a short file with a correct rule, and it took minutes. Now each rule has 0.3 seconds, all of them together have 3, and what does not fit is counted and said.
 - Likely question: "What is a denial of service, in one file?" A small input that causes very much work. Limits for the size do not help against it. A limit for time does.
 - Likely question: "Why was adding tags quadratic?" `Vec::contains` looks at every element, and it was called for every new tag. A `HashSet` beside the `Vec` answers in the same time however many there are, and the `Vec` keeps the order.
+
+## 19. What a compiler cannot see
+
+For Study I deleted a few lines of CSS that seemed to belong to the dark room only. Two other panels used them, and their lists got round dots. No test for behaviour saw it, and no compiler could. The pictures did: 158 of them had changed for a good reason, and a small program told me which ones had changed in a place where they should not.
+
+- Likely question: "Why is Rust so strict about `match`?" Every case has to be there. A new room in `enum Room` stops the build at each place that forgot it, and the compiler gives a list. With names in strings, as in CSS, nobody gives that list.
+- `#[non_exhaustive]` is for libraries: it says that more cases may come, so others need a `_` arm. In a program of your own, `_` is a place where a new case gets lost.
+- `cargo clippy` warns about code that nobody calls, because in Rust every use has a name that is looked up. `pub` in a library ends that: somebody outside could use it.
+- A review needs a fixed order. I looked at all 195 pictures side by side, and not only at the new ones. That is how an old sentence on the first screen was found.

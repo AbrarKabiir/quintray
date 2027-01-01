@@ -16,7 +16,7 @@ export function FirstRun({ core, onEngine, onStart }: Props) {
     <Panel
       view="first-run"
       title="Come in"
-      intro="Quintray converts photos, videos and sound, and works with your documents. Your files never leave this PC."
+      intro="Quintray converts and shrinks files, finds what is in them and helps you study. Your files never leave this PC."
       action={
         <button type="button" className="main" onClick={onStart}>
           Bring something in
