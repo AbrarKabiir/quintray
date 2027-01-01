@@ -898,3 +898,12 @@ A release is rehearsed like a play: the installer is built, the program in it is
 - `impl FnOnce(&Transaction) -> Result<T>` says: may be called once, borrows the transaction, and may give back anything. So one function serves for adding, changing and deleting.
 - SQLite writes a change to the drive before it says yes (`synchronous = FULL`). The index does not wait for that, because it can be made again. Cards cannot. The test starts a second program, ends it by force while it writes, and counts.
 - A damaged file gets another name and is never deleted. The copy of the last day takes its place.
+
+## 2. The clock is a parameter
+
+`study.next(now)` gets the time from whoever calls. If the function asked Windows itself, a test could not know the answer, and the night when the clocks change comes twice a year. Now a test says "it is 28 March 2027, four in the morning in Berlin" and looks what happens.
+
+- Likely question: "How do you test code that depends on the time?" Pass the time in. The same works for chance, for files and for the network.
+- `DateTime<FixedOffset>` is a moment together with the difference to UTC. The day comes from the clock on the wall (`naive_local`), but the time between two answers from the seconds in UTC. So a flight to New York does not make a card younger.
+- `#[derive(Clone, Copy)] enum Grade { Again = 1, Hard, … }`: each value has a number, and `grade as u8` gives it. The way back is not free. `from_number` gives an `Option`, because 7 is no grade. In C, a wrong number would just go on.
+- `proptest` answers three cards in 60 random ways at random moments in random time zones, and checks that no card is lost.

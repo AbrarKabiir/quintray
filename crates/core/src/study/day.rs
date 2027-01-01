@@ -17,3 +17,10 @@ pub fn day_of(now: Now) -> NaiveDate {
 pub(super) fn number(day: NaiveDate) -> i64 {
     (day - NaiveDate::default()).num_days()
 }
+
+/// The way back. A number that is not a day becomes the first day of 1970.
+pub(super) fn day(number: i64) -> NaiveDate {
+    let since = Duration::try_days(number).unwrap_or_default();
+    let day = NaiveDate::default().checked_add_signed(since);
+    day.unwrap_or_default()
+}

@@ -41,6 +41,8 @@ pub enum Error {
     Newer,
     #[error("Your cards could not be saved, because the drive is full.")]
     Full,
+    #[error("Quintray could not work out when this card comes back: {0}")]
+    Schedule(String),
     #[error("The file with your cards could not be used: {0}")]
     Database(rusqlite::Error),
     #[error("The file with your cards could not be used: {}", in_words(.0))]
