@@ -1043,3 +1043,12 @@ With all five rooms open, the window needed 301 MB, and the limit is 300. I trie
 - What did help was a question: what is in there that nobody needs just now? The picture of the shadows takes 19 MB and is used only while a frame is drawn. At rest it is given back.
 - In Rust that would be an `Option`: `take()` gives the value away and leaves `None` behind, and `get_or_insert_with` makes it again when somebody asks. TypeScript has `null` and `??=`, but nothing forces the caller to look.
 - Ten thousand cards are searched in 30 ms without an index. SQLite reads them one after the other, and that is fast enough. An index would be one more thing that can be wrong.
+
+## 18. A clock that lies, and a file that never ends
+
+A PC with an empty battery can believe that it is 2099. Whoever answers a card on that evening has "remembered" it for 72 years, and FSRS plans the next question for the year 2140. So answers that lie in the future are left out when the next day is worked out. They stay written down, because nothing is thrown away.
+
+- `.rev()` walks through the answers from the newest to the oldest, and `break` ends at the first one that can be believed. `is_none_or` is the opposite of `is_some_and`: no earlier answer is fine as well.
+- A calendar may say "every second, except these million days". It is a short file with a correct rule, and it took minutes. Now each rule has 0.3 seconds, all of them together have 3, and what does not fit is counted and said.
+- Likely question: "What is a denial of service, in one file?" A small input that causes very much work. Limits for the size do not help against it. A limit for time does.
+- Likely question: "Why was adding tags quadratic?" `Vec::contains` looks at every element, and it was called for every new tag. A `HashSet` beside the `Vec` answers in the same time however many there are, and the `Vec` keeps the order.

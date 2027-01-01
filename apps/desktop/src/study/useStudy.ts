@@ -35,7 +35,10 @@ export function useStudy(core: Core, onOpen: () => void) {
   const [again, setAgain] = useState<Again | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [note, setNote] = useState('');
+  /** What went wrong with the last thing that was done. */
   const [problem, setProblem] = useState('');
+  /** Why the cards cannot be read. It stays until they can be. */
+  const [unread, setUnread] = useState('');
   /** The deadline that was left out last, until something else is done. */
   const [leftOut, setLeftOut] = useState<number | null>(null);
 
@@ -54,9 +57,9 @@ export function useStudy(core: Core, onOpen: () => void) {
     try {
       show(await core.studyDay());
       setDates(await core.deadlines());
-      setProblem('');
+      setUnread('');
     } catch (error) {
-      setProblem(String(error));
+      setUnread(String(error));
     }
   }, [core, show]);
   // Meanwhile a new day may have begun, or the command line has made a card.
@@ -90,6 +93,7 @@ export function useStudy(core: Core, onOpen: () => void) {
   const go = (page: StudyPage) => {
     setPage(page);
     setNote('');
+    setProblem('');
     setLeftOut(null);
     setAgain(null);
     setShown(null);
@@ -245,8 +249,8 @@ export function useStudy(core: Core, onOpen: () => void) {
   /** For the greeting. */
   const today = useMemo(() => ({ cards: open, deadlines: dueToday }), [open, dueToday]);
   return {
-    ...{ core, day, dates, page, said, turned, again, shown, note, problem, leftOut, today, wall },
-    ...{ cards, practice, does },
+    ...{ core, day, dates, page, said, turned, again, shown, note, leftOut, today, wall },
+    ...{ cards, practice, does, problem: unread || problem },
   };
 }
 

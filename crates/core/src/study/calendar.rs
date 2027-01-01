@@ -1,6 +1,7 @@
 //! Reads calendar files (RFC 5545): which dates there are, and which hour each of them means here.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
 use chrono::{DateTime, Duration, Local, LocalResult, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use icalendar::parser::{Component, Property, read_components, unfold};
@@ -10,7 +11,18 @@ use super::cards::clean;
 use crate::sys;
 
 /// From one date that repeats.
-const MOST: u16 = 500;
+const MOST: usize = 500;
+/// From one file. Nobody has so many, but a file with bad intentions can say "every second".
+const MOST_DATES: usize = 20_000;
+/// Dates that a rule leaves out.
+const MOST_EXCEPT: usize = 5000;
+/// An honest zone has a few hundred letters, and a long history of one some thousands.
+const LARGEST_ZONE: usize = 100_000;
+/// How often a zone may change its rules.
+const MOST_CHANGES: usize = 20;
+/// "Every 30 February" can be searched for a long time. No honest rule needs a hundredth of this.
+const FOR_ONE_RULE: std::time::Duration = std::time::Duration::from_millis(300);
+const FOR_ALL_RULES: std::time::Duration = std::time::Duration::from_secs(3);
 /// A title or a place is one line, and a note can be longer.
 const LINE: usize = 300;
 const NOTE: usize = 4000;
@@ -122,8 +134,11 @@ pub(super) fn read(text: &str, home: Home, window: Window) -> Option<Calendar> {
     };
     let mut zones = Zones {
         home,
+        names: HashMap::new(),
         own: HashMap::new(),
         met_unknown: false,
+        patience: FOR_ALL_RULES,
+        room: MOST_DATES,
     };
     let blocks: Vec<_> = blocks
         .iter()
@@ -210,6 +225,8 @@ fn blocks(text: &str) -> (Vec<String>, u32, bool) {
                             lines += &format!("END:{part}\n");
                         }
                         open = Some((name, lines, inside));
+                    } else if part == "VTIMEZONE" && lines.len() > LARGEST_ZONE {
+                        broken += 1;
                     } else if name == part && inside.is_empty() {
                         blocks.push(format!("{lines}END:{part}\n"));
                     } else if name == part || part == "VCALENDAR" {
@@ -327,9 +344,14 @@ struct Own {
 
 struct Zones {
     home: Home,
+    /// What a name means. Windows has to be asked for some, and that takes time.
+    names: HashMap<String, Option<chrono_tz::Tz>>,
     /// Zones that the file explains itself.
     own: HashMap<String, Own>,
     met_unknown: bool,
+    /// So long may the rules of this file still take, and so many dates may still come.
+    patience: std::time::Duration,
+    room: usize,
 }
 
 impl Zones {
@@ -342,7 +364,7 @@ impl Zones {
             before: 0,
             changes: Vec::new(),
         };
-        for part in &block.components {
+        for part in block.components.iter().take(MOST_CHANGES) {
             let get = |name: &str| part.find_prop(name).map(|property| property.val.as_str());
             let (Some(to), Some(start)) = (
                 get("TZOFFSETTO").and_then(seconds),
@@ -355,7 +377,8 @@ impl Zones {
             own.changes.push((start, to));
             if let Some(rule) = get("RRULE") {
                 let far = start + Duration::days(366 * 600);
-                let more = repeat(rule, start, None, start, far).unwrap_or_default();
+                let more = self.repeat(rule, start, None, (start, far), MOST);
+                let more = more.unwrap_or_default();
                 own.changes.extend(more.into_iter().map(|at| (at, to)));
             }
         }
@@ -369,15 +392,25 @@ impl Zones {
         }
     }
 
+    fn known(&mut self, name: &str) -> Option<chrono_tz::Tz> {
+        if let Some(zone) = self.names.get(name) {
+            return *zone;
+        }
+        let zone = known(name);
+        self.names.insert(name.to_owned(), zone);
+        zone
+    }
+
     fn moment(&mut self, wall: NaiveDateTime, zone: Option<&str>) -> Option<DateTime<Utc>> {
         let Some(name) = zone else {
             return self.home.moment(wall);
         };
-        if let Some(zone) = known(name) {
+        if let Some(zone) = self.known(name) {
             return moment(&zone, wall);
         }
         if let Some(own) = self.own.get(name) {
-            let now = own.changes.iter().rev().find(|(from, _)| *from <= wall);
+            let later = own.changes.partition_point(|(from, _)| *from <= wall);
+            let now = later.checked_sub(1).and_then(|at| own.changes.get(at));
             let ahead = now.map_or(own.before, |(_, ahead)| *ahead);
             let at = wall.checked_sub_signed(Duration::seconds(ahead.into()))?;
             return Some(at.and_utc());
@@ -395,27 +428,74 @@ impl Zones {
     }
 
     /// What the clock on the wall shows in the zone of `like`.
-    fn wall(&self, at: NaiveDateTime, like: &Time) -> NaiveDateTime {
+    fn wall(&mut self, at: NaiveDateTime, like: &Time) -> NaiveDateTime {
         let Time::Wall(_, zone) = like else {
             return at;
         };
         let world = at.and_utc();
         match zone.as_deref() {
-            Some(name) => match (known(name), self.own.get(name)) {
+            Some(name) => match (self.known(name), self.own.get(name)) {
                 (Some(zone), _) => world.with_timezone(&zone).naive_local(),
                 (None, Some(own)) => {
                     let ahead = |by: i32| at + Duration::seconds(by.into());
-                    let now = own
-                        .changes
-                        .iter()
-                        .rev()
-                        .find(|(from, by)| *from <= ahead(*by));
+                    // No place on earth is a day ahead, so only a few are left to look at.
+                    let later = at + Duration::days(1);
+                    let end = own.changes.partition_point(|(from, _)| *from <= later);
+                    let mut before = own.changes.iter().take(end).rev();
+                    let now = before.find(|(from, by)| *from <= ahead(*by));
                     ahead(now.map_or(own.before, |(_, by)| *by))
                 }
                 (None, None) => self.home.on_the_wall(world),
             },
             None => self.home.on_the_wall(world),
         }
+    }
+
+    /// Works out a rule on the clock on the wall, so that ten o'clock stays ten o'clock in summer.
+    fn repeat(
+        &mut self,
+        rule: &str,
+        start: NaiveDateTime,
+        until: Option<NaiveDateTime>,
+        (from, to): (NaiveDateTime, NaiveDateTime),
+        most: usize,
+    ) -> Option<Vec<NaiveDateTime>> {
+        let began = Instant::now();
+        let patience = self.patience.min(FOR_ONE_RULE);
+        if patience.is_zero() {
+            return None;
+        }
+        let utc = |wall: NaiveDateTime| wall.and_utc().with_timezone(&rrule::Tz::UTC);
+        let parts: Vec<String> = rule
+            .trim()
+            .split(';')
+            .filter(|part| !part.is_empty())
+            .filter_map(|part| {
+                if !part.to_ascii_uppercase().starts_with("UNTIL=") {
+                    return Some(part.to_owned());
+                }
+                until.map(|until| format!("UNTIL={}", until.format("%Y%m%dT%H%M%SZ")))
+            })
+            .collect();
+        let rule: RRule<Unvalidated> = parts.join(";").parse().ok()?;
+        let rule = rule.build(utc(start)).ok()?.limit();
+        let mut dates = Vec::new();
+        let mut is_clear = true;
+        for date in &rule {
+            let date = date.naive_utc();
+            if date > to || dates.len() >= most {
+                break;
+            }
+            if date >= from {
+                dates.push(date);
+            }
+            if began.elapsed() > patience {
+                is_clear = false;
+                break;
+            }
+        }
+        self.patience = self.patience.saturating_sub(began.elapsed());
+        is_clear.then_some(dates)
     }
 }
 
@@ -444,32 +524,6 @@ fn seconds(text: &str) -> Option<i32> {
     let two = |at: usize| digits.get(at..at + 2)?.parse::<i32>().ok();
     let more = two(4).unwrap_or(0);
     Some(sign * (two(0)? * 3600 + two(2)? * 60 + more))
-}
-
-/// Works out a rule on the clock on the wall, so that ten o'clock stays ten o'clock in summer.
-fn repeat(
-    rule: &str,
-    start: NaiveDateTime,
-    until: Option<NaiveDateTime>,
-    from: NaiveDateTime,
-    to: NaiveDateTime,
-) -> Option<Vec<NaiveDateTime>> {
-    let utc = |wall: NaiveDateTime| wall.and_utc().with_timezone(&rrule::Tz::UTC);
-    let parts: Vec<String> = rule
-        .trim()
-        .split(';')
-        .filter(|part| !part.is_empty())
-        .filter_map(|part| {
-            if !part.to_ascii_uppercase().starts_with("UNTIL=") {
-                return Some(part.to_owned());
-            }
-            until.map(|until| format!("UNTIL={}", until.format("%Y%m%dT%H%M%SZ")))
-        })
-        .collect();
-    let rule: RRule<Unvalidated> = parts.join(";").parse().ok()?;
-    let dates = rule.build(utc(start)).ok()?;
-    let dates = dates.after(utc(from)).before(utc(to)).all(MOST).dates;
-    Some(dates.into_iter().map(|date| date.naive_utc()).collect())
 }
 
 /// An entry as it stands in the file.
@@ -566,8 +620,12 @@ impl Raw {
             // A day more on both sides, because the zone comes later.
             let from = window.from.naive_utc() - Duration::days(1);
             let to = window.to.naive_utc() + Duration::days(1);
-            match repeat(rule, self.start.wall(), until, from, to) {
-                Some(dates) => walls = dates,
+            let most = MOST.min(zones.room);
+            match zones.repeat(rule, self.start.wall(), until, (from, to), most) {
+                Some(dates) => {
+                    zones.room -= dates.len();
+                    walls = dates;
+                }
                 None => is_clear = false,
             }
         }
@@ -578,13 +636,11 @@ impl Raw {
         for wall in walls {
             dates.extend(zones.when(&self.start.like(wall)));
         }
-        let more = self.more.iter().take(MOST.into());
+        let more = self.more.iter().take(MOST);
         dates.extend(more.filter_map(|time| zones.when(time)));
-        for except in &self.except {
-            if let Some(except) = zones.when(except) {
-                dates.retain(|date| *date != except);
-            }
-        }
+        let except = self.except.iter().take(MOST_EXCEPT);
+        let except: HashSet<When> = except.filter_map(|time| zones.when(time)).collect();
+        dates.retain(|date| !except.contains(date));
         dates.sort_unstable();
         dates.dedup();
         (dates, is_clear)
@@ -598,16 +654,19 @@ fn together(
     zones: &mut Zones,
     window: Window,
 ) -> (Option<Entry>, bool) {
-    let (singles, mut whole): (Vec<Raw>, Vec<Raw>) =
+    let (mut singles, mut whole): (Vec<Raw>, Vec<Raw>) =
         group.into_iter().partition(|raw| raw.instead_of.is_some());
     // The newest version counts, and of two that are as new the last one.
     whole.sort_by_key(|raw| raw.sequence);
     let whole = whole.pop();
-    let mut is_clear = true;
+    // Each of them is held against all the others.
+    let too_many = singles.len().saturating_sub(MOST);
+    singles.drain(..too_many);
+    let mut is_clear = too_many == 0;
     let mut entry = match &whole {
         Some(raw) => {
             let (dates, clear) = raw.dates(zones, window);
-            is_clear = clear;
+            is_clear &= clear;
             let dated = |when| Dated { when, text: None };
             Entry {
                 uid,

@@ -1,6 +1,7 @@
 //! The cards of a person, in a file of their own. Unlike the index they cannot be made again, so a
 //! copy is kept, and a damaged file is never thrown away (ADR 30).
 
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -294,9 +295,9 @@ impl Study {
         let db = self.db();
         let mut query =
             db.prepare_cached("SELECT DISTINCT tags FROM cards WHERE deleted IS NULL")?;
-        let mut all = Vec::new();
+        let (mut all, mut seen) = (Vec::new(), HashSet::new());
         for tags in query.query_map([], |row| row.get::<_, String>(0))? {
-            add_tags(&mut all, &tags?);
+            add_tags(&mut all, &mut seen, &tags?);
         }
         all.sort_by_key(|tag| tag.to_lowercase());
         Ok(all)
@@ -316,9 +317,9 @@ impl Words {
             return Err(Error::NoAnswer);
         }
         let is_long = |text: &String| text.chars().count() > LONGEST;
-        let mut tags = Vec::new();
+        let (mut tags, mut seen) = (Vec::new(), HashSet::new());
         for tag in &self.tags {
-            add_tags(&mut tags, &clean(tag));
+            add_tags(&mut tags, &mut seen, &clean(tag));
         }
         if [&front, &back, &working].into_iter().any(is_long) || is_long(&tags.join(" ")) {
             return Err(Error::TooLong);
@@ -334,9 +335,9 @@ impl Words {
 }
 
 /// Adds the words of `text` that are not there yet.
-fn add_tags(tags: &mut Vec<String>, text: &str) {
+fn add_tags(tags: &mut Vec<String>, seen: &mut HashSet<String>, text: &str) {
     for tag in text.split_whitespace() {
-        if !tags.iter().any(|t| t.to_lowercase() == tag.to_lowercase()) {
+        if seen.insert(tag.to_lowercase()) {
             tags.push(tag.to_owned());
         }
     }

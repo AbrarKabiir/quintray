@@ -134,6 +134,9 @@ test('a text file that is dropped in the attic is read as cards', async ({ page 
   // A file without cards says so.
   await page.evaluate(() => window.standIn.drop('empty.txt'));
   await expect(page.getByRole('alert')).toHaveText(/There are no cards in this file/);
+  // It is about this page. On another one nobody would know what it means.
+  await page.getByRole('radio', { name: 'Practise' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   // A photo belongs somewhere else, as everywhere.
   await page.evaluate(() => window.standIn.drop('a.heic'));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Convert');

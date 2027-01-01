@@ -190,6 +190,9 @@ test('cards of a newer Quintray are not touched', async ({ page }) => {
   await study(page, 'study=newer');
   await expect(page.getByRole('alert')).toHaveText(/saved by a newer Quintray/);
   await expect(button(page, 'Try again')).toBeVisible();
+  // It stays true on every page.
+  await page.getByRole('radio', { name: 'Deadlines' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/saved by a newer Quintray/);
 });
 
 test('a damaged file and a wrong clock are named', async ({ page }) => {

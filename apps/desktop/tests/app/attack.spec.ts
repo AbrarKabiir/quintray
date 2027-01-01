@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type Desk, ENDED, press, row, test } from './desk';
+import { type Desk, ENDED, press, row, test, title } from './desk';
 import { ENGINES, expect, PROGRAM, Quintray } from './quintray';
 import { dismissDialogs, drop, readMessage } from './windows';
 
@@ -597,4 +597,73 @@ test('it opens whatever is wrong with its own files', async () => {
     'true',
   );
   await app.close();
+});
+
+test('somebody who presses everything in Study breaks nothing', async ({ desk, app }) => {
+  const { page } = app;
+  const wrong: string[] = [];
+  page.on('pageerror', (error) => wrong.push(error.message));
+  page.on('console', (said) => said.type() === 'error' && wrong.push(said.text()));
+  await press(app, 'Study');
+  const lines = Array.from({ length: 60 }, (_, i) => `question ${i}\tanswer ${i}\n`);
+  drop(app, desk.write('cards.txt', lines.join('')));
+  await expect(page.locator('.panel')).toContainText('60 cards added');
+  expect(await pressEverything(app)).toBeGreaterThan(300);
+  expect(wrong).toEqual([]);
+  expect(dismissDialogs(app)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: 'test-results/real/after-the-monkey-in-study.png' });
+
+  // A card can still be written and is there.
+  await page.getByRole('navigation').getByRole('button', { name: 'Study' }).click();
+  const back = page.getByRole('button', { name: /^(Back|Enough)$/ });
+  if (await back.first().isVisible()) await back.first().click();
+  await page.getByRole('radio', { name: 'Cards', exact: true }).click();
+  await page.locator('.panel .main').click();
+  await page.getByLabel('Question').fill('is it alive?');
+  await page.getByRole('textbox', { name: 'Answer', exact: true }).fill('yes');
+  await press(app, 'Keep this card');
+  await page.getByLabel('Search your cards').fill('alive');
+  await expect(row(app, 'is it alive?')).toBeVisible();
+});
+
+test('cards and calendars with orders in them are only shown', async ({ desk, app }) => {
+  const { page } = app;
+  const evil = '<img src=x onerror="document.title=1"> <b>bold</b> &amp; {{7*7}}';
+  await press(app, 'Study');
+  drop(app, desk.write('cards.txt', `${evil}\t'); DROP TABLE cards; --\n`));
+  await expect(page.locator('.panel')).toContainText('1 card added');
+  await expect(page.locator('.rows.cards b')).toHaveText(evil);
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+  drop(
+    app,
+    desk.write(
+      'evil.ics',
+      `BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nSUMMARY:${evil}\nLOCATION:https://example.com/x\nDTSTART;VALUE=DATE:${tomorrow}\nEND:VEVENT\nEND:VCALENDAR\n`,
+    ),
+  );
+  await expect(page.locator('.rows.deadlines b')).toHaveText(evil);
+  // Nothing in it has become a picture or a link.
+  await expect(page.locator('.panel :is(img, a, iframe)')).toHaveCount(0);
+  expect(await page.title()).not.toBe('1');
+  await page.getByRole('radio', { name: 'Today', exact: true }).click();
+  await expect(page.locator('.question')).toHaveText(evil);
+});
+
+test('files that are no cards and no calendar change nothing', async ({ desk, app }) => {
+  const { page } = app;
+  await press(app, 'Study');
+  for (const name of ['empty.ics', 'photo.ics', 'prose.txt']) {
+    const text = {
+      'empty.ics': '',
+      'photo.ics': '\u0089PNG\r\n\u0000\u0001',
+      'prose.txt': 'Dear all,\n',
+    };
+    drop(app, desk.write(name, text[name as keyof typeof text]));
+    await expect(page.getByRole('alert')).toContainText(/There are no/);
+    await page.getByRole('radio', { name: 'Practise', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Today', exact: true }).click();
+  }
+  await expect(title(app)).toHaveText('No cards yet');
 });

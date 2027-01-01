@@ -122,6 +122,35 @@ impl State {
     }
 }
 
+/// What is known about a card without the answers that were given while the clock was wrong. In the
+/// year 2099 every card seems to be known for ever, and nobody would see it again.
+fn believable(db: &Connection, card: i64, state: Option<State>, now: Now) -> Result<Option<State>> {
+    let mut query =
+        db.prepare_cached("SELECT at, before FROM answers WHERE card = ?1 ORDER BY id")?;
+    let answers: Vec<(i64, String)> = query
+        .query_map([card], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Sql<_>>()?;
+    let too_late = now.timestamp() + A_DAY;
+    let mut state = state;
+    for (i, (at, before)) in answers.iter().enumerate().rev() {
+        let earlier = answers[..i].iter().map(|(at, _)| *at);
+        let newest = earlier.filter(|at| *at <= too_late).max();
+        if *at <= too_late && newest.is_none_or(|newest| *at >= newest - A_DAY) {
+            break;
+        }
+        state = read_state(before)?;
+    }
+    Ok(state)
+}
+
+/// The text is empty for a card that nobody had answered.
+fn read_state(text: &str) -> Result<Option<State>> {
+    if text.is_empty() {
+        return Ok(None);
+    }
+    serde_json::from_str(text).map(Some).map_err(io_error)
+}
+
 /// What the state would be after each grade, and in how many days the card comes back.
 fn all_grades(state: Option<&State>, aim: Aim, now: Now) -> Result<[(MemoryState, i64); 4]> {
     let known = state.map(|state| MemoryState {
@@ -242,10 +271,12 @@ impl Study {
         let Some((card, state)) = found else {
             return Ok(None);
         };
+        let is_new = state.is_none();
+        let state = believable(&db, card.id, state, now)?;
         let grades = all_grades(state.as_ref(), aim(&db)?, now)?;
         Ok(Some(Next {
             card,
-            is_new: state.is_none(),
+            is_new,
             days: grades.map(|(_, days)| days),
         }))
     }
@@ -259,7 +290,8 @@ impl Study {
                 .query_row([card], State::read)
                 .optional()?
                 .ok_or(Error::Gone)?;
-            let [again, hard, good, easy] = all_grades(before.as_ref(), aim(db)?, now)?;
+            let known = believable(db, card, before, now)?;
+            let [again, hard, good, easy] = all_grades(known.as_ref(), aim(db)?, now)?;
             let (memory, days) = match grade {
                 Grade::Again => again,
                 Grade::Hard => hard,
@@ -303,12 +335,7 @@ impl Study {
             let Some((answer, card, before)) = last else {
                 return Ok(None);
             };
-            let before: Option<State> = if before.is_empty() {
-                None
-            } else {
-                Some(serde_json::from_str(&before).map_err(io_error)?)
-            };
-            State::write(before.as_ref(), db, card)?;
+            State::write(read_state(&before)?.as_ref(), db, card)?;
             db.execute("DELETE FROM answers WHERE id = ?1", [answer])?;
             Ok(Some(card))
         })
