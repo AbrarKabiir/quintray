@@ -29,7 +29,9 @@ test = false
 
 [dependencies]
 chardetng = "1.0.0"
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock"] }
 encoding_rs = "0.8.44"
+fsrs = { version = "7.0.0", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "pnm", "tiff", "webp"] }
 # Without `thread_safe` it crashes at the first page (ADR 14).
 pdfium-render = { version = "0.9.8", default-features = false, features = ["image_latest", "pdfium_latest", "thread_safe"] }

@@ -36,6 +36,7 @@ mod scan_pdf;
 pub mod session;
 pub mod shrink;
 mod strip;
+pub mod study;
 mod sys;
 mod sys_watch;
 

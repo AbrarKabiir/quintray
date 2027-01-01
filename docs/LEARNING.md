@@ -888,3 +888,13 @@ A release is rehearsed like a play: the installer is built, the program in it is
 - Likely question: "What does `rusqlite = "0.44"` mean?" Any version that promises to fit 0.44, so 0.44.1 but not 0.45. Before 1.0, the second number counts as the large one. `Cargo.lock` holds the exact version and its checksum, and that is why it is committed: every build takes the same code.
 - `--locked` makes Cargo stop when `Cargo.lock` would have to change. A release must not choose new versions by itself.
 - A program commits its `Cargo.lock`. For a library it has no effect on those who use it: their own lock file decides.
+# Release 0.5
+
+## 1. All of it, or nothing
+
+`change_db` takes a closure. It opens a transaction, gives it to the closure, and commits only when the closure says `Ok`. With `?` inside, an error leaves the function early, the `Transaction` is dropped, and dropping it undoes everything. Nobody can forget to undo, because nobody has to write it.
+
+- Likely question: "What is `Drop`?" A piece of code that runs when a value ends, whatever the reason: the end of a function, a `?`, or a panic. Files, locks and transactions clean up that way. In C++ this is called RAII.
+- `impl FnOnce(&Transaction) -> Result<T>` says: may be called once, borrows the transaction, and may give back anything. So one function serves for adding, changing and deleting.
+- SQLite writes a change to the drive before it says yes (`synchronous = FULL`). The index does not wait for that, because it can be made again. Cards cannot. The test starts a second program, ends it by force while it writes, and counts.
+- A damaged file gets another name and is never deleted. The copy of the last day takes its place.

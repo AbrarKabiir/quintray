@@ -188,7 +188,7 @@ fn push(parts: &mut Vec<Part>, text: &str, marked: bool) {
     }
 }
 
-pub(super) fn is_direction(c: char) -> bool {
+pub(crate) fn is_direction(c: char) -> bool {
     matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
