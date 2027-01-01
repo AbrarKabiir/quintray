@@ -23,15 +23,26 @@ pub struct Folder {
     pub photos: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Folders {
-    #[serde(default)]
     last_id: i64,
-    #[serde(default)]
     pub all: Vec<Folder>,
     /// Whether 3/4 in a chat is the third of April. `None` when nobody has said it.
-    #[serde(default)]
     pub day_first: Option<bool>,
+    /// What the photos and scans are written in, such as "eng" and "ben".
+    pub languages: Vec<String>,
+}
+
+impl Default for Folders {
+    fn default() -> Self {
+        Folders {
+            last_id: 0,
+            all: Vec::new(),
+            day_first: None,
+            languages: vec!["eng".into()],
+        }
+    }
 }
 
 /// Why a folder was not added, in words for the person.
@@ -47,10 +58,11 @@ pub enum FolderError {
 
 impl Folders {
     pub fn load(data: &Path) -> Self {
-        let saved = fs::read(data.join(NAME)).ok();
-        saved
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+        Folders::saved(data).unwrap_or_default()
+    }
+
+    pub(crate) fn saved(data: &Path) -> io::Result<Self> {
+        Ok(serde_json::from_slice(&fs::read(data.join(NAME))?)?)
     }
 
     pub fn save(&self, data: &Path) -> io::Result<()> {
@@ -68,8 +80,9 @@ impl Folders {
         self.last_id += 1;
         let folder = Folder {
             id: self.last_id,
+            // Whoever points at a single photo wants its words.
+            photos: path.is_file(),
             path,
-            photos: false,
         };
         self.all.push(folder.clone());
         Ok(folder)

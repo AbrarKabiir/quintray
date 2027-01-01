@@ -804,3 +804,12 @@ A person can remove a folder while it is being read. If the last file is written
 - `unsafe impl Send for Watched` says that it may go to another thread. Raw pointers inside take that away, and I give it back after thinking about it. The comment above says why it is right.
 - All of this is one file with a safe outside. `keeper.rs` calls `watch` and `wait` and has no `unsafe` in it.
 - `impl Drop for Keeper` tells the thread to end and waits for it. Whoever drops the keeper cannot forget to stop it.
+
+## 10. Errors at the edge of a program
+
+Inside the core an error is an `enum`, so that code can decide by its kind. At the edge there is only a person who reads, so in `find.rs` every error becomes a sentence: `type Said<T> = Result<T, String>`.
+
+- Likely question: "What does `?` do?" It takes the value out of `Ok`, or leaves the function with the error. Before it leaves, it calls `From::from` on the error. A `String` cannot be made from every error by itself, so `map_err(said)?` says how.
+- `fn said(error: impl ToString) -> String` takes everything that can be shown. For each type that is used, the compiler makes a copy of the function. That is called monomorphization: nothing has to be looked up while the program runs.
+- The exit code is part of the promise, because scripts read it and not the words: 0 for found, 1 for nothing found, like `grep`. What is found goes to `stdout`, and what is said about it to `stderr`, so `quintray find x > list.txt` holds only results.
+- A test that sometimes failed was right. Windows names a hidden folder itself when a file in it changes, and that woke the index for nothing. It was easy to call it "slow PC". A printed list of what Windows really says took five minutes and showed the mistake.

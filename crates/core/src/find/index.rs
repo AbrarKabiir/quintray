@@ -54,6 +54,23 @@ pub enum Place {
 }
 
 impl Place {
+    /// "page 18", as it stands behind the name of a file.
+    pub fn in_words(&self) -> String {
+        match self {
+            Place::Name => "its name".into(),
+            Place::Whole => String::new(),
+            Place::Page(n) => format!("page {n}"),
+            Place::Slide(n) => format!("slide {n}"),
+            Place::Notes(n) => format!("notes of slide {n}"),
+            Place::Line(n) => format!("line {n}"),
+            Place::Heading(text) => format!("below \u{201c}{text}\u{201d}"),
+            Place::Paragraph(n) => format!("paragraph {n}"),
+            Place::Day(day) => day_in_words(day).unwrap_or_else(|| day.clone()),
+            Place::Second(n) => clock(*n),
+            Place::Seconds(all) => clock(all.first().copied().unwrap_or_default()),
+        }
+    }
+
     /// For the database: what it is, a number and a text.
     fn split(&self) -> (i64, u32, Cow<'_, str>) {
         let (is_a, number, name) = match self {
@@ -89,6 +106,38 @@ impl Place {
             10 => Place::Seconds(text.split(' ').filter_map(|n| n.parse().ok()).collect()),
             _ => Place::Whole,
         }
+    }
+}
+
+/// "12 March 2026", in the order that nobody can mix up.
+fn day_in_words(day: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let mut parts = day.split('-');
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
+    Some(format!("{} {month} {year}", day.trim_start_matches('0')))
+}
+
+/// "1:02:03", and "2:03" in the first hour.
+fn clock(seconds: u32) -> String {
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
     }
 }
 
@@ -336,11 +385,20 @@ impl Index {
             .map(drop)
     }
 
+    /// Photos and scans, in other languages than before.
+    pub(crate) fn read_photos_again(&self) -> Sql<()> {
+        lock(&self.writer)
+            .execute("UPDATE files SET read_again = 1 WHERE eyes = 2", [])
+            .map(drop)
+    }
+
     /// The words of a file with the same content whose photos were read.
     pub(crate) fn pieces_of(&self, hash: [u8; 32]) -> Sql<Option<Vec<Piece>>> {
         let db = lock(&self.reader);
         let file: Option<i64> = db
-            .prepare_cached("SELECT id FROM files WHERE hash = ?1 AND eyes = 2 LIMIT 1")?
+            .prepare_cached(
+                "SELECT id FROM files WHERE hash = ?1 AND eyes = 2 AND NOT read_again LIMIT 1",
+            )?
             .query_row([hash], |row| row.get(0))
             .optional()?;
         let Some(file) = file else {
@@ -408,8 +466,23 @@ impl Index {
             let nothing = Connection::open_in_memory().map_err(io::Error::other)?;
             drop(std::mem::replace(db, nothing));
         }
-        erase(&self.path)?;
+        // Another program may have it open, such as Quintray's window. Then all of it is taken out,
+        // and the empty file stays.
+        let is_gone = erase(&self.path).is_ok();
         (*writer, *reader) = connect(&self.path).map_err(io::Error::other)?;
+        if !is_gone {
+            writer
+                .execute_batch(
+                    "BEGIN;
+                     INSERT INTO words (words) VALUES ('delete-all');
+                     DELETE FROM pieces;
+                     DELETE FROM files;
+                     COMMIT;
+                     VACUUM;
+                     PRAGMA wal_checkpoint(TRUNCATE);",
+                )
+                .map_err(io::Error::other)?;
+        }
         Ok(())
     }
 

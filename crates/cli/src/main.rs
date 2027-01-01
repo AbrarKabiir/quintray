@@ -22,6 +22,7 @@ use papers::{Microsoft, Pictures, Place, Range};
 use quintray_core::limits::Limit;
 use share::Assignment;
 
+mod find;
 mod papers;
 mod share;
 mod star;
@@ -183,6 +184,32 @@ enum Command {
     },
     /// Show the limits of apps and portals
     Limits,
+    /// Find words in your files. Quotation marks look for a whole phrase
+    Find {
+        #[arg(required = true)]
+        words: Vec<String>,
+        /// How many files at most
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u16).range(1..=1000))]
+        most: u16,
+    },
+    /// Show or change the folders in which "find" looks
+    Folders {
+        #[command(subcommand)]
+        what: Option<find::Folders>,
+    },
+    /// Read what is new or changed in these folders
+    Index {
+        /// What photos and scans are written in: eng,ben. Kept for the next time. "quintray languages"
+        /// lists them
+        #[arg(long, value_delimiter = ',')]
+        language: Vec<String>,
+        /// In a chat, is 3/4 the third of April?
+        #[arg(long, value_parser = find::yes_or_no, value_name = "yes|no")]
+        day_first: Option<bool>,
+        /// Name the files that are left out, and why
+        #[arg(long)]
+        left_out: bool,
+    },
     /// Show which languages can be read
     Languages,
     /// Show what each format can become
@@ -317,6 +344,13 @@ fn run(command: Command) -> io::Result<ExitCode> {
             &place,
         ),
         Command::Limits => share::list_limits(),
+        Command::Find { words, most } => find::find(&words, most.into()),
+        Command::Folders { what } => find::folders(what),
+        Command::Index {
+            language,
+            day_first,
+            left_out,
+        } => find::index(language, day_first, left_out),
         Command::Languages => list_languages(),
         Command::Formats => formats(),
         Command::Engines => engines(),

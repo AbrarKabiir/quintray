@@ -89,6 +89,22 @@ pub enum Skip {
     Unreadable(String),
 }
 
+impl Skip {
+    /// For the person, after the name of the file.
+    pub fn in_words(&self) -> &'static str {
+        match self {
+            Skip::OtherKind => "Quintray does not search in this kind of file.",
+            Skip::NoWords => "There are no words in it.",
+            Skip::TooLarge => "It is too large.",
+            Skip::InCloud => "It is only in the cloud. Open it once, and it is on this PC.",
+            Skip::Password => "It needs a password.",
+            Skip::OldOffice => "It is in the format from before 2007.",
+            Skip::Damaged(_) => "It is damaged or cut off.",
+            Skip::Unreadable(_) => "It cannot be opened. Another program may be using it.",
+        }
+    }
+}
+
 /// Reads the files in their order. `on_answer` hears the place in the list and what became of it.
 pub fn read(
     engines: &Engines,

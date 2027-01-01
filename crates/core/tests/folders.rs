@@ -56,7 +56,7 @@ impl Desk {
         on_news: &mut dyn FnMut(usize),
     ) -> Result<CaughtUp, Problem> {
         let eyes = Eyes {
-            languages: vec!["eng".into()],
+            languages: self.library.folders().languages,
             own_languages: None,
         };
         let mut last = 0;
@@ -298,6 +298,39 @@ fn a_folder_that_is_removed_leaves_no_word_behind() {
 }
 
 #[test]
+fn whoever_points_at_one_photo_wants_its_words() {
+    let desk = Desk::new();
+    desk.file("board.jpg", fs::read(fixture("page-photo.jpg")).unwrap());
+    desk.add("board.jpg");
+    desk.catch_up();
+    assert_eq!(desk.find("\"shortest path\""), ["board.jpg"]);
+}
+
+/// The window and the command line may both be open.
+#[test]
+fn two_programs_share_one_library() {
+    let desk = Desk::new();
+    desk.file("notes/a.txt", "the umbrella in the hall");
+    let window = Library::open(desk.data.path()).unwrap();
+    desk.add("notes");
+    assert_eq!(window.folders().all.len(), 1);
+    assert_eq!(desk.catch_up(), (1, 0, 0));
+    assert_eq!(window.search("umbrella", 9).unwrap().hits.len(), 1);
+
+    // The other one has the index open, so Windows does not let anybody delete it.
+    desk.library.forget().unwrap();
+    assert!(!desk.is_on_the_drive("umbrella") && !desk.is_on_the_drive("notes"));
+    assert!(window.folders().all.is_empty());
+    assert!(window.search("umbrella", 9).unwrap().hits.is_empty());
+
+    // And both go on from there.
+    desk.file("diary/b.txt", "a zebrafish");
+    window.add(&desk.path("diary")).unwrap();
+    assert_eq!(desk.catch_up(), (1, 0, 0));
+    assert_eq!(window.search("zebrafish", 9).unwrap().hits.len(), 1);
+}
+
+#[test]
 fn photos_are_read_only_where_somebody_wants_it() {
     let desk = Desk::new();
     let page = fs::read(fixture("page-photo.jpg")).unwrap();
@@ -323,6 +356,15 @@ fn photos_are_read_only_where_somebody_wants_it() {
     // A new photo in the same folder.
     desk.file("photos/new.jpg", [page.clone(), vec![0]].concat());
     assert_eq!(desk.catch_up(), (1, 1, 0));
+
+    // In another language there may be other words on them.
+    let both = ["eng".to_owned(), "ben".to_owned()];
+    desk.library.photos_are_in(&both).unwrap();
+    assert_eq!(desk.catch_up().1, 3);
+    desk.library.photos_are_in(&both).unwrap();
+    desk.library.photos_are_in(&[]).unwrap();
+    assert_eq!(desk.library.folders().languages, both);
+    assert_eq!(desk.catch_up(), (0, 0, 0));
 
     desk.library.read_photos(id, false).unwrap();
     desk.catch_up();

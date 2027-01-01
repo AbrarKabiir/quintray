@@ -73,8 +73,26 @@ impl Library {
         self.list().clone()
     }
 
+    /// The one with this path.
+    pub fn folder_at(&self, path: &Path) -> Option<Folder> {
+        let list = self.list();
+        let mut all = list.all.iter();
+        all.find(|folder| folders::is_same(&folder.path, path))
+            .cloned()
+    }
+
+    /// The window and the command line may both change the list, so it is read each time. That takes
+    /// less than the thousandth part of a second.
     fn list(&self) -> MutexGuard<'_, Folders> {
-        self.folders.lock().unwrap_or_else(PoisonError::into_inner)
+        let mut list = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
+        match Folders::saved(&self.data) {
+            Ok(saved) => *list = saved,
+            // Somebody has forgotten everything.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => *list = Folders::default(),
+            // It cannot be read at this moment, so what is known counts.
+            Err(_) => {}
+        }
+        list
     }
 
     /// Changes the list and keeps it. When it cannot be kept, nothing changes.
@@ -123,6 +141,20 @@ impl Library {
         if before != Some(yes) {
             self.index.read_chats_again().map_err(io::Error::other)?;
         }
+        Ok(())
+    }
+
+    /// What the photos and scans are written in. They are read again when that changes.
+    pub fn photos_are_in(&self, languages: &[String]) -> Result<(), FolderError> {
+        let before = self.folders().languages;
+        if languages.is_empty() || before == languages {
+            return Ok(());
+        }
+        self.change(|list| {
+            list.languages = languages.to_vec();
+            Ok(())
+        })?;
+        self.index.read_photos_again().map_err(io::Error::other)?;
         Ok(())
     }
 

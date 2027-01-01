@@ -15,7 +15,6 @@ use quintray_core::find::folders::Folder;
 use quintray_core::find::index::Place;
 use quintray_core::find::keeper::{Doing, Keeper, Setup, Why};
 use quintray_core::find::library::Library;
-use quintray_core::find::photo::Eyes;
 use tempfile::TempDir;
 
 struct Desk {
@@ -34,17 +33,13 @@ impl Desk {
         let library = Arc::new(Library::open(data.path()).unwrap());
         let said = Arc::new(Mutex::new(Vec::new()));
         let battery = Arc::new(AtomicBool::new(false));
-        let eyes = Eyes {
-            languages: vec!["eng".into()],
-            own_languages: None,
-        };
         let (ear, plug) = (Arc::clone(&said), Arc::clone(&battery));
         let keeper = Keeper::start(Setup {
             on_battery: Box::new(move || plug.load(Ordering::Relaxed)),
             on_news: Box::new(move |doing| ear.lock().unwrap().push(doing)),
             settle: Duration::from_millis(200),
             look_at_plug: Duration::from_millis(100),
-            ..Setup::new(Arc::clone(&library), engines(), eyes)
+            ..Setup::new(Arc::clone(&library), engines(), None)
         })
         .unwrap();
         Desk {
@@ -147,6 +142,20 @@ fn many_changes_at_once_are_one_piece_of_work() {
     assert!(times <= 6, "{times}");
 }
 
+/// Gives a folder a new time.
+fn touch(folder: &std::path::Path) {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    const WRITE_ATTRIBUTES: u32 = 0x100;
+    const FOLDERS_TOO: u32 = 0x0200_0000;
+    let open = fs::OpenOptions::new()
+        .access_mode(WRITE_ATTRIBUTES)
+        .custom_flags(FOLDERS_TOO)
+        .open(folder);
+    open.unwrap()
+        .set_modified(std::time::SystemTime::now())
+        .unwrap();
+}
+
 #[test]
 fn what_is_not_searched_wakes_nobody() {
     let desk = Desk::new();
@@ -168,9 +177,20 @@ fn what_is_not_searched_wakes_nobody() {
         desk.file(&format!("notes/.git/{i}"), "x");
         desk.file(&format!("notes/hidden/{i}.txt"), "x");
         desk.file(&format!("notes/film {i}.mp4.partial"), "x");
+        // Windows tells about the folder itself as well, sometimes much later.
+        touch(hidden.parent().unwrap());
         sleep(Duration::from_millis(50));
     }
-    assert_eq!(desk.said.lock().unwrap().len(), said);
+    // After its work it rests, and only then it would look.
+    sleep(Duration::from_secs(3));
+    assert_eq!(desk.said.lock().unwrap()[said..], []);
+    // Somebody shows the folder again, and then it is searched.
+    let show = std::process::Command::new("attrib")
+        .arg("-h")
+        .arg(hidden.parent().unwrap())
+        .status();
+    assert!(show.unwrap().success());
+    desk.until("the folder is shown", |desk| desk.count("anchor") == 2);
 }
 
 #[test]

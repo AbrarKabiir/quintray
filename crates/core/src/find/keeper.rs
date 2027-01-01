@@ -58,7 +58,8 @@ pub enum Why {
 pub struct Setup {
     pub library: Arc<Library>,
     pub engines: Engines,
-    pub eyes: Eyes,
+    /// Where a person puts more languages for reading photos.
+    pub own_languages: Option<PathBuf>,
     pub on_battery: Box<dyn Fn() -> bool + Send>,
     pub on_news: Box<dyn Fn(Doing) + Send>,
     /// Longer waits are for people, and shorter ones for tests.
@@ -69,17 +70,17 @@ pub struct Setup {
 impl std::fmt::Debug for Setup {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Setup")
-            .field("eyes", &self.eyes)
+            .field("own_languages", &self.own_languages)
             .finish_non_exhaustive()
     }
 }
 
 impl Setup {
-    pub fn new(library: Arc<Library>, engines: Engines, eyes: Eyes) -> Self {
+    pub fn new(library: Arc<Library>, engines: Engines, own_languages: Option<PathBuf>) -> Self {
         Setup {
             library,
             engines,
-            eyes,
+            own_languages,
             on_battery: Box::new(on_battery),
             on_news: Box::new(|_| {}),
             settle: SETTLE,
@@ -249,6 +250,7 @@ impl Run {
                     }
                 }
                 Ok(Event::ChangedMuch(_) | Event::Gone(_)) => {
+                    self.hidden.clear();
                     self.changed.get_or_insert_with(Instant::now);
                 }
                 Ok(Event::Woken | Event::Nothing) => {}
@@ -276,14 +278,14 @@ impl Run {
         }
         // From here on, a new change counts for the next time.
         self.changed = None;
-        self.hidden.clear();
+        self.hidden.retain(|_, hidden| *hidden);
         self.watch();
         let start = Instant::now();
         let mut looked_at_plug = Instant::now();
         let Setup {
             library,
             engines,
-            eyes,
+            own_languages,
             on_battery,
             on_news,
             look_at_plug,
@@ -291,7 +293,11 @@ impl Run {
         } = &self.setup;
         let wishes = &self.wishes;
         let mut last = None;
-        let result = library.catch_up(engines, eyes, &cancel, &mut |news| {
+        let eyes = Eyes {
+            languages: library.folders().languages,
+            own_languages: own_languages.clone(),
+        };
+        let result = library.catch_up(engines, &eyes, &cancel, &mut |news| {
             let doing = Doing::Working {
                 done: news.done,
                 total: news.total,
@@ -379,8 +385,14 @@ impl Run {
             if FOLDERS.contains(&name.as_str()) {
                 return true;
             }
-            if i + 1 < count && self.is_hidden(&whole) {
-                return true;
+            if i + 1 < count {
+                if self.is_hidden(&whole) {
+                    return true;
+                }
+            } else if self.hidden.remove(&whole) == Some(true) {
+                // A file in it was changed, and Windows names the folder too. Or somebody shows it
+                // again, so Windows is asked anew.
+                return self.is_hidden(&whole);
             }
         }
         false
