@@ -952,3 +952,12 @@ A person finds a subnet with blocks: /26 means steps of 64, and 77 falls between
 - Likely question: "How many hosts fit into a /26?" 32 − 26 = 6 bits are left, 2^6 = 64 addresses, minus the subnet itself and the broadcast address: 62.
 - `std::iter::from_fn(move || …)` makes an iterator from a closure. `then_some` ends it: `None` means "no more".
 - My first version of the test never ended. It asked how large a /0 is and began to count 4 billion addresses. "Try every prefix" was the mistake, and "every prefix from the old one on" is right.
+
+## 8. A tree and a text
+
+A formula like (A ∨ B) ∧ ¬C is a tree: ∧ at the top, with a part on each side. In Rust that is an `enum` that contains itself.
+
+- Likely question: "Why `Box<Formula>`?" The compiler has to know how large a `Formula` is. One that holds two others directly would be endlessly large. A `Box` is a pointer, and its size is known: 8 bytes. The formula itself lies on the heap.
+- `match` on the tree calls itself for the parts (recursion). The compiler checks that no kind of formula was forgotten.
+- The test has no tree. It writes the digits of a row into the text, `(0∨1)∧¬0`, and replaces small pieces, `0∨1` by `1`, until one digit is left. Its rules are a table of 24 lines, so it does not even use the `&&` and `||` of Rust.
+- Every column in the steps is checked in this way, and not only the answer.

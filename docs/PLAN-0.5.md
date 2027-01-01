@@ -75,7 +75,7 @@ As before, on the branch `release-0.5`.
 - [x] **5. Number bases and two's complement.** `cargo test -p quintray-core --test practice_numbers`
 - [x] **6. IEEE 754.** 32 bits, with zero, very small numbers and rounding. Compared with the processor's own numbers. `cargo test -p quintray-core --test practice_float`
 - [x] **7. Subnets.** Which subnet, how many hosts, cut a network into parts. Compared with counting every address. `cargo test -p quintray-core --test practice_subnet`
-- [ ] **8. Truth tables.** Compared with a second evaluator. `cargo test -p quintray-core --test practice_truth`
+- [x] **8. Truth tables.** Compared with a second evaluator. `cargo test -p quintray-core --test practice_truth`
 
 ### Part C: deadlines
 

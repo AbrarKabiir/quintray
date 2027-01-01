@@ -4,6 +4,7 @@
 mod float;
 mod numbers;
 mod subnet;
+mod truth;
 
 use super::cards::{Result, Study, Typed, Words, insert, one};
 use super::day::{Now, day_of, number};
@@ -14,10 +15,11 @@ pub enum Topic {
     Numbers,
     Float,
     Subnet,
+    Truth,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 3] = [Topic::Numbers, Topic::Float, Topic::Subnet];
+    pub const ALL: [Topic; 4] = [Topic::Numbers, Topic::Float, Topic::Subnet, Topic::Truth];
 
     /// One word, for the command line and as a tag.
     pub fn name(self) -> &'static str {
@@ -25,6 +27,7 @@ impl Topic {
             Topic::Numbers => "numbers",
             Topic::Float => "floats",
             Topic::Subnet => "subnets",
+            Topic::Truth => "truth-tables",
         }
     }
 
@@ -52,6 +55,7 @@ pub fn exercise(topic: Topic, seed: u64) -> Exercise {
         Topic::Numbers => numbers::exercise(&mut dice),
         Topic::Float => float::exercise(&mut dice),
         Topic::Subnet => subnet::exercise(&mut dice),
+        Topic::Truth => truth::exercise(&mut dice),
     }
 }
 
