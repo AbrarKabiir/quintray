@@ -126,6 +126,30 @@ export function getsFilesReady(home: string, desk: Desk, data: string): void {
   expect(inside).not.toContain('.env');
 }
 
+/** The words of a PDF, a Word file, a chat and a photo. Each of them needs another reader. */
+export function findsWords(home: string, desk: Desk, data: string): void {
+  const run = (...args: string[]) => {
+    const { status, stdout, stderr } = spawnSync(path.join(home, 'quintray.exe'), args, {
+      env: plainPc(data),
+      encoding: 'utf8',
+    });
+    expect(status, stderr).toBe(0);
+    return stdout;
+  };
+  const folder = desk.project('Notes', {
+    'WhatsApp Chat with Nadia.txt': '12/03/2026, 21:14 - Nadia: bring the planner\n',
+  });
+  desk.copy('notes.pdf', 'Notes/notes.pdf');
+  desk.copy('letter.docx', 'Notes/letter.docx');
+  desk.copy('scan.pdf', 'Notes/scan.pdf');
+  run('folders', 'add', folder, '--photos');
+  run('index');
+  const found = run('find', 'planner');
+  for (const name of ['notes.pdf', 'letter.docx', 'WhatsApp Chat with Nadia.txt'])
+    expect(found).toContain(name);
+  expect(run('find', '"without a circle"')).toContain('scan.pdf');
+}
+
 export async function convertsInTheWindow(home: string, desk: Desk): Promise<void> {
   const app = await Quintray.open({ installed: path.join(home, 'quintray-desktop.exe') });
   try {

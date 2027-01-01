@@ -63,7 +63,9 @@ export class Quintray {
     if (options.installed) delete env.QUINTRAY_ENGINES;
     const program = spawn(options.installed ?? PROGRAM, [], { stdio: 'inherit', env });
     const browser = await connect(`http://127.0.0.1:${port}`);
-    const page = browser.contexts()[0]?.pages()[0];
+    const context = browser.contexts()[0];
+    // On a busy PC the engine answers a moment before its window has a page.
+    const page = context?.pages()[0] ?? (await context?.waitForEvent('page', { timeout: 10_000 }));
     if (!page) throw new Error('Quintray opened without a page');
     // The window shows an empty page for a moment before Quintray's own.
     await page.waitForURL(/tauri\.localhost/);

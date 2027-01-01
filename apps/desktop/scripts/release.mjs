@@ -44,7 +44,7 @@ function build(installers) {
   rmSync(LICENCES, { recursive: true, force: true });
   writeLicences(LICENCES, ENGINES);
   const programs = PROGRAMS.flatMap((it) => ['--bin', it]);
-  run('cargo', ['build', '--release', '--offline', ...programs], ROOT);
+  run('cargo', ['build', '--release', '--locked', '--offline', ...programs], ROOT);
   tauri('build', '--no-bundle');
   const folder = path.join(TARGET, 'installers');
   mkdirSync(folder, { recursive: true });

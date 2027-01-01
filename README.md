@@ -1,10 +1,10 @@
 # Quintray
 
-Converts pictures, videos and sounds, works on your documents and gets files ready to send, on your own Windows PC. Your files never leave it.
+Converts pictures, videos and sounds, works on your documents, gets files ready to send and finds what is in them, on your own Windows PC. Your files never leave it.
 
 ![The Convert room in winter: a small house in the snow, and beside it three files that wait to be converted](apps/desktop/tests/screens/pictures/convert-ready-winter.jpg)
 
-This is version 0.3. Its house has five rooms. The workshop, the office and the post room are open, and the other two follow in later versions: finding and studying.
+This is version 0.4. Its house has five rooms. Four of them are open, and the attic, for studying, follows in the next version.
 
 ## What it converts
 
@@ -52,6 +52,26 @@ This is version 0.3. Its house has five rooms. The workshop, the office and the 
 - **If a file cannot get small enough, Quintray says how small it can get.** It never turns the pages of a PDF into pictures to get there.
 - **The limits can be edited,** because apps change them. No list of secrets is complete, so look at the list before you send code.
 
+## What it finds
+
+![The Find room in winter: the results of a search, with the words marked in each of them](apps/desktop/tests/screens/pictures/find-results-winter.jpg)
+
+Choose the folders with your lectures, code and chats. Quintray reads them once, and after that an answer comes while you type.
+
+| It reads | And shows you |
+| --- | --- |
+| PDF, Word, PowerPoint | The page or the slide. For a PDF you see the page itself, with the words marked |
+| Text, Markdown, source code | The line |
+| WhatsApp chats and Teams transcripts that you have exported | Who said it, and when |
+| Photos and scans with printed text, in folders where you switch it on | The photo, with the words marked |
+
+- **Only the folders that you choose, and only on this PC.** The list of words is not encrypted, so whoever can use your Windows account can read it. "Forget everything" deletes it.
+- **Changes are found by themselves** while Quintray is open. It waits while the PC runs on its battery, unless you allow it.
+- **English and Bangla.** The beginning of a word is enough, and a small typing mistake does not matter.
+- **Nothing that could be a program is ever started.** For such a file, Quintray opens its folder.
+- What it cannot read is named with the reason: a password, a file that is only in the cloud, or a damaged one.
+- Word writes wrong letters into some PDFs in Bangla. They look right, but their words cannot be found.
+
 ## Good to know
 
 - Converted photos keep their date, camera and place. If you send them to somebody, that goes along, unless you switch on "Take out where it was made" in Share. TIFF and BMP files made by Quintray do not have it.
@@ -64,8 +84,8 @@ You need Windows 10 or 11 with 64 bits. There are two installers on the [release
 
 | File | For whom |
 | --- | --- |
-| `Quintray-0.3.0-setup.exe` | Everybody. It works without the internet |
-| `Quintray-0.3.0-setup-online.exe` | A smaller download. It needs the internet only if your PC does not have WebView2, which Windows 11 always has |
+| `Quintray-0.4.0-setup.exe` | Everybody. It works without the internet |
+| `Quintray-0.4.0-setup-online.exe` | A smaller download. It needs the internet only if your PC does not have WebView2, which Windows 11 always has |
 
 Neither needs administrator rights. They are not signed yet, so Windows may say that it does not know the publisher.
 
@@ -89,6 +109,9 @@ quintray fit report.pdf --under 10mb
 quintray clean *.jpg
 quintray pack homework --name CSE321_lab2 --list
 quintray limits
+quintray folders add D:\\University
+quintray index
+quintray find deadlock "circular wait"
 quintray formats
 quintray history
 ```

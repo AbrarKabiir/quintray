@@ -6,6 +6,7 @@ import { test } from '../app/desk';
 import {
   convertsInTheWindow,
   convertsOnTheCommandLine,
+  findsWords,
   getsFilesReady,
   hasWhatItNeeds,
   worksOnDocuments,
@@ -34,6 +35,7 @@ test('what is in the installer works, without installing it', async ({ desk }) =
     convertsOnTheCommandLine(home, desk, path.join(folder, 'data'));
     worksOnDocuments(home, desk, path.join(folder, 'data'));
     getsFilesReady(home, desk, path.join(folder, 'data'));
+    findsWords(home, desk, path.join(folder, 'data'));
     await convertsInTheWindow(home, desk);
   } finally {
     rmSync(folder, { recursive: true, force: true, maxRetries: 20 });

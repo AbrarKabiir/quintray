@@ -880,3 +880,11 @@ On Windows, a name is a row of 16-bit numbers, and nobody checks that they are l
 - Likely question: "Why are there `String`, `OsString` and `PathBuf`?" Each promises something else: real text, a text of the operating system, and the way to a file. The compiler does not let you mix them up by accident.
 - A long file that was full of the searched word took all 400 places that were looked at, and every other file was missing. Now the search goes in rounds, and each round leaves out the files that it has already.
 - All of this was found by tests that try to do harm. A test for what should work would never have asked.
+
+## 19. What a version number promises
+
+A release is rehearsed like a play: the installer is built, the program in it is unpacked, and a test searches a word with it. That finds what no other test can, a file that only this PC has.
+
+- Likely question: "What does `rusqlite = "0.44"` mean?" Any version that promises to fit 0.44, so 0.44.1 but not 0.45. Before 1.0, the second number counts as the large one. `Cargo.lock` holds the exact version and its checksum, and that is why it is committed: every build takes the same code.
+- `--locked` makes Cargo stop when `Cargo.lock` would have to change. A release must not choose new versions by itself.
+- A program commits its `Cargo.lock`. For a library it has no effect on those who use it: their own lock file decides.

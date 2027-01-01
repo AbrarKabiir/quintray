@@ -7,6 +7,7 @@ import { expect, Quintray } from '../app/quintray';
 import {
   convertsInTheWindow,
   convertsOnTheCommandLine,
+  findsWords,
   getsFilesReady,
   hasWhatItNeeds,
   plainPc,
@@ -71,6 +72,7 @@ for (const { installer, where } of CASES) {
       convertsOnTheCommandLine(home, desk, path.join(empty, 'data'));
       worksOnDocuments(home, desk, path.join(empty, 'data'));
       getsFilesReady(home, desk, path.join(empty, 'data'));
+      findsWords(home, desk, path.join(empty, 'data'));
       await convertsInTheWindow(home, desk);
     } finally {
       const uninstall = path.join(home, 'uninstall.exe');
