@@ -3,12 +3,14 @@
 
 use std::fs;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use quintray_core::process::{Cancel, Run, RunError};
+use windows::Win32::System::Threading::CREATE_DEFAULT_ERROR_MODE;
 
 fn fake() -> Run {
     Run::new(env!("CARGO_BIN_EXE_fake-engine"))
@@ -246,4 +248,36 @@ fn a_panic_leaves_no_engine() {
     let pid = pid.recv().unwrap();
     assert!(job.join().is_err());
     wait_until_gone(&pid);
+}
+
+/// Windows sends a part of a crashed program's memory to Microsoft, and a document may be in it.
+#[test]
+fn no_crash_of_an_engine_is_reported_to_microsoft() {
+    let says = |how: &str| {
+        let said = Command::new(env!("CARGO_BIN_EXE_fake-engine"))
+            .arg(how)
+            // Else the program would take over what this test was started with.
+            .creation_flags(CREATE_DEFAULT_ERROR_MODE.0)
+            .output()
+            .unwrap();
+        String::from_utf8(said.stdout).unwrap().trim().to_owned()
+    };
+    assert_eq!(says("reports-crashes"), "true", "the usual way of Windows");
+    assert_eq!(says("crash-in-private"), "false");
+}
+
+#[test]
+fn every_program_of_quintray_crashes_in_private() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for main in [
+        "crates/core/pages/main.rs",
+        "crates/core/office/main.rs",
+        "crates/cli/src/main.rs",
+        "apps/desktop/src-tauri/src/main.rs",
+    ] {
+        let code = fs::read_to_string(root.join(main)).unwrap();
+        let (_, body) = code.split_once("\nfn main() -> ExitCode {\n").unwrap();
+        let first = body.lines().next().unwrap().trim();
+        assert!(first.ends_with("crash_in_private();"), "{main}: {first}");
+    }
 }

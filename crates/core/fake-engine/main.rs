@@ -13,7 +13,9 @@ use quintray_core::convert::Request;
 use quintray_core::engines::Engines;
 use quintray_core::formats::Format;
 use quintray_core::office::to_pdf::OfficePdf;
-use quintray_core::process::{Cancel, Run, stop_engines_with_us};
+use quintray_core::process::{
+    Cancel, Run, crash_in_private, reports_crashes, stop_engines_with_us,
+};
 use quintray_core::queue::{Job, Limits, Queue, State};
 use quintray_core::session::Session;
 
@@ -93,6 +95,13 @@ fn main() -> io::Result<ExitCode> {
         "work-silently" => {
             let start = Instant::now();
             while start.elapsed() < Duration::from_millis(number(1)) {}
+        }
+        "reports-crashes" => println!("{}", reports_crashes()),
+        // Starts an engine after the promise that no crash is reported.
+        "crash-in-private" => {
+            crash_in_private();
+            let engine = Run::new(env::current_exe()?).args(["reports-crashes"]);
+            let _ = engine.lines(&Cancel::default(), |line| println!("{line}"));
         }
         // A small Quintray with one engine that never ends.
         "be-quintray" => {

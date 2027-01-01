@@ -17,6 +17,9 @@ use windows::Win32::Storage::FileSystem::{
     FileTimeToLocalFileTime, GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW,
     MOVEFILE_WRITE_THROUGH, MoveFileExW, VS_FIXEDFILEINFO, VerQueryValueW,
 };
+use windows::Win32::System::Diagnostics::Debug::{
+    GetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode, THREAD_ERROR_MODE,
+};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -118,6 +121,23 @@ pub fn file_version(path: &Path) -> io::Result<String> {
     let halves = |number: u32| format!("{}.{}", number >> 16, number & 0xffff);
     let (high, low) = (info.dwFileVersionMS, info.dwFileVersionLS);
     Ok(format!("{}.{}", halves(high), halves(low)))
+}
+
+/// Windows neither shows nor sends a report when this process crashes. The processes that it starts
+/// take this over.
+pub fn report_no_crash() {
+    // SAFETY: both calls only read and set a number that belongs to this process.
+    unsafe {
+        SetErrorMode(
+            THREAD_ERROR_MODE(GetErrorMode()) | SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS,
+        );
+    }
+}
+
+pub fn reports_crashes() -> bool {
+    // SAFETY: the call only reads a number that belongs to this process.
+    let mode = unsafe { GetErrorMode() };
+    mode & SEM_NOGPFAULTERRORBOX.0 == 0
 }
 
 /// Puts this process into a job object that ends every process in it when its last handle closes.

@@ -4,6 +4,7 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    quintray_core::process::crash_in_private();
     match quintray_desktop::run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

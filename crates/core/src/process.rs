@@ -33,6 +33,19 @@ pub fn stop_engines_with_us() -> io::Result<()> {
     sys::end_children_with_this_process()
 }
 
+/// Tells Windows not to report a crash of this program, or of an engine that it starts (ADR 37).
+///
+/// A report goes to Microsoft with a part of the memory, and a document may be in it. Every program
+/// of Quintray calls this first.
+pub fn crash_in_private() {
+    sys::report_no_crash();
+}
+
+/// Whether Windows would report a crash of this program.
+pub fn reports_crashes() -> bool {
+    sys::reports_crashes()
+}
+
 /// A switch that stops a job. Every copy is the same switch.
 #[derive(Debug, Clone, Default)]
 pub struct Cancel(Arc<AtomicBool>);

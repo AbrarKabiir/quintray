@@ -28,6 +28,7 @@ use serde::Serialize;
 type Any<T> = Result<T, Box<dyn error::Error>>;
 
 fn main() -> ExitCode {
+    quintray_core::process::crash_in_private();
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     let library = PathBuf::from(env::var_os("QUINTRAY_PDFIUM").unwrap_or_default());
     let pdfium = match Pdfium::bind_to_library(&library) {

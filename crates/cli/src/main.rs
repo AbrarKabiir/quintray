@@ -14,7 +14,7 @@ use quintray_core::formats::Format;
 use quintray_core::history::{Outcome, Record};
 use quintray_core::languages::languages;
 use quintray_core::office::App;
-use quintray_core::process::stop_engines_with_us;
+use quintray_core::process::{crash_in_private, stop_engines_with_us};
 use quintray_core::queue::{Job, Limits, Queue, State, Task};
 use quintray_core::session::{Session, data_folder};
 use quintray_core::study::practice::Topic;
@@ -259,6 +259,7 @@ fn format(word: &str) -> Result<Format, String> {
 }
 
 fn main() -> ExitCode {
+    crash_in_private();
     match run(Cli::parse().command) {
         Ok(code) => code,
         // Whoever reads the output has gone, such as `more` after a Q.

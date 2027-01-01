@@ -98,8 +98,13 @@ for (const [season, other] of [
           'true',
         );
         await shot('other-season');
-        await tabTo(app, 'Go to Convert');
+        await tabTo(app, 'Find');
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('ArrowLeft');
         await keyboard.press('Enter');
+        await expect(title(app)).toHaveText('Both files are ready');
+        await keepsFocus(app, 'after the way back');
 
         await tabTo(app, 'Convert something else');
         await keyboard.press('Enter');
