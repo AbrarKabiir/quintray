@@ -1,9 +1,14 @@
-//! Days as a person counts them. Nothing here asks for the time: whoever calls says when it is.
+//! Days as a person counts them. Only `now` asks for the time. Everything else is told when it is.
 
-use chrono::{DateTime, Duration, FixedOffset, NaiveDate};
+use chrono::{DateTime, Duration, FixedOffset, Local, NaiveDate};
 
 /// Now, on the clock of this PC.
 pub type Now = DateTime<FixedOffset>;
+
+/// For the programs. A test makes up its own.
+pub fn now() -> Now {
+    Local::now().fixed_offset()
+}
 
 /// Whoever learns at one in the morning still means the evening before.
 const STARTS: Duration = Duration::hours(4);

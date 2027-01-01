@@ -9,6 +9,7 @@ mod truth;
 use super::cards::{Result, Study, Typed, Words, insert, one};
 use super::day::{Now, day_of, number};
 use rusqlite::OptionalExtension;
+use std::hash::{BuildHasher, RandomState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
@@ -46,6 +47,11 @@ pub struct Exercise {
     pub typed: Typed,
     /// The steps that a person would write.
     pub working: Vec<String>,
+}
+
+/// Another number each time. Rust gives every map a random start, which is all the chance needed here.
+pub fn any_seed() -> u64 {
+    RandomState::new().hash_one(())
 }
 
 /// The same number always gives the same question.

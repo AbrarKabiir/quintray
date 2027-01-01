@@ -17,6 +17,7 @@ use quintray_core::office::App;
 use quintray_core::process::stop_engines_with_us;
 use quintray_core::queue::{Job, Limits, Queue, State, Task};
 use quintray_core::session::{Session, data_folder};
+use quintray_core::study::practice::Topic;
 
 use papers::{Microsoft, Pictures, Place, Range};
 use quintray_core::limits::Limit;
@@ -24,8 +25,10 @@ use share::Assignment;
 
 mod find;
 mod papers;
+mod said;
 mod share;
 mod star;
+mod study;
 
 /// What a program returns after Ctrl+C.
 const STOPPED: u8 = 130;
@@ -210,6 +213,28 @@ enum Command {
         #[arg(long)]
         left_out: bool,
     },
+    /// Show how many cards there are today, and work with them
+    Cards {
+        #[command(subcommand)]
+        what: Option<study::Cards>,
+    },
+    /// Answer questions that are made up on the spot. A wrong answer becomes a card
+    Practise {
+        /// numbers, floats, subnets or truth-tables. Without one, all of them in turn
+        #[arg(value_parser = study::topic)]
+        topic: Option<Topic>,
+        /// How many questions
+        #[arg(long, default_value_t = 10)]
+        count: u32,
+        /// The same number asks the same questions again
+        #[arg(long)]
+        seed: Option<u64>,
+    },
+    /// List the deadlines, the next one first
+    Deadlines {
+        #[command(subcommand)]
+        what: Option<study::Deadlines>,
+    },
     /// Show which languages can be read
     Languages,
     /// Show what each format can become
@@ -351,6 +376,9 @@ fn run(command: Command) -> io::Result<ExitCode> {
             day_first,
             left_out,
         } => find::index(language, day_first, left_out),
+        Command::Cards { what } => study::cards(what),
+        Command::Practise { topic, count, seed } => study::practise(topic, count, seed),
+        Command::Deadlines { what } => study::deadlines(what),
         Command::Languages => list_languages(),
         Command::Formats => formats(),
         Command::Engines => engines(),

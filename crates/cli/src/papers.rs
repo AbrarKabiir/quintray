@@ -31,6 +31,11 @@ impl Place {
         let folder = self.folder.as_deref();
         folder.map_or_else(|| folder_of(first), absolute)
     }
+
+    /// For a file that is made of no other file.
+    pub fn or_here(&self) -> PathBuf {
+        absolute(self.folder.as_deref().unwrap_or(Path::new(".")))
+    }
 }
 
 /// Microsoft Office goes online by itself (ADR 17), so somebody has to say yes.

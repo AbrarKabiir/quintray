@@ -80,7 +80,7 @@ As before, on the branch `release-0.5`.
 ### Part C: deadlines
 
 - [x] **9. Read an `.ics` file.** Time zones, whole days, repeats, the same file twice, a cancelled date, a damaged file. `cargo test -p quintray-core --test deadlines`
-- [ ] **10. The command line learns it.** `cards`, `practise`, `deadlines`. `cargo test -p quintray-cli`
+- [x] **10. The command line learns it.** `cards`, `practise`, `deadlines`. `cargo test -p quintray-cli`
 
 ### Part D: every screen, with a stand-in for the core
 

@@ -283,6 +283,12 @@ impl Study {
         Ok(list)
     }
 
+    /// How many cards there are.
+    pub fn count(&self) -> Result<u32> {
+        let sql = "SELECT count(*) FROM cards WHERE deleted IS NULL";
+        Ok(self.db().query_row(sql, [], |row| row.get(0))?)
+    }
+
     /// All tags in use, in the order of the alphabet.
     pub fn tags(&self) -> Result<Vec<String>> {
         let db = self.db();

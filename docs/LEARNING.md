@@ -971,3 +971,13 @@ A formula like (A ∨ B) ∧ ¬C is a tree: ∧ at the top, with a part on each 
 - `Home` is a parameter, like the clock in step 2. The tests live in Berlin, wherever the PC is.
 - A calendar is read in three passes: cut it into entries, understand each one, put those with the same `UID` together. Each pass is simple. One that did all of it would not be.
 - `proptest` writes 300 calendars from random pieces, such as an end without a beginning. None may crash Quintray.
+
+## 10. A conversation in the terminal
+
+`quintray cards study` asks and waits for an answer. Two things can go wrong with that. The person may be gone: `read_line` then gives 0 bytes, which is not an error but the end of the input. And the answer may never have been shown, because `print!` without a new line waits in a buffer. `flush` sends it.
+
+- `Option<String>` is the answer of `ask()`. `None` means "stop", for a Q as well as for the end of the input. Whoever calls it writes `let Some(typed) = ask()? else { break };`, and cannot forget the case.
+- Likely question: "How do you test a program that asks questions?" The test starts it with `Stdio::piped()` and writes all answers at once. The program does not notice that nobody sits there. `--seed 7` always makes the same questions, so the test knows the answers.
+- `(0..most).zip(topics.into_iter().cycle())` takes one topic after the other and begins again after the last. The range ends it.
+- The small helpers `said` and `end` were needed in two files, so they have a file of their own now. Copying ten lines twice is fine. Copying them a third time is how two versions of the truth begin.
+- A card or a calendar can hold the letters that clear a terminal. `one_line` replaces them, and a test looks for it.

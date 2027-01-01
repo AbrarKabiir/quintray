@@ -14,6 +14,7 @@ use quintray_core::find::photo::Eyes;
 use quintray_core::process::{Cancel, stop_engines_with_us};
 use quintray_core::session::{Session, data_folder};
 
+use crate::said::{Said, end, one_line, said};
 use crate::{STOPPED, absolute, own_languages};
 
 #[derive(Debug, Subcommand)]
@@ -41,20 +42,6 @@ pub fn yes_or_no(text: &str) -> Result<bool, String> {
         "no" | "n" => Ok(false),
         _ => Err("say yes or no".into()),
     }
-}
-
-/// Something that ends the command, in words for the person.
-type Said<T> = Result<T, String>;
-
-fn said(error: impl ToString) -> String {
-    error.to_string()
-}
-
-fn end(result: Said<ExitCode>) -> io::Result<ExitCode> {
-    Ok(result.unwrap_or_else(|why| {
-        eprintln!("{why}");
-        ExitCode::FAILURE
-    }))
 }
 
 fn open() -> Said<Library> {
@@ -297,12 +284,7 @@ fn line(
 ) -> io::Result<()> {
     write!(out, "{}\t{}\t", path.display(), place.in_words())?;
     for part in snippet {
-        // A file can hold letters that would steer the terminal.
-        let text: String = part
-            .text
-            .chars()
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .collect();
+        let text = one_line(&part.text);
         if colours && part.marked {
             write!(out, "\x1b[1m{text}\x1b[0m")?;
         } else {
