@@ -120,6 +120,8 @@ pub fn run() -> tauri::Result<()> {
             find_commands::not_searched,
             find_commands::search,
             find_commands::open_found,
+            find_commands::see_found,
+            find_commands::picture_of_found,
             find_commands::pause_index,
             find_commands::look_again,
         ])

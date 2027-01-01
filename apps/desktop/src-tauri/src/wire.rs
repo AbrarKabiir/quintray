@@ -25,8 +25,8 @@ use ts_rs::{Config, TS};
 
 use crate::settings::{Assignment, Season, Settings};
 use crate::wire_find::{
-    Added, Alone, Answer, Hit, IndexNews, NotSearched, Opened, Said, Searched, SearchedFolder,
-    Sighting, Spot, Waits,
+    Added, Alone, Answer, FoundPicture, FoundText, Hit, IndexNews, NotSearched, Opened, Said,
+    Searched, SearchedFolder, Sighting, Spot, Waits,
 };
 
 #[derive(Debug, Serialize, TS)]
@@ -774,6 +774,8 @@ pub fn declarations() -> Vec<String> {
         one::<Hit>(&config),
         one::<Alone>(&config),
         one::<Answer>(&config),
+        one::<FoundText>(&config),
+        one::<FoundPicture>(&config),
         one::<Opened>(&config),
     ]
 }

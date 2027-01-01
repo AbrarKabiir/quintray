@@ -45,8 +45,81 @@
   margin: 2px 0 0;
   font-size: 0.9375rem;
   overflow-wrap: anywhere;
+}
+
+button.says {
+  /* Large enough for a finger. The words stay where they would be without it. */
+  margin: -2px -8px -8px;
+  padding: 4px 8px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.says:hover {
+  background: var(--soft);
+}
+
+/* The page that was found, in a frame of its own. */
+.found-sheet {
+  max-height: min(46vh, 420px);
+  margin: 8px 0;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--soft);
+  scrollbar-width: thin;
+}
+
+/* The place for a page is there before the page is. */
+.found-sheet[aria-busy="true"] {
+  height: 420px;
+}
+
+.found-sheet > div {
+  position: relative;
+}
+
+.found-sheet.wide > div {
+  width: 175%;
+}
+
+.found-sheet img {
+  display: block;
+  width: 100%;
+}
+
+.found-sheet i {
+  position: absolute;
+  border-radius: 3px;
+  /* The black letters stay black below it. */
+  background: #ffc94d;
+  mix-blend-mode: multiply;
+  outline: 3px solid #ffc94d;
+}
+
+.found-words {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   user-select: text;
   cursor: text;
+}
+
+.found-words.is-code {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  font:
+    0.8125rem / 1.6 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  tab-size: 2;
 }
 
 .panel mark {
@@ -174,5 +247,9 @@
     forced-color-adjust: none;
     background: Mark;
     color: MarkText;
+  }
+
+  .found-sheet i {
+    forced-color-adjust: none;
   }
 }

@@ -18,6 +18,7 @@ use image::codecs::png::PngEncoder;
 use pdfium_render::prelude::*;
 use quintray_core::find::index::{Piece, Place};
 use quintray_core::find::read::{self, Order, Reply, Skip};
+use quintray_core::find::see::Letters;
 use quintray_core::find::words::is_garbled;
 use quintray_core::pdf::{
     About, Drawn, FEW_LETTERS, Line, NO_LIBRARY, Page, compared_at, library_version, sketch_of,
@@ -70,6 +71,8 @@ fn run(pdfium: &Pdfium, args: &[OsString]) -> Any<()> {
             };
             draw(pdfium, &order, &args[7])
         }
+        // `where 17 <file>`: the letters of one page, and where each is. Counted from 0.
+        ["where", page, _] => say(&places(pdfium, page.parse()?, &args[2])?),
         // `read`: the files stand in the standard input, one in each line.
         ["read"] => read(pdfium),
         _ => Err("unknown order".into()),
@@ -106,9 +109,18 @@ const GAP: f32 = 0.12;
 /// then forgets how wide the sign is and sees a gap behind it, so half of all words fall apart. The
 /// sign itself still knows where it ends.
 fn letters(page: &PdfPage) -> Any<String> {
+    let mut text = String::new();
+    each_letter(page, &mut |letter, _| text.push(letter))?;
+    Ok(text)
+}
+
+/// The same, and each letter comes with its sign on the page. A space that nobody has drawn has none.
+fn each_letter(
+    page: &PdfPage,
+    on_letter: &mut dyn FnMut(char, Option<&PdfPageTextChar>),
+) -> Any<()> {
     let page_text = page.text()?;
     let chars = page_text.chars();
-    let mut text = String::new();
     let mut last: Option<PdfPageTextChar> = None;
     let mut is_gap = false;
     let mut is_split = false;
@@ -136,7 +148,7 @@ fn letters(page: &PdfPage) -> Any<String> {
             continue;
         }
         if std::mem::take(&mut is_split) && !letter.is_lowercase() {
-            text.push('-');
+            on_letter('-', None);
         }
         if is_gap {
             let is_joined = last.as_ref().is_some_and(|last| {
@@ -147,14 +159,43 @@ fn letters(page: &PdfPage) -> Any<String> {
                     && touch(last, &c, signs.get_or_init(all_signs))
             });
             if !is_joined {
-                text.push(' ');
+                on_letter(' ', None);
             }
             is_gap = false;
         }
-        text.push(letter);
+        on_letter(letter, Some(&c));
         last = Some(c);
     }
-    Ok(text)
+    Ok(())
+}
+
+/// Where each letter of a page is, as parts of the page as people see it. The page can lie on its
+/// side in the file, and PDFium knows how it is turned.
+fn places(pdfium: &Pdfium, page: i32, path: &OsStr) -> Any<Letters> {
+    /// PDFium counts in whole pixels, so the page is thought of as very large.
+    const FINE: i32 = 20_000;
+    let document = open(pdfium, path).map_err(|line| format!("{line:?}"))?;
+    let page = document.pages().get(page)?;
+    let config = PdfRenderConfig::new().set_fixed_size(FINE, FINE);
+    let place = |c: &PdfPageTextChar| {
+        let bounds = c.loose_bounds().ok()?;
+        let corner = |x, y| page.points_to_pixels(x, y, &config).ok();
+        let one = corner(bounds.left(), bounds.top())?;
+        let other = corner(bounds.right(), bounds.bottom())?;
+        let part = |n: i32| (n as f32 / FINE as f32).clamp(0.0, 1.0);
+        Some([
+            part(one.0.min(other.0)),
+            part(one.1.min(other.1)),
+            part(one.0.max(other.0)),
+            part(one.1.max(other.1)),
+        ])
+    };
+    let mut letters = Letters::default();
+    each_letter(&page, &mut |letter, sign| {
+        letters.text.push(letter);
+        letters.places.push(sign.and_then(place));
+    })?;
+    Ok(letters)
 }
 
 /// Letters of the scripts of India and Bangladesh.

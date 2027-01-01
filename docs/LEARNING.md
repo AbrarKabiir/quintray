@@ -838,6 +838,16 @@ Somebody types eight letters in a second, and each one is a new question. The pa
 - On the Rust side, `impl From<Results> for Answer` turns what the core found into what the page may know. The core does not know the page. If a name in the page changes, only this file does.
 - `std::iter::once(first).chain(others)` makes one list out of a single value and a list, without a `Vec` in between.
 
+## 14. A closure that is lent
+
+The page that was found is drawn, and the words are marked on it. For that, each letter has to come with its place. The code that puts letters together to words existed already, and it only gave back a `String`. Now it is `each_letter(page, on_letter)`: it calls `on_letter` for every letter and does not know what happens with it. The search collects a text, and the marking collects the places too.
+
+- Likely question: "What does `&mut dyn FnMut(char, Option<&Sign>)` mean?" Something that can be called, that may change what it has caught, and that is only lent. `dyn` means that the choice is made while the program runs, so the long function is compiled once and not once for each caller.
+- `Option<&Sign>` has a reason: a space is often not in the PDF at all. Quintray concludes it from the gap, and so it has no place.
+- `marks()` walks through the letters and the words together, only once. `whole = Some(match whole { … })` lets a box grow, and begins a second one when the word goes on in the next line.
+- Two answers come from the core, the words and the picture, with `Promise.all`. If the picture fails, the words are still there.
+- React: an effect may give back only a function that tidies up. `() => element.scrollIntoView()` gives back a Promise in new browsers, and React complained. With `{ void …; }` nothing is given back.
+
 ## 15. The same word at the same place
 
 In the house, the word that was found stands in the open book, and the glass moves there. Where it stands comes from the letters of the word, so typing it again moves nothing. That is a hash function by hand: `sum * 31 + letter`, and the rest of a division chooses one of six places.

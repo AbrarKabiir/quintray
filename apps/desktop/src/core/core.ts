@@ -6,6 +6,8 @@ import type {
   FolderFor,
   Format,
   FoundFile,
+  FoundPicture,
+  FoundText,
   Glance,
   IndexNews,
   JobNews,
@@ -82,6 +84,10 @@ export interface Core {
   /** What is left out in a folder. */
   notSearched(id: number): Promise<NotSearched[]>;
   search(asked: string, most: number): Promise<Answer>;
+  /** The words around a place. `null` when the index does not know it any more. */
+  seeFound(path: string, spot: string, asked: string): Promise<FoundText | null>;
+  /** The page itself, if it is a page or a photo. */
+  pictureOfFound(path: string, spot: string, asked: string): Promise<FoundPicture | null>;
   /** Opens a file that was found, or its folder when opening it would run it. */
   openFound(path: string): Promise<Opened>;
   pauseIndex(yes: boolean): void;

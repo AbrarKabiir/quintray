@@ -427,6 +427,28 @@ more: boolean,
 instead: string | null, alone: Array<Alone>, };
 
 /**
+ * The words around a place that was found, with their lines.
+ */
+export type FoundText = { parts: Array<Said>, 
+/**
+ * Which of the parts was found here.
+ */
+first: number | null, 
+/**
+ * More of the file stands before it, and behind it.
+ */
+startsLater: boolean, goesOn: boolean, };
+
+/**
+ * The page itself, or the photo.
+ */
+export type FoundPicture = { src: string, 
+/**
+ * Where the words are, as parts of its width and height: left, top, width, height.
+ */
+marks: Array<[number, number, number, number]>, };
+
+/**
  * What came of a click on a file.
  */
 export type Opened = "file" | "folder" | "gone";

@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::folders::{self, Folder, FolderError, Folders, lower};
-use super::index::{Counted, EyesOn, Index, Known, Note, Piece, Results};
+use super::index::{Counted, EyesOn, Index, Known, Note, Piece, Place, Results};
 use super::photo::{Eyes, read_photo, read_scans};
 use super::read::{Answer, Order, Skip, read};
+use super::see::Seen;
 use super::walk::{FileSeen, walk};
 use crate::convert::Problem;
 use crate::engines::Engines;
@@ -180,6 +181,11 @@ impl Library {
 
     pub fn search(&self, asked: &str, most: usize) -> Result<Results, Problem> {
         self.index.search(asked, most).map_err(trouble)
+    }
+
+    /// The words around a place that was found. `None` when the index does not know it any more.
+    pub fn see(&self, path: &Path, place: &Place, asked: &str) -> Result<Option<Seen>, Problem> {
+        self.index.see(path, place, asked).map_err(trouble)
     }
 
     pub fn count(&self, folder: i64) -> Result<Counted, Problem> {

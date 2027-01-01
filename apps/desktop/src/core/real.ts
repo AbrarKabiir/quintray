@@ -86,6 +86,8 @@ export const core: Core = {
   forgetEverything: () => forFolders(() => invoke('forget_everything')),
   notSearched: (id) => invoke('not_searched', { id }),
   search: (asked, most) => invoke('search', { asked, most }),
+  seeFound: (path, spot, asked) => invoke('see_found', { path, spot, asked }),
+  pictureOfFound: (path, spot, asked) => invoke('picture_of_found', { path, spot, asked }),
   openFound: (path) => invoke('open_found', { path }),
   pauseIndex: (yes) => void forFolders(() => invoke('pause_index', { yes })),
   lookAgain: () => void invoke('look_again'),

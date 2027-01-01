@@ -27,6 +27,14 @@ export function SearchPage({ find }: { find: Find }) {
         spellCheck={false}
         value={asked}
         onChange={(event) => does.write(event.target.value)}
+        onKeyDown={(event) => {
+          const [hit] = answer?.hits ?? [];
+          const [place] = hit?.places ?? [];
+          // While a Bangla word is put together, Enter belongs to the keyboard.
+          if (event.key !== 'Enter' || event.nativeEvent.isComposing || !hit || !place) return;
+          event.preventDefault();
+          does.see(hit, place.spot);
+        }}
       />
       {problem && (
         <p className="problem" role="alert">
@@ -86,12 +94,12 @@ function HitRow({ hit, find }: { hit: Hit; find: Find }) {
           Open
         </button>
       )}
-      {first && <Says place={first} />}
+      {first && <Says place={first} onSee={() => does.see(hit, first.spot)} />}
       {open &&
         others.map((place) => (
           <div className="also" key={place.spot.key}>
             <small>{capital(place.spot.words)}</small>
-            <Says place={place} />
+            <Says place={place} onSee={() => does.see(hit, place.spot)} />
           </div>
         ))}
       {others.length > 0 && (
@@ -108,15 +116,15 @@ function HitRow({ hit, find }: { hit: Hit; find: Find }) {
   );
 }
 
-/** The sentence, with the words marked. */
-function Says({ place }: { place: Sighting }) {
+/** The sentence, with the words marked. It leads to its page. */
+function Says({ place, onSee }: { place: Sighting; onSee: () => void }) {
   return (
-    <p className="says">
+    <button type="button" className="says" onClick={onSee}>
       {place.said.map(({ text, marked }, i) =>
         // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one sentence never move.
         marked ? <mark key={i}>{text}</mark> : <span key={i}>{text}</span>,
       )}
-    </p>
+    </button>
   );
 }
 

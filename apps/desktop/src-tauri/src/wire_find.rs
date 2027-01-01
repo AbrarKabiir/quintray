@@ -6,10 +6,11 @@ use quintray_core::find::ask::Part;
 use quintray_core::find::index::{Place, Results};
 use quintray_core::find::keeper::{Doing, Why};
 use quintray_core::find::library::Library;
+use quintray_core::find::see::{Picture, Seen};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::wire::text;
+use crate::wire::{as_src, text};
 
 /// Where Quintray looks.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -230,6 +231,46 @@ impl From<Results> for Answer {
                 .into_iter()
                 .map(|(word, files)| Alone { word, files })
                 .collect(),
+        }
+    }
+}
+
+/// The words around a place that was found, with their lines.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundText {
+    parts: Vec<Said>,
+    /// Which of the parts was found here.
+    first: Option<usize>,
+    /// More of the file stands before it, and behind it.
+    starts_later: bool,
+    goes_on: bool,
+}
+
+impl From<Seen> for FoundText {
+    fn from(seen: Seen) -> Self {
+        FoundText {
+            parts: said(&seen.parts),
+            first: seen.first,
+            starts_later: seen.starts_later,
+            goes_on: seen.goes_on,
+        }
+    }
+}
+
+/// The page itself, or the photo.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct FoundPicture {
+    src: String,
+    /// Where the words are, as parts of its width and height: left, top, width, height.
+    marks: Vec<[f32; 4]>,
+}
+
+impl From<Picture> for FoundPicture {
+    fn from(picture: Picture) -> Self {
+        FoundPicture {
+            src: as_src(&picture.jpg),
+            marks: picture.marks,
         }
     }
 }

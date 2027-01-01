@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Added, Answer, Core, IndexNews, Searched } from '../core/core';
+import type { Added, Answer, Core, Hit, IndexNews, Searched, Spot } from '../core/core';
 import type { HuntState } from '../scene/hunt';
 import { lastPart } from '../words';
 import { added, heard } from './find';
@@ -9,6 +9,14 @@ const FIRST = 12;
 const MOST = 200;
 /** While files are read, the numbers on the page follow at most this often. */
 const COUNT_AGAIN = 2000;
+
+/** The place that is shown, and the words that were asked for then. */
+export interface Shown {
+  path: string;
+  name: string;
+  spot: Spot;
+  asked: string;
+}
 
 interface Props {
   core: Core;
@@ -26,6 +34,7 @@ export function useFind({ core, battery, onBattery, onOpen }: Props) {
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState<{ to: string; found: Answer } | null>(null);
   const [most, setMost] = useState(FIRST);
+  const [shown, setShown] = useState<Shown | null>(null);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState('');
@@ -97,6 +106,7 @@ export function useFind({ core, battery, onBattery, onOpen }: Props) {
     async (paths: string[]) => {
       if (paths.length === 0) return;
       onOpen();
+      setShown(null);
       let came: Added;
       try {
         came = await core.addFolders(paths);
@@ -122,7 +132,17 @@ export function useFind({ core, battery, onBattery, onOpen }: Props) {
     want: (asked: string) => {
       onOpen();
       setPage('search');
+      setShown(null);
       if (asked) write(asked);
+    },
+    /** Shows a place in the panel, without another program. */
+    see: ({ path, name }: Hit, spot: Spot) => {
+      setNote('');
+      setShown({ path, name, spot, asked: answer?.to ?? asked });
+    },
+    back: () => {
+      setNote('');
+      setShown(null);
     },
     toFolders: () => setPage('folders'),
     toSearch: () => {
@@ -159,7 +179,7 @@ export function useFind({ core, battery, onBattery, onOpen }: Props) {
   };
 
   return {
-    ...{ core, searched, news, page, asked, gone, note, problem, battery, does },
+    ...{ core, searched, news, page, shown, asked, gone, note, problem, battery, does },
     /** To the question in the field, or to the one a moment before. */
     answer: isAnswered ? answer.found : null,
     hunted,

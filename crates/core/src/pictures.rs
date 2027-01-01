@@ -191,6 +191,29 @@ pub(crate) fn draw(
         .into_rgb8())
 }
 
+/// A small JPG of a picture, upright and in the usual colours, only to look at.
+pub(crate) fn small(
+    engines: &Engines,
+    input: &Path,
+    from: Format,
+    longest: u32,
+    cancel: &Cancel,
+) -> Result<Vec<u8>, Problem> {
+    let work = own_folder(engines)?;
+    let said = page_run(engines, &work)
+        .args([format!("{}:-[0]", coder(from))])
+        .args(plan(Bmp, Colours::ToSrgb, false))
+        .args(["-resize", &format!("{longest}x{longest}>")])
+        .args(["-quality", "80", "jpg:-"])
+        .input(input)
+        .read(cancel)
+        .map_err(|e| Problem::from_run(e, Engine::ImageMagick))?;
+    if said.stdout.is_empty() {
+        return Err(Problem::Damaged(said.log));
+    }
+    Ok(said.stdout)
+}
+
 /// The settings that make a page easy to read. The brightest spots nearby are taken for the paper,
 /// and dividing by them removes shadows. After it the paper is white everywhere.
 const EVEN_LIGHT: [&str; 20] = [

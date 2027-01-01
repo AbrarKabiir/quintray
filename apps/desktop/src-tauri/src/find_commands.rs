@@ -3,12 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use quintray_core::find::library::Library;
+use quintray_core::find::see;
 use tauri::State;
 
 use crate::desk::Desk;
 use crate::shelves::is_only_shown;
 use crate::wire::text;
-use crate::wire_find::{Added, Answer, NotSearched, Opened, Searched};
+use crate::wire_find::{Added, Answer, FoundPicture, FoundText, NotSearched, Opened, Searched};
 
 /// So many files the page may ask for at once.
 const MOST: usize = 200;
@@ -91,6 +92,37 @@ pub fn search(desk: State<Desk>, asked: &str, most: usize) -> Result<Answer, Str
     results
         .map(Answer::from)
         .map_err(|problem| problem.to_string())
+}
+
+/// The words around a place that was found. `spot` is the key of that place.
+#[tauri::command(async)]
+pub fn see_found(
+    desk: State<Desk>,
+    path: PathBuf,
+    spot: &str,
+    asked: &str,
+) -> Result<Option<FoundText>, String> {
+    let Ok(place) = serde_json::from_str(spot) else {
+        return Ok(None);
+    };
+    let seen = desk.shelves.library()?.see(&path, &place, asked);
+    seen.map(|seen| seen.map(FoundText::from))
+        .map_err(|problem| problem.to_string())
+}
+
+/// The page itself with the words marked, if it is a page or a photo that can be drawn.
+#[tauri::command(async)]
+pub fn picture_of_found(
+    desk: State<Desk>,
+    path: PathBuf,
+    spot: &str,
+    asked: &str,
+) -> Option<FoundPicture> {
+    if !desk.shelves.holds(&path) {
+        return None;
+    }
+    let place = serde_json::from_str(spot).ok()?;
+    see::picture(&desk.engines, &path, &place, asked).map(FoundPicture::from)
 }
 
 /// Opens a file that was found in its own program, or shows its folder when opening would run it.

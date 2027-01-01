@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::ask::{Part, Question, Term, cut_out};
 use super::library::AllKnown;
 use super::read::Skip;
+use super::see::{Seen, mark_up};
 use super::words::words;
 
 /// The file in the data folder.
@@ -521,6 +522,91 @@ impl Index {
             (results.instead, results.alone) = why_nothing(&db, &question)?;
         }
         Ok(results)
+    }
+
+    /// The words around a place that `search` has given.
+    pub(crate) fn see(&self, path: &Path, place: &Place, asked: &str) -> Sql<Option<Seen>> {
+        let question = Question::read(asked);
+        let db = lock(&self.reader);
+        let mut all = db.prepare_cached(
+            "SELECT pieces.id, is_a, number, name FROM pieces JOIN files ON files.id = file
+             WHERE path = ?1 AND is_a > 0 ORDER BY pieces.id",
+        )?;
+        let all = all
+            .query_map([text(path)], |row| {
+                Ok((
+                    row.get(0)?,
+                    Place::join(row.get(1)?, row.get(2)?, row.get(3)?),
+                ))
+            })?
+            .collect::<Sql<Vec<(i64, Place)>>>()?;
+        let read = |at: usize| -> Sql<String> {
+            db.prepare_cached("SELECT text FROM pieces WHERE id = ?1")?
+                .query_row([all[at].0], |row| row.get(0))
+        };
+        // A long day of a chat is several pieces with the same name.
+        let mut best: Option<(usize, usize, String)> = None;
+        for at in fitting(&all, place) {
+            let text = read(at)?;
+            let marks = question.marks(&text).len();
+            if best.as_ref().is_none_or(|(most, ..)| marks > *most) {
+                best = Some((marks, at, text));
+            }
+        }
+        let Some((_, at, text)) = best else {
+            return Ok(None);
+        };
+        let found = cut_out(&text, &question).1;
+        let has_neighbours = !matches!(
+            place,
+            Place::Name | Place::Whole | Place::Page(_) | Place::Slide(_) | Place::Notes(_)
+        );
+        let from = at.saturating_sub(usize::from(has_neighbours));
+        let to = (at + usize::from(has_neighbours)).min(all.len() - 1);
+        let mut around = String::new();
+        let mut start = 0;
+        for one in from..=to {
+            if !around.is_empty() && !around.ends_with('\n') {
+                around.push('\n');
+            }
+            if one == at {
+                start = around.len();
+                around.push_str(&text);
+            } else {
+                around.push_str(&read(one)?);
+            }
+        }
+        let (parts, first) = mark_up(&around, &question, start + found);
+        Ok(Some(Seen {
+            parts,
+            first,
+            starts_later: has_neighbours && from > 0,
+            goes_on: has_neighbours && to + 1 < all.len(),
+        }))
+    }
+}
+
+/// Which pieces of a file this place can be in.
+fn fitting(all: &[(i64, Place)], place: &Place) -> Vec<usize> {
+    // A result names the very line, and a piece only its first one.
+    let begins = |stored: &Place| match (stored, place) {
+        (Place::Line(first), Place::Line(n)) | (Place::Paragraph(first), Place::Paragraph(n)) => {
+            first <= n
+        }
+        _ => false,
+    };
+    let is_here = |stored: &Place| match (stored, place) {
+        (Place::Seconds(all), Place::Second(n)) => all.contains(n),
+        _ => stored == place,
+    };
+    match place {
+        // Its name was found, so its beginning is shown.
+        Place::Name => (0..all.len().min(1)).collect(),
+        Place::Line(_) | Place::Paragraph(_) => {
+            let last = all.iter().rposition(|(_, stored)| begins(stored));
+            last.into_iter().collect()
+        }
+        _ => (0..all.len()).filter(|&at| is_here(&all[at].1)).collect(),
     }
 }
 

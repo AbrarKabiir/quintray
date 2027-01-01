@@ -9,6 +9,7 @@ pub mod library;
 mod office;
 pub mod photo;
 pub mod read;
+pub mod see;
 mod text;
 mod walk;
 pub mod words;
