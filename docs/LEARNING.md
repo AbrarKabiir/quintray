@@ -775,3 +775,12 @@ A Word file is a ZIP with XML inside. The reader does not build a tree of it. It
 - `problem @ (Problem::Cancelled | Problem::NoLanguage(_))` in a `match` asks for the shape and keeps the whole value under a name.
 - `condition.then_some(value)` and `return None` at the top both keep the main road of a function on the left. Rust people call the second a "guard".
 - The first rule I wrote threw away every word that Tesseract was not sure of. A test showed that it had read "circle" correctly and given it 19 of 100. Now the page is judged as a whole. Numbers that a program says about itself have to be looked at before they are used.
+
+## 7. A parser that takes one letter after the other
+
+WhatsApp writes `12/03/2026, 14:05 - Nadia: …`, and every country has its own way. One pattern for all of them would be a line that nobody can read. `Letters` holds what is left of the line and has three small steps: `peek`, `take` and `number`. `head` puts them together in the order in which they stand in the line.
+
+- Likely question: "What does `?` do on an `Option`?" The same as on a `Result`: with `None` the function ends at once and returns `None`. So each line of `head` says "this has to be here, or no message begins here", and no `if` is needed.
+- `struct Letters<'a>(&'a str)` copies nothing. Taking a letter only moves the start of the slice. A chat of 20 MB is looked at twice, and no line is ever copied for that.
+- `take(|c| c == sign)` gets a closure that remembers `sign` from outside. `impl Fn(char) -> bool` means that the compiler writes a version of `take` for every closure. That costs nothing while it runs.
+- `Cow<'_, str>` is text that is either borrowed or owned. Almost every place in the index only lends its text, and just one kind has to build a new one.

@@ -45,6 +45,7 @@ fn the_words_on_a_photo_of_a_page_are_found() {
         hash: hash_of(&photo),
         pieces: pieces.unwrap(),
         scans: Vec::new(),
+        day_or_month: false,
     };
     assert_eq!(places(&found, "shortest path"), [Place::Whole]);
     // Tesseract is not sure of this one.
@@ -73,6 +74,7 @@ fn the_pages_of_a_scan_keep_their_numbers() {
             hash: [0; 32],
             pieces,
             scans: Vec::new(),
+            day_or_month: false,
         }
     };
     let both = read(&[1, 2]);

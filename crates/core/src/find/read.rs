@@ -3,15 +3,16 @@
 //!
 //! The first half of this file runs in Quintray, and the second half in the small program.
 
-use std::fs;
-use std::io::{self, Write as _};
+use std::fs::{self, File};
+use std::io::{self, BufReader, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use zip::ZipArchive;
 
 use super::index::Piece;
-use super::{office, text};
+use super::{chat, office, text};
 use crate::convert::Problem;
 use crate::engines::{Engine, Engines};
 use crate::formats::{self, Kind, Recognised};
@@ -33,6 +34,8 @@ pub struct Order {
     pub path: PathBuf,
     /// The hash at the last time. If it is still the same, the file is not read.
     pub known: Option<[u8; 32]>,
+    /// For a chat with dates such as 3/4: does the day come first? `None` when nobody has said it.
+    pub day_first: Option<bool>,
 }
 
 impl Order {
@@ -40,6 +43,7 @@ impl Order {
         Order {
             path: path.to_owned(),
             known: None,
+            day_first: None,
         }
     }
 }
@@ -62,6 +66,8 @@ pub struct Found {
     pub pieces: Vec<Piece>,
     /// Pages of a PDF that have to be read like a photo, from 1.
     pub scans: Vec<u32>,
+    /// A chat in which 3/4 can be in March or in April. The person has to say which.
+    pub day_or_month: bool,
 }
 
 /// Why a file is not searched.
@@ -109,10 +115,15 @@ pub fn read(
             Ok(Reply::End(end)) => {
                 let pieces = std::mem::take(&mut pieces);
                 let answer = match end {
-                    End::Read { hash, scans } => Answer::Read(Found {
+                    End::Read {
+                        hash,
+                        scans,
+                        day_or_month,
+                    } => Answer::Read(Found {
                         hash,
                         pieces,
                         scans,
+                        day_or_month,
                     }),
                     End::Same => Answer::Same,
                     End::Photo { hash } => Answer::Photo(hash),
@@ -159,9 +170,15 @@ pub enum Reply {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum End {
-    Read { hash: [u8; 32], scans: Vec<u32> },
+    Read {
+        hash: [u8; 32],
+        scans: Vec<u32>,
+        day_or_month: bool,
+    },
     Same,
-    Photo { hash: [u8; 32] },
+    Photo {
+        hash: [u8; 32],
+    },
     Skipped(Skip),
 }
 
@@ -183,6 +200,10 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
     if size == 0 {
         return Err(Skip::NoWords);
     }
+    if is_named(path, &["zip"]) {
+        // With photos and films it is often very large, but the chat in it is small.
+        return zip(order, on_piece);
+    }
     if size > LARGEST {
         return Err(Skip::TooLarge);
     }
@@ -191,7 +212,11 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
     if order.known == Some(hash) {
         return Ok(End::Same);
     }
-    let scans = Vec::new();
+    let read = |scans| End::Read {
+        hash,
+        scans,
+        day_or_month: false,
+    };
     let start = &bytes[..bytes.len().min(1024)];
     // Readers accept a little rubbish before the first line.
     if start.windows(5).any(|part| part == b"%PDF-") {
@@ -204,31 +229,27 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
             }
         })?;
         return if found || !scans.is_empty() {
-            Ok(End::Read { hash, scans })
+            Ok(read(scans))
         } else {
             Err(Skip::NoWords)
         };
     }
     if start.starts_with(b"PK\x03\x04") || start.starts_with(&file::OLD) {
-        let is_named = |names: &[&str]| {
-            let end = path.extension().unwrap_or_default();
-            names.iter().any(|name| end.eq_ignore_ascii_case(name))
-        };
         let app = match file::recognise(path, start) {
             // Installers and other programs use the same kind of file.
-            Err(Problem::OldOffice) if !is_named(&OLD_OFFICE) => return Err(Skip::OtherKind),
+            Err(Problem::OldOffice) if !is_named(path, &OLD_OFFICE) => return Err(Skip::OtherKind),
             other => other?,
         };
         drop(bytes);
         match app {
             Some(App::Word) => office::word(path, on_piece)?,
             Some(App::PowerPoint) => office::slides(path, on_piece)?,
-            None if is_named(&["docx", "pptx"]) => {
+            None if is_named(path, &["docx", "pptx"]) => {
                 return Err(Skip::Damaged("it is no ZIP file".into()));
             }
             Some(App::Excel) | None => return Err(Skip::OtherKind),
         }
-        return Ok(End::Read { hash, scans });
+        return Ok(read(Vec::new()));
     }
     if start.starts_with(b"{\\rtf") {
         return Err(Skip::OtherKind);
@@ -242,8 +263,70 @@ fn open(order: &Order, read_pdf: ReadPdf, on_piece: &mut dyn FnMut(Piece)) -> Re
     if is_large {
         return Err(Skip::TooLarge);
     }
+    if let Some(done) = chat::vtt(&text, on_piece) {
+        done?;
+        return Ok(read(Vec::new()));
+    }
+    if is_named(path, &["txt"])
+        && let Some(day_or_month) = chat::whatsapp(&text, order.day_first, on_piece)
+    {
+        return Ok(End::Read {
+            hash,
+            scans: Vec::new(),
+            day_or_month: day_or_month?,
+        });
+    }
     text::pieces(&text, on_piece)?;
-    Ok(End::Read { hash, scans })
+    Ok(read(Vec::new()))
+}
+
+fn is_named(path: &Path, names: &[&str]) -> bool {
+    let end = path.extension().unwrap_or_default();
+    names.iter().any(|name| end.eq_ignore_ascii_case(name))
+}
+
+/// Looks for an exported chat in a ZIP. Every other ZIP is left alone.
+fn zip(order: &Order, on_piece: &mut dyn FnMut(Piece)) -> Result<End, Skip> {
+    /// The chat lies beside the photos. More texts than this are something else.
+    const TEXTS: usize = 10;
+    let other = |_| Skip::OtherKind;
+    let file = File::open(&order.path).map_err(unreadable)?;
+    let mut archive = ZipArchive::new(BufReader::new(file)).map_err(other)?;
+    let texts: Vec<usize> = (0..archive.len())
+        .filter(|i| {
+            let name = archive.name_for_index(*i).and_then(Result::ok);
+            name.is_some_and(|name| {
+                !name.contains(['/', '\\']) && name.to_lowercase().ends_with(".txt")
+            })
+        })
+        .take(TEXTS)
+        .collect();
+    for text in texts {
+        let mut bytes = Vec::new();
+        let part = archive.by_index(text).map_err(other)?;
+        // What the ZIP says about the size does not have to be true.
+        part.take(LARGEST_TEXT + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| Skip::Damaged(error.to_string()))?;
+        if bytes.len() as u64 > LARGEST_TEXT {
+            continue;
+        }
+        let hash = hash(&bytes).map_err(unreadable)?;
+        if order.known == Some(hash) {
+            return Ok(End::Same);
+        }
+        let Some(text) = text::decode(bytes) else {
+            continue;
+        };
+        if let Some(day_or_month) = chat::whatsapp(&text, order.day_first, on_piece) {
+            return Ok(End::Read {
+                hash,
+                scans: Vec::new(),
+                day_or_month: day_or_month?,
+            });
+        }
+    }
+    Err(Skip::OtherKind)
 }
 
 /// What the files of Office were called until 2003.

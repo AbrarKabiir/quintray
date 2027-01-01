@@ -82,7 +82,7 @@ As before, on the branch `release-0.4`.
 - [x] **4. PDF.** Page numbers. A scan without text is noticed. `cargo test -p quintray-core --test read_pdf`
 - [x] **5. DOCX and PPTX.** Pages if known, headings, slides, notes of the speaker. `cargo test -p quintray-core --test read_office`
 - [x] **6. Photos and scans.** Only where switched on. `cargo test -p quintray-core --test read_photo`
-- [ ] **7. WhatsApp and Teams.** `.txt`, `.zip`, `.vtt`, `.docx`. `cargo test -p quintray-core --test read_chat`
+- [x] **7. WhatsApp and Teams.** `.txt`, `.zip`, `.vtt`, `.docx`. `cargo test -p quintray-core --test read_chat`
 
 ### Part C: keeping it true
 

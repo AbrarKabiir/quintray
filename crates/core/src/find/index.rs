@@ -1,6 +1,7 @@
 //! The index: every word of every file, and where it stands. It is a file of its own in the data
 //! folder. Nothing in it is worth saving, because all of it can be read from the files again.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs;
 use std::io;
@@ -45,23 +46,30 @@ pub enum Place {
     Day(String),
     /// In a recording, in seconds from its start.
     Second(u32),
+    /// Only in the index: the second at which each line of the piece begins.
+    Seconds(Vec<u32>),
 }
 
 impl Place {
     /// For the database: what it is, a number and a text.
-    fn split(&self) -> (i64, u32, &str) {
-        match self {
+    fn split(&self) -> (i64, u32, Cow<'_, str>) {
+        let (is_a, number, name) = match self {
             Place::Name => (0, 0, ""),
             Place::Whole => (1, 0, ""),
             Place::Page(n) => (2, *n, ""),
             Place::Slide(n) => (3, *n, ""),
             Place::Notes(n) => (4, *n, ""),
             Place::Line(n) => (5, *n, ""),
-            Place::Heading(text) => (6, 0, text),
+            Place::Heading(text) => (6, 0, text.as_str()),
             Place::Paragraph(n) => (7, *n, ""),
-            Place::Day(text) => (8, 0, text),
+            Place::Day(text) => (8, 0, text.as_str()),
             Place::Second(n) => (9, *n, ""),
-        }
+            Place::Seconds(all) => {
+                let all: Vec<String> = all.iter().map(u32::to_string).collect();
+                return (10, 0, all.join(" ").into());
+            }
+        };
+        (is_a, number, name.into())
     }
 
     fn join(is: i64, number: u32, text: String) -> Place {
@@ -75,6 +83,7 @@ impl Place {
             7 => Place::Paragraph(number),
             8 => Place::Day(text),
             9 => Place::Second(number),
+            10 => Place::Seconds(text.split(' ').filter_map(|n| n.parse().ok()).collect()),
             _ => Place::Whole,
         }
     }
@@ -369,10 +378,16 @@ fn piece(db: &Connection, id: i64, question: &Question) -> Sql<Option<(i64, Stri
         let text: String = row.get(5)?;
         let (snippet, at) = cut_out(&text, question);
         let mut place = Place::join(row.get(2)?, row.get(3)?, row.get(4)?);
-        // Each paragraph is one line of a piece.
-        if let Place::Line(number) | Place::Paragraph(number) = &mut place {
-            let before = text[..at].bytes().filter(|byte| *byte == b'\n').count();
-            *number = number.saturating_add(u32::try_from(before).unwrap_or(u32::MAX));
+        // Each paragraph is one line of a piece, and each sentence of a recording too.
+        let before = text[..at].bytes().filter(|byte| *byte == b'\n').count();
+        match &mut place {
+            Place::Line(number) | Place::Paragraph(number) => {
+                *number = number.saturating_add(u32::try_from(before).unwrap_or(u32::MAX));
+            }
+            Place::Seconds(all) => {
+                place = Place::Second(all.get(before).copied().unwrap_or_default());
+            }
+            _ => {}
         }
         let other = Other { place, snippet };
         Ok((row.get(0)?, row.get(1)?, other))

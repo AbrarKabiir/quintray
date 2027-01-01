@@ -6,6 +6,7 @@ use std::path::Path;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
+use super::chat;
 use super::index::{Piece, Place};
 use super::read::Skip;
 use crate::office::file::{Archive, add_text, attribute, local, open, part};
@@ -24,6 +25,9 @@ pub fn word(path: &Path, on_piece: OnPiece) -> Result<(), Skip> {
         None => HashSet::new(),
     };
     let main = part(&mut archive, "word/document.xml")?;
+    if let Some(done) = chat::teams(&every_line(&main)?, on_piece) {
+        return done;
+    }
     let mut book = Book {
         // Word writes this down when it shows a page. Other programs do not know it.
         has_pages: main.contains("lastRenderedPageBreak"),
@@ -38,6 +42,7 @@ pub fn word(path: &Path, on_piece: OnPiece) -> Result<(), Skip> {
     };
     paragraphs(&main, &mut |part| match part {
         Part::Text(text) => book.text.push_str(text),
+        Part::NewLine => book.text.push(' '),
         Part::NewPage if book.has_pages => {
             book.give();
             book.page += 1;
@@ -179,10 +184,27 @@ fn lines(archive: &mut Archive, name: &str) -> Result<String, Skip> {
     let mut text = String::new();
     paragraphs(&part(archive, name)?, &mut |part| match part {
         Part::Text(more) => text.push_str(more),
+        Part::NewLine => text.push(' '),
         Part::End(_) => text.push('\n'),
         Part::Start | Part::NewPage => {}
     })?;
     Ok(text)
+}
+
+/// Also the lines inside of a paragraph.
+fn every_line(xml: &str) -> Result<Vec<String>, Skip> {
+    let mut lines = vec![String::new()];
+    paragraphs(xml, &mut |part| match part {
+        Part::Text(more) => {
+            if let Some(line) = lines.last_mut() {
+                line.push_str(more);
+            }
+        }
+        Part::NewLine | Part::End(_) => lines.push(String::new()),
+        Part::Start | Part::NewPage => {}
+    })?;
+    lines.retain(|line| !line.trim().is_empty());
+    Ok(lines)
 }
 
 /// Where a part of the file leads to: the kind and the name of the other part, by its short name.
@@ -225,6 +247,8 @@ enum Part<'a> {
     /// A paragraph begins.
     Start,
     Text(&'a str),
+    /// Inside of a paragraph.
+    NewLine,
     NewPage,
     /// A paragraph has ended. It may have a style.
     End(Option<&'a str>),
@@ -258,7 +282,8 @@ fn paragraphs(xml: &str, on_part: &mut dyn FnMut(Part)) -> Result<(), Skip> {
                         }
                     }
                     "pStyle" => style = attribute(tag, "val")?,
-                    "tab" | "br" | "cr" => on_part(Part::Text(" ")),
+                    "tab" => on_part(Part::Text("\t")),
+                    "br" | "cr" => on_part(Part::NewLine),
                     "lastRenderedPageBreak" => on_part(Part::NewPage),
                     _ => {}
                 }
