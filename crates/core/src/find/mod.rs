@@ -4,6 +4,7 @@ pub mod ask;
 mod chat;
 pub mod folders;
 pub mod index;
+pub mod keeper;
 pub mod library;
 mod office;
 pub mod photo;

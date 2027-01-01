@@ -43,7 +43,7 @@ use windows::core::{BOOL, HSTRING, w};
 
 /// The `windows` crate wraps the number of an error in a larger one, which the standard library does
 /// not know. Unpacked, it can tell a full drive from a folder that is gone.
-fn as_io(error: windows::core::Error) -> io::Error {
+pub(crate) fn as_io(error: windows::core::Error) -> io::Error {
     match error.code().0.cast_unsigned() {
         code if code >> 16 == 0x8007 => io::Error::from_raw_os_error((code & 0xffff) as i32),
         _ => error.into(),
@@ -473,7 +473,7 @@ impl Drop for Sha256 {
 }
 
 /// Windows refuses paths over 260 characters unless they start with `\\?\`.
-fn long(path: &Path) -> io::Result<HSTRING> {
+pub(crate) fn long(path: &Path) -> io::Result<HSTRING> {
     let path = std::path::absolute(path)?;
     let text = path.as_os_str();
     let Some(Component::Prefix(prefix)) = path.components().next() else {

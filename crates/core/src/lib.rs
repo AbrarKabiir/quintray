@@ -37,6 +37,7 @@ pub mod session;
 pub mod shrink;
 mod strip;
 mod sys;
+mod sys_watch;
 
 /// The version shown in Settings and printed by `quintray --version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

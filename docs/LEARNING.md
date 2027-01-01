@@ -793,3 +793,14 @@ A person can remove a folder while it is being read. If the last file is written
 - The lock ends when its guard goes out of scope. `let _one = …lock()` keeps it to the end of the function, but `let _ = …lock()` would drop it at once. One letter decides.
 - `PoisonError::into_inner` takes the data even after another thread has panicked while it held the lock. Here that is right, because every change is made in a copy first and only then put in its place.
 - `Todo { hash: None, ..todo }` makes a new value from an old one with one field changed.
+
+## 9. Memory that somebody else writes into
+
+`ReadDirectoryChangesW` gets an address from me and writes the names of changed files there, some day later. The compiler cannot know that, so this is `unsafe`, and I have to promise what it cannot check: the place must not move and must not be freed while Windows holds its address.
+
+- **It does not move,** because it lies in a `Box`. Moving the `Box` only moves the pointer to it.
+- **It is not freed too early.** `unwatch` asks Windows to stop and keeps the memory in the list `ending`. Only when Windows says "stopped" is it dropped. If Windows never says it, `mem::forget` leaves the memory behind on purpose. A small leak is harmless, and a write into freed memory is not.
+- Likely question: "Is leaking memory `unsafe`?" No. Rust promises that memory is never used after it was freed. It does not promise that all of it is freed.
+- `unsafe impl Send for Watched` says that it may go to another thread. Raw pointers inside take that away, and I give it back after thinking about it. The comment above says why it is right.
+- All of this is one file with a safe outside. `keeper.rs` calls `watch` and `wait` and has no `unsafe` in it.
+- `impl Drop for Keeper` tells the thread to end and waits for it. Whoever drops the keeper cannot forget to stop it.
