@@ -98,12 +98,15 @@ struct Wishes {
     /// Somebody has added a folder or wants a new look.
     look: bool,
     end: bool,
+    /// The folders at the last look, and whether each was there.
+    seen: Option<Vec<(Folder, bool)>>,
     /// Stops the work that goes on now.
     running: Option<Cancel>,
 }
 
 #[derive(Debug)]
 pub struct Keeper {
+    library: Arc<Library>,
     wishes: Arc<Mutex<Wishes>>,
     waker: Waker,
     thread: Option<JoinHandle<()>>,
@@ -118,12 +121,14 @@ impl Keeper {
         }));
         let watcher = Watcher::new()?;
         let waker = watcher.waker();
+        let library = Arc::clone(&setup.library);
         let run = Run {
             setup,
             wishes: Arc::clone(&wishes),
             watcher,
             watched: Vec::new(),
             hidden: HashMap::new(),
+            anew: false,
             changed: None,
             rest_until: Instant::now(),
             said: None,
@@ -132,6 +137,7 @@ impl Keeper {
             .name("keeps the index".into())
             .spawn(move || run.go())?;
         Ok(Keeper {
+            library,
             wishes,
             waker,
             thread: Some(thread),
@@ -154,6 +160,19 @@ impl Keeper {
     /// Looks at all folders now. For a new folder, a stick that is back, and "look again".
     pub fn look(&self) {
         self.tell(|wishes| wishes.look = true);
+    }
+
+    /// Looks only if a folder came, went or is back. Windows does not tell when a searched folder gets
+    /// another name, and the command line changes the list too. For when somebody comes back.
+    pub fn check(&self) {
+        let now = seen(self.library.folders().all);
+        let is_new = {
+            let wishes = lock(&self.wishes);
+            !wishes.look && wishes.seen.as_ref().is_some_and(|seen| *seen != now)
+        };
+        if is_new {
+            self.look();
+        }
     }
 
     pub fn pause(&self, yes: bool) {
@@ -183,6 +202,14 @@ fn lock(wishes: &Mutex<Wishes>) -> MutexGuard<'_, Wishes> {
     wishes.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn seen(all: Vec<Folder>) -> Vec<(Folder, bool)> {
+    let is_there = |folder: Folder| {
+        let there = folder.path.exists();
+        (folder, there)
+    };
+    all.into_iter().map(is_there).collect()
+}
+
 /// What the thread has.
 struct Run {
     setup: Setup,
@@ -192,6 +219,8 @@ struct Run {
     watched: Vec<Folder>,
     /// Whether nobody searches in this folder. Windows is asked once for each.
     hidden: HashMap<PathBuf, bool>,
+    /// Somebody wants a look, so nothing that was known about the folders counts.
+    anew: bool,
     /// When something has changed that is not in the index yet.
     changed: Option<Instant>,
     rest_until: Instant,
@@ -208,6 +237,7 @@ impl Run {
                     let now = Instant::now();
                     self.changed = now.checked_sub(self.setup.settle).or(Some(now));
                     self.rest_until = now;
+                    self.anew = true;
                 }
                 let why = if wishes.paused {
                     Some(Why::Paused)
@@ -333,10 +363,12 @@ impl Run {
     /// Watches what is in the list now, and nothing else.
     fn watch(&mut self) {
         let list = self.setup.library.folders().all;
+        let anew = std::mem::take(&mut self.anew);
         let ids = self.watcher.ids();
         for id in &ids {
             let was = self.watched.iter().find(|folder| folder.id == *id);
-            if !list.iter().any(|folder| Some(folder) == was) {
+            // Windows goes on with a folder that has another name now, and not with its old place.
+            if anew || !list.iter().any(|folder| Some(folder) == was) {
                 self.watcher.unwatch(*id);
             }
         }
@@ -355,6 +387,7 @@ impl Run {
                 }
             }
         }
+        lock(&self.wishes).seen = Some(seen(list.clone()));
         self.watched = list;
     }
 

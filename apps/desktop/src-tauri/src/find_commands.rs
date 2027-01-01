@@ -27,9 +27,14 @@ fn change<E: ToString>(
     Ok(library.into())
 }
 
+/// The page asks when somebody comes back to it. So this is also the moment to see whether a folder
+/// went or came meanwhile.
 #[tauri::command(async)]
 pub fn searched(desk: State<Desk>) -> Result<Searched, String> {
-    Ok(desk.shelves.library()?.into())
+    let searched = desk.shelves.library()?.into();
+    desk.shelves
+        .keeper(quintray_core::find::keeper::Keeper::check);
+    Ok(searched)
 }
 
 #[tauri::command(async)]

@@ -87,6 +87,17 @@ export function useFind({ core, battery, onBattery, onOpen }: Props) {
     [core, count, ask],
   );
 
+  // Meanwhile a folder may have got another name, or the command line has read something.
+  useEffect(() => {
+    const comeBack = () => {
+      count();
+      const { asked, most } = now.current;
+      if (asked.trim()) void ask(asked, most);
+    };
+    window.addEventListener('focus', comeBack);
+    return () => window.removeEventListener('focus', comeBack);
+  }, [count, ask]);
+
   const write = useCallback((asked: string) => {
     setAsked(asked);
     setMost(FIRST);
@@ -144,7 +155,10 @@ export function useFind({ core, battery, onBattery, onOpen }: Props) {
       setNote('');
       setShown(null);
     },
-    toFolders: () => setPage('folders'),
+    toFolders: () => {
+      count();
+      setPage('folders');
+    },
     toSearch: () => {
       setPage('search');
       setNote('');

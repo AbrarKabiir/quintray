@@ -854,3 +854,12 @@ In the house, the word that was found stands in the open book, and the glass mov
 
 - Likely question: "What makes a good hash?" The same input gives always the same output, and small differences in the input give very different ones. For security that is not enough: there, nobody may be able to find two inputs with the same output. Quintray uses SHA-256 where that matters.
 - The picture of the page is drawn once and shown twice: on the book, and larger through the glass. Only which part of it is shown changes from frame to frame, and that costs nothing.
+
+## 16. A thread that has to be told
+
+The keeper of the index sleeps until Windows says that something has changed. The test with real folders showed what Windows never says: that the watched folder itself has a new name. Windows goes on with the folder that was opened, wherever it is now. So the page asks when somebody comes back to it, and `Keeper::check()` compares the folders with those of the last look.
+
+- Likely question: "How do two threads share a value?" With `Arc<Mutex<Wishes>>`. `Arc` counts the owners, and `Mutex` lets one of them in at a time. Whoever calls writes a wish, and then wakes the thread. The thread takes the wish with `std::mem::take`, which leaves an empty one behind.
+- `let is_new = { let wishes = lock(…); … };` The braces end the life of the lock before `self.look()` asks for it again. Without them the thread would wait for itself for ever.
+- `wishes.seen.as_ref().is_some_and(|seen| *seen != now)`: before the first look there is nothing to compare, and then nothing happens. `Vec<(Folder, bool)>` can be compared with `!=` because `Folder` has `#[derive(PartialEq)]`.
+- The person in the test renames, deletes and writes with the same functions as every program. Its own folder is in Bangla.

@@ -101,6 +101,12 @@ export class Desk {
     return this.path(name);
   }
 
+  /** The person deletes a file. */
+  bin(name: string): void {
+    rmSync(this.path(name));
+    this.before.delete(name);
+  }
+
   /** What is there besides the files the person had. */
   made = () =>
     readdirSync(this.folder).filter((name) => !this.before.has(name) && !this.folders.has(name));

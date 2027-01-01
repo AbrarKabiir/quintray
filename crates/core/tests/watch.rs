@@ -23,7 +23,7 @@ struct Desk {
     said: Arc<Mutex<Vec<Doing>>>,
     battery: Arc<AtomicBool>,
     person: TempDir,
-    _data: TempDir,
+    data: TempDir,
 }
 
 impl Desk {
@@ -48,7 +48,7 @@ impl Desk {
             said,
             battery,
             person: tempfile::tempdir().unwrap(),
-            _data: data,
+            data,
         }
     }
 
@@ -328,6 +328,47 @@ fn a_watched_folder_can_be_renamed_and_deleted() {
     desk.until("it is back", |desk| desk.count("harbour") == 1);
     desk.file("notes/b.txt", "harbour");
     desk.until("and watched again", |desk| desk.count("harbour") == 2);
+}
+
+#[test]
+fn what_nobody_told_is_seen_when_a_person_comes_back() {
+    let desk = Desk::new();
+    let one = desk.file("notes/a.txt", "anchor").with_file_name("");
+    desk.add("notes");
+    desk.until("the first look", |desk| {
+        desk.rests() && desk.count("anchor") == 1
+    });
+    // Nothing is different, so nothing is read.
+    let before = desk.said.lock().unwrap().len();
+    desk.keeper.check();
+    sleep(Duration::from_millis(500));
+    assert_eq!(desk.said.lock().unwrap().len(), before);
+
+    // Windows does not say that the folder itself has another name.
+    let other = desk.person.path().join("elsewhere");
+    fs::rename(&one, &other).unwrap();
+    desk.keeper.check();
+    desk.until(
+        "a folder that is gone",
+        |desk| matches!(desk.last(), Some(Doing::Nothing(caught)) if caught.missing.len() == 1),
+    );
+    assert_eq!(desk.count("anchor"), 1, "what was read stays");
+    fs::write(other.join("b.txt"), "harbour").unwrap();
+    fs::rename(&other, &one).unwrap();
+    desk.keeper.check();
+    desk.until("a folder that is back", |desk| desk.count("harbour") == 1);
+    // It is watched again as well.
+    desk.file("notes/c.txt", "lighthouse");
+    desk.until("a change in it", |desk| desk.count("lighthouse") == 1);
+
+    // The command line has added a folder.
+    desk.file("more/d.txt", "harbour");
+    let outside = Library::open(desk.data.path()).unwrap();
+    outside.add(&desk.person.path().join("more")).unwrap();
+    desk.keeper.check();
+    desk.until("a folder of the command line", |desk| {
+        desk.count("harbour") == 2
+    });
 }
 
 /// What it costs to watch 10,000 files for a minute while nothing changes. By hand, on a quiet PC:
