@@ -10,6 +10,8 @@ export const stats = {
     triangles: 0,
     sharpness: 0,
     moving: false,
+    /** Whether the picture of the shadows is kept. At rest it is not. */
+    shadows: false,
     slowest: 0,
     /** The cards that were drawn when everything came to rest. */
     belt: [] as { label: string; colour: string; x: number }[],

@@ -255,15 +255,10 @@ export function bookPicture() {
     g.fillStyle = INK;
     g.fillText(text, x, y + 2);
   });
-  // The same picture once more, for the glass: it shows a part of it, and larger.
-  const big = new CanvasTexture(texture.image);
-  big.colorSpace = SRGBColorSpace;
+  // The glass shows a part of it, and larger. A clone shares the picture, also on the graphics chip.
+  const big = texture.clone();
+  big.needsUpdate = true;
   big.repeat.set(...THROUGH);
-  const again = redraw.get(texture);
-  redraw.set(texture, () => {
-    again?.();
-    big.needsUpdate = true;
-  });
   return {
     texture,
     big,
@@ -366,23 +361,25 @@ export const FLASH_FRONTS = ['#fffaf0', '#f7c766', '#a9cdf5'];
 
 export function flashPicture() {
   const parts = FLASH_FRONTS.length + 1;
-  const texture = drawn(320 * parts, 224, (g, _, h) => {
+  // A card is never wider than this on a screen, and a larger picture would only need memory.
+  const wide = 160;
+  const texture = drawn(wide * parts, 112, (g, _, h) => {
     const line = 'rgb(28 35 52 / 0.14)';
     for (const [i, colour] of FLASH_FRONTS.entries()) {
-      fill(g, colour, i * 320, 0, 320, h);
-      fill(g, line, i * 320, 46, 320, 4);
+      fill(g, colour, i * wide, 0, wide, h);
+      fill(g, line, i * wide, 23, wide, 2);
       g.fillStyle = INK;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.font = '700 124px "Instrument Sans Variable", sans-serif';
-      g.fillText('?', i * 320 + 160, h / 2 + 24);
+      g.font = '700 62px "Instrument Sans Variable", sans-serif';
+      g.fillText('?', i * wide + wide / 2, h / 2 + 12);
     }
-    const x = FLASH_FRONTS.length * 320;
-    fill(g, '#9fe0cf', x, 0, 320, h);
-    fill(g, line, x, 46, 320, 4);
-    bar(g, x + 40, 84, 200, 14, '#3f7a6c');
-    bar(g, x + 40, 118, 150, 14, '#3f7a6c');
-    bar(g, x + 40, 158, 240, 30, INK);
+    const x = FLASH_FRONTS.length * wide;
+    fill(g, '#9fe0cf', x, 0, wide, h);
+    fill(g, line, x, 23, wide, 2);
+    bar(g, x + 20, 42, 100, 7, '#3f7a6c');
+    bar(g, x + 20, 59, 75, 7, '#3f7a6c');
+    bar(g, x + 20, 79, 120, 15, INK);
   });
   return { texture, dispose: () => forget(texture) };
 }

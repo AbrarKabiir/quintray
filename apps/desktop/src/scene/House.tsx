@@ -34,6 +34,7 @@ import { NO_SCALE, PostScale } from './rooms/PostScale';
 import { NO_ATTIC, StudyBoard } from './rooms/StudyBoard';
 import { type Season, TOOLS, type Tool } from './seasons';
 import { shell } from './shell';
+import { useShadowsAtRest } from './useShadowsAtRest';
 import { LENS, LOOK_AT_HEIGHT, viewFor } from './view';
 
 /** The house writes it, the air reads it. */
@@ -219,6 +220,7 @@ function Valley({
   const sky = useRef<HemisphereLight>(null);
   const spill = useRef<PointLight>(null);
   const watch = useMemo(() => new FrameWatch(), []);
+  const shadows = useShadowsAtRest(key);
   const smoke = useMemo(() => new Vector3(), []);
 
   // The camera comes in once, and the drawn words are drawn again when the fonts are there.
@@ -345,7 +347,10 @@ function Valley({
     // The shadows are a third of the work, and during a job the encoder needs the same chip. Two
     // frames late is nothing that anybody sees.
     gl.shadowMap.autoUpdate = !busy;
-    if (busy) gl.shadowMap.needsUpdate = !moving || stats.house.frames % 3 === 0;
+    const shadowsAreGone = shadows.drawn(gl);
+    if (busy) {
+      gl.shadowMap.needsUpdate = !moving || shadowsAreGone || stats.house.frames % 3 === 0;
+    }
 
     const t = Math.min(1, Math.max(0, s.light.x));
     const summerness = Math.min(1, Math.max(0, s.season.x));

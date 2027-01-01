@@ -93,7 +93,7 @@ As before, on the branch `release-0.5`.
 ### Part E: join and check
 
 - [x] **16. A whole study day through the real window.** `npm run test:app -- study`
-- [ ] **17. Rest, speed, memory, offline**, for all five rooms, with 10,000 cards. `npm run measure`, `npm run test:offline`
+- [x] **17. Rest, speed, memory, offline**, for all five rooms, with 10,000 cards. `npm run measure`, `npm run test:offline`
 - [ ] **18. Attack it.** Harmful `.ics` and card files, a clock set back, a crash during an answer. `scripts/verify.ps1`, `npm run test:app -- attack`
 - [ ] **19. Review all five rooms together.** Every screen since 0.1 once more. `docs/REVIEW-0.5.md`
 - [ ] **20. README, sources, licences and installers for 0.5.0.** Both installers are built. The update from 0.1 with history and settings kept is part of your list below. `npm run release:check`

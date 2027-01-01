@@ -55,6 +55,19 @@ for (const season of ['winter', 'summer']) {
   });
 }
 
+test('at rest the shadows are given back, and the next frame has them again', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  const shadows = () => page.evaluate(() => Reflect.get(window, 'quintray').house.shadows);
+  await expect.poll(shadows).toBe(true);
+  await expect.poll(shadows, { timeout: 10_000 }).toBe(false);
+  for (const name of ['Find', 'Study']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect.poll(shadows).toBe(true);
+  }
+  await look(page, 'shell-study-winter');
+});
+
 test('the scanner opens for a scan, and closes again', async ({ page }) => {
   await drop(page, ['scan-03.pdf']);
   await want(page, 'Read a scan');

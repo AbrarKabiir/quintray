@@ -1034,3 +1034,12 @@ A test walks through a whole evening in the real window: a card by hand, two fro
 - Likely question: "What is a write-ahead log?" Each change is first added to the end of a second file, and later moved to its place. A crash in the middle leaves a half line at the end of the log, and the database itself is whole.
 - The cards use `synchronous = FULL`: each answer waits for the disk. The index for the search uses `NORMAL`, which can lose the last moments but never breaks. An index can be made again, and an answer cannot.
 - The page shows the next card only after Rust has said that the answer is kept. So nobody sees a card go that was lost.
+
+## 17. Two runs are not a measurement
+
+With all five rooms open, the window needed 301 MB, and the limit is 300. I tried five settings, and one of them needed only 279 MB. I nearly kept it. Then I ran it three more times, with the old setting in between: 301, 286 and 292 against 294 and 295. It had been luck.
+
+- Likely question: "How do you know that a change helped?" Measure the old and the new version several times and in turns. If the two groups overlap, nothing is proven.
+- What did help was a question: what is in there that nobody needs just now? The picture of the shadows takes 19 MB and is used only while a frame is drawn. At rest it is given back.
+- In Rust that would be an `Option`: `take()` gives the value away and leaves `None` behind, and `get_or_insert_with` makes it again when somebody asks. TypeScript has `null` and `??=`, but nothing forces the caller to look.
+- Ten thousand cards are searched in 30 ms without an index. SQLite reads them one after the other, and that is fast enough. An index would be one more thing that can be wrong.
