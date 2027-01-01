@@ -169,18 +169,16 @@ fn a_chip_that_hangs_is_replaced_and_not_asked_again() {
     let path = engines.folder().join("ffmpeg/ffmpeg.lie");
     let orders = fs::read_to_string(&path).unwrap();
     fs::write(path, orders.replace("Empty", "HangWithChip")).unwrap();
+    let asked = engines.folder().join("ffmpeg/ffmpeg.asked");
     let engines = engines.with_chip(Chip::Intel);
     let work = Workplace::with(engines);
     let clip = fixture("clip.avi");
     let start = std::time::Instant::now();
     work.convert(&clip, Mp4).unwrap();
     let first = start.elapsed();
+    assert!(first.as_secs() >= 15, "{first:?}");
     work.convert(&clip, Mp4).unwrap();
-    let second = start.elapsed() - first;
-    assert!(
-        first.as_secs() >= 15 && second.as_secs() < 10,
-        "{first:?} {second:?}"
-    );
+    assert_eq!(fs::read_to_string(asked).unwrap(), "once\n");
     assert_eq!(work.engines.chip(), None);
 }
 

@@ -439,10 +439,9 @@ impl Task for Gather {
             fs::copy(input, output.partial().join(name))?;
         }
         on_stage(Stage::Checking);
-        assert!(
-            !self.folder.join("All of them").exists(),
-            "it came too early"
-        );
+        // "All of them.partial" becomes "All of them". Another job may have finished its own already.
+        let ready = output.partial().with_extension("");
+        assert!(!ready.exists(), "{} came too early", ready.display());
         if let Some(problem) = (self.ending)(cancel) {
             return Err(problem);
         }

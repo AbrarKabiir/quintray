@@ -57,6 +57,12 @@ fn target(args: &[OsString]) -> Option<Target> {
 pub fn tell(orders: &Orders) -> io::Result<ExitCode> {
     let mut args: Vec<OsString> = env::args_os().skip(1).collect();
     if orders.lie == "HangWithChip" && args.iter().any(|a| a == "h264_qsv") {
+        // The test counts how often the chip was asked.
+        let mut asked = File::options()
+            .create(true)
+            .append(true)
+            .open(env::current_exe()?.with_extension("asked"))?;
+        asked.write_all(b"once\n")?;
         hang_and_talk(Duration::from_secs(60));
         return Ok(ExitCode::SUCCESS);
     }

@@ -126,6 +126,8 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await go(page, 'Share');
     await page.evaluate(() => window.standIn.dropPapers('Lab3'));
     await expect(page.locator('.rows.left')).toBeVisible();
+    // The limits come a moment later, and they are a part of the field's name.
+    await expect(page.getByLabel('At most').locator('option').nth(1)).toBeAttached();
   },
   'limits and names': async (page) => {
     await open(page);
