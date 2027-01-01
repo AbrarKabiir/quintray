@@ -934,3 +934,12 @@ Quintray works out −18 in two's complement as a person does: write 18, flip ev
 - `i8::from_ne_bytes([byte])` takes the same 8 bits and reads them as a number with a sign. `byte as i8` does the same. In C, a cast like that is where many bugs begin, because it also happens without being asked for.
 - `wrapping_add` and `wrapping_mul` say that running over is wanted. A plain `+` would panic in a test build. That is how Rust finds overflows that nobody meant.
 - The steps are checked as well: every "12 × 16 + 10 = 202" in them is worked out again. A right answer with a wrong way to it teaches nothing.
+
+## 6. The processor as a witness
+
+0.1 has no end in binary, as 1/3 has none in decimal. So 32 bits hold only a neighbour of it. Quintray finds the bits as on paper: double what is behind the point, write down the 1 or 0 before it, and round the 24th digit. The test asks the processor: `"0.1".parse::<f32>().to_bits()`. They agreed on 20,000 random questions.
+
+- Likely question: "Why is 0.1 + 0.2 not 0.3?" All three are rounded, and the two mistakes add up to another neighbour than the one of 0.3. So nobody compares floats with `==`, and money is counted in whole cents.
+- There are no floats in the code that makes these questions. It counts in millionths, with whole numbers. A program that explains rounding must not round by accident.
+- Exactly half of the last place goes to the even neighbour. Always up would make every long sum a little too large.
+- `f32::to_bits` changes nothing. It gives the same 32 bits another type, and it is not `unsafe`, because every pattern of bits is a valid `u32`.

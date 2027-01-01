@@ -1,6 +1,7 @@
 //! Questions that are made up on the spot, each with the steps that lead to its answer. The tests
 //! work out every answer once more in another way (ADR 33).
 
+mod float;
 mod numbers;
 
 use super::cards::{Result, Study, Typed, Words, insert, one};
@@ -10,15 +11,17 @@ use rusqlite::OptionalExtension;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Topic {
     Numbers,
+    Float,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 1] = [Topic::Numbers];
+    pub const ALL: [Topic; 2] = [Topic::Numbers, Topic::Float];
 
     /// One word, for the command line and as a tag.
     pub fn name(self) -> &'static str {
         match self {
             Topic::Numbers => "numbers",
+            Topic::Float => "floats",
         }
     }
 
@@ -44,6 +47,7 @@ pub fn exercise(topic: Topic, seed: u64) -> Exercise {
     let mut dice = Dice(seed);
     match topic {
         Topic::Numbers => numbers::exercise(&mut dice),
+        Topic::Float => float::exercise(&mut dice),
     }
 }
 
