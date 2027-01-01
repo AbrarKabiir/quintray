@@ -48,6 +48,7 @@ On this PC, in the release build, with nothing else running:
 | A short calendar file with a rule like "every second" kept Quintray busy for minutes | Each rule has 0.3 seconds, and all of them together have 3. What was left out is counted and said |
 | A card file with very many tags took far too long | Even 19 MB of them are done in four seconds |
 | When an engine crashed, Windows could send a report about it to Microsoft | No crash of Quintray or its engines is reported (ADR 37) |
+| When the window and the command line both wrote to the list of words, one of them could stop with "database is locked" | They wait for each other, for up to ten seconds |
 
 Nothing else broke: not by tests that press everything at random in every room, not by harmful files, and not by ending the program in the middle of an answer.
 

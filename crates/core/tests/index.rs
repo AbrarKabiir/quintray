@@ -316,6 +316,25 @@ fn a_search_does_not_wait_for_the_writer() {
     );
 }
 
+/// The window and the command line may both be at work.
+#[test]
+fn two_writers_wait_for_each_other() {
+    let shelf = Shelf::new();
+    let other = Index::open(shelf.data.path()).unwrap();
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            for i in 0..200 {
+                other.put(&known(&format!("other {i}.pdf")), &[]).unwrap();
+            }
+        });
+        for i in 0..200 {
+            shelf.page(&format!("{i}.pdf"), "giraffe");
+        }
+    });
+    assert_eq!(shelf.index.search("giraffe", 500).unwrap().hits.len(), 200);
+    assert_eq!(shelf.index.search("other", 500).unwrap().hits.len(), 200);
+}
+
 #[test]
 fn when_nothing_is_found_it_says_what_there_is_instead() {
     let shelf = Shelf::new();

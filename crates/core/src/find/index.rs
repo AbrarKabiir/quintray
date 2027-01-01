@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use super::ask::{Part, Question, Term, cut_out};
@@ -355,19 +355,18 @@ impl Index {
 
     /// Takes a folder out so that none of its words stays on the drive.
     pub(crate) fn remove_folder(&self, root: i64) -> Sql<()> {
-        let db = lock(&self.writer);
+        let mut db = lock(&self.writer);
+        let work = db.transaction()?;
         // SQLite only writes down that words have gone. It has to pack them anew to forget them.
-        db.execute_batch(&format!(
-            "BEGIN;
-             DELETE FROM words WHERE rowid IN
+        work.execute_batch(&format!(
+            "DELETE FROM words WHERE rowid IN
                  (SELECT id FROM pieces WHERE file IN (SELECT id FROM files WHERE root = {root}));
              DELETE FROM pieces WHERE file IN (SELECT id FROM files WHERE root = {root});
              DELETE FROM files WHERE root = {root};
-             INSERT INTO words (words) VALUES ('optimize');
-             COMMIT;
-             VACUUM;
-             PRAGMA wal_checkpoint(TRUNCATE);"
-        ))
+             INSERT INTO words (words) VALUES ('optimize');"
+        ))?;
+        work.commit()?;
+        db.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
     }
 
     /// Takes out what belongs to none of these.
@@ -507,17 +506,7 @@ impl Index {
         let is_gone = erase(&self.path).is_ok();
         (*writer, *reader) = connect(&self.path).map_err(io::Error::other)?;
         if !is_gone {
-            writer
-                .execute_batch(
-                    "BEGIN;
-                     INSERT INTO words (words) VALUES ('delete-all');
-                     DELETE FROM pieces;
-                     DELETE FROM files;
-                     COMMIT;
-                     VACUUM;
-                     PRAGMA wal_checkpoint(TRUNCATE);",
-                )
-                .map_err(io::Error::other)?;
+            take_all_out(&mut writer).map_err(io::Error::other)?;
         }
         Ok(())
     }
@@ -652,7 +641,7 @@ fn text(path: &Path) -> String {
 }
 
 fn connect(path: &Path) -> Sql<(Connection, Connection)> {
-    let writer = Connection::open(path)?;
+    let mut writer = Connection::open(path)?;
     // Readers go on while somebody writes. After a power cut the last files may be missing, and
     // then they are read in again.
     writer.pragma_update(None, "journal_mode", "WAL")?;
@@ -660,6 +649,9 @@ fn connect(path: &Path) -> Sql<(Connection, Connection)> {
     writer.pragma_update(None, "secure_delete", "ON")?;
     // The window and the command line may both be at work.
     writer.busy_timeout(Duration::from_secs(10))?;
+    // SQLite waits only for the right to begin. Somebody who has read already and then wants to write
+    // is sent away at once, so every change asks for the right to write before it reads.
+    writer.set_transaction_behavior(TransactionBehavior::Immediate);
     let version: i64 = writer.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if version != VERSION {
         let tables: i64 =
@@ -712,6 +704,17 @@ fn connect(path: &Path) -> Sql<(Connection, Connection)> {
     reader.pragma_update(None, "query_only", "ON")?;
     reader.prepare("SELECT rowid FROM words LIMIT 1")?;
     Ok((writer, reader))
+}
+
+fn take_all_out(db: &mut Connection) -> Sql<()> {
+    let work = db.transaction()?;
+    work.execute_batch(
+        "INSERT INTO words (words) VALUES ('delete-all');
+         DELETE FROM pieces;
+         DELETE FROM files;",
+    )?;
+    work.commit()?;
+    db.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
 }
 
 /// The database and the two files that SQLite keeps beside it.
