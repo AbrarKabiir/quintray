@@ -40,6 +40,10 @@ const ORDERS: &[&str] = &[
     "--disable-component-update",
     "--disable-domain-reliability",
     "--no-pings",
+    // The words and buttons of the page are painted by the processor. They change seldom, and the
+    // graphics chip kept 60 to 80 MB for them after each change of room. The house and the last step,
+    // putting all layers together, stay with the chip.
+    "--disable-gpu-rasterization",
     // The three that wry sets when nobody else does. The last one asks Microsoft about addresses.
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection",
 ];

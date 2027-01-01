@@ -96,3 +96,11 @@ fn each_kind_of_file() {
     }
     println!("{found} of {} words found", words.len() + common.len() - 1);
 }
+
+/// For `npm run measure -- find`, which has no way to make such files itself.
+#[test]
+#[ignore = "it only fills a folder"]
+fn a_folder_for_the_window() {
+    let folder = std::path::PathBuf::from(std::env::var_os("QUINTRAY_FILL").unwrap());
+    library::fill(&folder, 1000);
+}

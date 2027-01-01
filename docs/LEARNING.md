@@ -863,3 +863,11 @@ The keeper of the index sleeps until Windows says that something has changed. Th
 - `let is_new = { let wishes = lock(…); … };` The braces end the life of the lock before `self.look()` asks for it again. Without them the thread would wait for itself for ever.
 - `wishes.seen.as_ref().is_some_and(|seen| *seen != now)`: before the first look there is nothing to compare, and then nothing happens. `Vec<(Folder, bool)>` can be compared with `!=` because `Folder` has `#[derive(PartialEq)]`.
 - The person in the test renames, deletes and writes with the same functions as every program. Its own folder is in Bangla.
+
+## 17. Measure, guess, measure again
+
+The window needed 22 MB too much. My first guess was the index, and it was wrong: Quintray itself had 8 MB. The browser engine can write down what each of its processes holds, and that led to the graphics process. Five settings were tried in the same walk through the rooms. Only one of them helped, and I would not have bet on it.
+
+- Likely question: "How do you find out where memory goes?" Ask the operating system for each process first. Then ask the largest one for its own list. Change one thing at a time, and do exactly the same each time.
+- "Private working set" is the memory that only this process has. The sum of the normal "working set" counts shared parts several times.
+- In Rust, memory is given back when its owner goes out of scope. That makes 8 MB possible with a thousand files in the index: each file is read, its words go into SQLite, and the text is gone before the next one comes.
