@@ -3,6 +3,7 @@
 
 mod float;
 mod numbers;
+mod subnet;
 
 use super::cards::{Result, Study, Typed, Words, insert, one};
 use super::day::{Now, day_of, number};
@@ -12,16 +13,18 @@ use rusqlite::OptionalExtension;
 pub enum Topic {
     Numbers,
     Float,
+    Subnet,
 }
 
 impl Topic {
-    pub const ALL: [Topic; 2] = [Topic::Numbers, Topic::Float];
+    pub const ALL: [Topic; 3] = [Topic::Numbers, Topic::Float, Topic::Subnet];
 
     /// One word, for the command line and as a tag.
     pub fn name(self) -> &'static str {
         match self {
             Topic::Numbers => "numbers",
             Topic::Float => "floats",
+            Topic::Subnet => "subnets",
         }
     }
 
@@ -48,6 +51,7 @@ pub fn exercise(topic: Topic, seed: u64) -> Exercise {
     match topic {
         Topic::Numbers => numbers::exercise(&mut dice),
         Topic::Float => float::exercise(&mut dice),
+        Topic::Subnet => subnet::exercise(&mut dice),
     }
 }
 

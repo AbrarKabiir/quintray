@@ -49,7 +49,7 @@ fn same_number(answer: &str, said: &str) -> bool {
     };
     let answer = shortest(answer);
     shortest(&said) == answer
-        || ["0x", "0b", "#"]
+        || ["0x", "0b", "#", "/"]
             .iter()
             .filter_map(|front| said.strip_prefix(front))
             .any(|rest| shortest(rest) == answer)
@@ -123,6 +123,7 @@ mod tests {
             (Typed::Number, "CA", "0xca"),
             (Typed::Number, "CA", "#CA"),
             (Typed::Number, "B1", "0b1"),
+            (Typed::Number, "26", "/26"),
             (Typed::Number, "11001010", "0b1100_1010"),
             (Typed::Number, "11001010", "0 1100 1010"),
             (Typed::Number, "0.15625", ".15625"),

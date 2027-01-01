@@ -943,3 +943,12 @@ Quintray works out −18 in two's complement as a person does: write 18, flip ev
 - There are no floats in the code that makes these questions. It counts in millionths, with whole numbers. A program that explains rounding must not round by accident.
 - Exactly half of the last place goes to the even neighbour. Always up would make every long sum a little too large.
 - `f32::to_bits` changes nothing. It gives the same 32 bits another type, and it is not `unsafe`, because every pattern of bits is a valid `u32`.
+
+## 7. The slow way as a judge
+
+A person finds a subnet with blocks: /26 means steps of 64, and 77 falls between 64 and 127. The test does something nobody would do on paper: it starts at the address, walks up and down one by one as long as the first 26 bits stay the same, and looks where it ends. That is slow and simple, and simple code is easy to believe.
+
+- `1 << (32 - prefix)` is a power of two. Shifting left by one place doubles a number, in binary as ten times does in decimal.
+- Likely question: "How many hosts fit into a /26?" 32 − 26 = 6 bits are left, 2^6 = 64 addresses, minus the subnet itself and the broadcast address: 62.
+- `std::iter::from_fn(move || …)` makes an iterator from a closure. `then_some` ends it: `None` means "no more".
+- My first version of the test never ended. It asked how large a /0 is and began to count 4 billion addresses. "Try every prefix" was the mistake, and "every prefix from the old one on" is right.
