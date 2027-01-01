@@ -80,6 +80,8 @@ pub enum Skip {
     TooLarge,
     /// Only its name is on this PC. Quintray never starts a download.
     InCloud,
+    /// Such as `notes.` or `NUL`, from Linux.
+    OddName,
     Password,
     /// Word, Excel or PowerPoint before 2007.
     OldOffice,
@@ -97,6 +99,7 @@ impl Skip {
             Skip::NoWords => "There are no words in it.",
             Skip::TooLarge => "It is too large.",
             Skip::InCloud => "It is only in the cloud. Open it once, and it is on this PC.",
+            Skip::OddName => "Windows cannot open this name.",
             Skip::Password => "It needs a password.",
             Skip::OldOffice => "It is in the format from before 2007.",
             Skip::Damaged(_) => "It is damaged or cut off.",

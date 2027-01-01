@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use super::folders::lower;
 use crate::convert::Problem;
 use crate::output::PARTIAL;
-use crate::pack_list::FOLDERS;
+use crate::pack_list::{FOLDERS, is_odd};
 use crate::process::Cancel;
 
 /// More files than this are no folder for studying. Somebody chose a whole drive.
@@ -22,6 +22,8 @@ pub struct FileSeen {
     pub changed: i64,
     /// Only its name is on this PC. Opening it would start a download.
     pub in_cloud: bool,
+    /// Linux made it, and Windows opens nothing or something else under this name.
+    pub odd_name: bool,
 }
 
 #[derive(Debug, Default)]
@@ -43,7 +45,7 @@ pub fn walk(
         return Ok(None);
     };
     if about.is_file() {
-        walked.files.push(seen(root.to_owned(), &about));
+        walked.files.push(seen(root.to_owned(), &about, false));
         return Ok(Some(walked));
     }
     let mut open = vec![root.to_owned()];
@@ -61,8 +63,10 @@ pub fn walk(
                 walked.closed.push(folder.clone());
                 break;
             };
-            let (path, name) = (entry.path(), entry.file_name());
-            let name = name.to_string_lossy();
+            let (path, whole) = (entry.path(), entry.file_name());
+            let name = whole.to_string_lossy();
+            // Half a letter cannot be written down, and such a path could not be passed on.
+            let is_odd = is_odd(&path) || whole.to_str().is_none();
             // On Windows this comes from the list of the folder, without another question.
             let Ok(about) = entry.metadata() else {
                 walked.closed.push(path);
@@ -70,6 +74,8 @@ pub fn walk(
             };
             if about.is_symlink() || is_hidden(&name, &about) {
                 // A link can lead in a circle, or out of what the person has chosen.
+            } else if is_odd {
+                walked.files.push(seen(folder.join(&*name), &about, true));
             } else if about.is_dir() {
                 let is_built = FOLDERS.contains(&name.to_lowercase().as_str());
                 if !is_built && !others.contains(&lower(&path)) {
@@ -79,7 +85,7 @@ pub fn walk(
                 if walked.files.len() == MOST_FILES {
                     return Err(Problem::TooManyToSearch);
                 }
-                walked.files.push(seen(path, &about));
+                walked.files.push(seen(path, &about, false));
             }
         }
     }
@@ -91,7 +97,7 @@ fn is_hidden(name: &str, about: &Metadata) -> bool {
     name.starts_with('.') || about.file_attributes() & HIDDEN != 0
 }
 
-fn seen(path: PathBuf, about: &Metadata) -> FileSeen {
+fn seen(path: PathBuf, about: &Metadata, odd_name: bool) -> FileSeen {
     /// Kept elsewhere, and fetched when somebody opens or reads it.
     const OFFLINE: u32 = 0x1000;
     const ON_OPEN: u32 = 0x4_0000;
@@ -101,5 +107,6 @@ fn seen(path: PathBuf, about: &Metadata) -> FileSeen {
         bytes: about.file_size(),
         changed: i64::try_from(about.last_write_time()).unwrap_or(i64::MAX),
         in_cloud: about.file_attributes() & (OFFLINE | ON_OPEN | ON_READ) != 0,
+        odd_name,
     }
 }

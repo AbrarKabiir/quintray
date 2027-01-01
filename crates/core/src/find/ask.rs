@@ -130,7 +130,11 @@ pub fn snippet(text: &str, question: &Question) -> Vec<Part> {
 
 /// The same, and where the first of the words in it stands, in bytes.
 pub(super) fn cut_out(text: &str, question: &Question) -> (Vec<Part>, usize) {
-    let marks = question.marks(text);
+    let mut marks = question.marks(text);
+    for mark in &mut marks {
+        // A program can write a word of thousands of letters. Its beginning says enough.
+        mark.end = floor(text, mark.end.min(mark.start + SNIPPET));
+    }
     let window = best_window(text, &marks);
     let first = marks.iter().find(|mark| mark.start >= window.start);
     let first = first.map_or(window.start, |mark| mark.start);

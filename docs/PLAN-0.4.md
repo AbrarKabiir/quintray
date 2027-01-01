@@ -102,7 +102,7 @@ As before, on the branch `release-0.4`.
 
 - [x] **16. Real folders through the real window.** `npm run test:app -- find`
 - [x] **17. Rest, speed, memory, offline.** 1,000 files indexed, every search under 100 ms, at rest with watched folders. `npm run measure`, `npm run test:offline`
-- [ ] **18. Attack it.** Harmful files in a searched folder, folders that lead in a circle, odd names, crash in the middle of indexing, search text that looks like a command. `scripts/verify.ps1`, `npm run test:app -- attack`
+- [x] **18. Attack it.** Harmful files in a searched folder, folders that lead in a circle, odd names, crash in the middle of indexing, search text that looks like a command. `scripts/verify.ps1`, `npm run test:app -- attack`
 - [ ] **19. Review and rehearsal.** As in 0.3. `docs/REVIEW-0.4.md`, version 0.4.0.
 
 ## 7. Where each check in the spec is covered

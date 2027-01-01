@@ -210,7 +210,7 @@ impl Walk<'_> {
 
 /// Linux and some programs make names such as "notes." or "NUL". Windows leaves the dot away or means
 /// a device, so under this name it would open something else. Windows itself is asked for its rules.
-fn is_odd(path: &Path) -> bool {
+pub(crate) fn is_odd(path: &Path) -> bool {
     let Some(name) = path.file_name() else {
         return false;
     };

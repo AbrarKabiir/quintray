@@ -24,6 +24,8 @@ const NAME: &str = "search.db";
 const VERSION: i64 = 1;
 /// So many of the best places are looked at to find the best files.
 const LOOKED_AT: usize = 400;
+/// How often it looks for more when a few files have taken all these places.
+const ROUNDS: usize = 5;
 /// How many places of one file are named.
 const OTHERS: usize = 20;
 
@@ -494,28 +496,17 @@ impl Index {
             return Ok(Results::default());
         }
         let db = lock(&self.reader);
-        let found = best(&db, &question.for_sqlite(), LOOKED_AT)?;
         let mut results = Results::default();
         let mut place_of: HashMap<i64, usize> = HashMap::new();
-        for id in found {
-            let Some((file, path, other)) = piece(&db, id, &question)? else {
-                continue;
-            };
-            if let Some(&at) = place_of.get(&file) {
-                let others = &mut results.hits[at].others;
-                if others.len() < OTHERS {
-                    others.push(other);
-                }
-            } else if results.hits.len() < most {
-                place_of.insert(file, results.hits.len());
-                results.hits.push(Hit {
-                    path: PathBuf::from(path),
-                    place: other.place,
-                    snippet: other.snippet,
-                    others: Vec::new(),
-                });
-            } else {
-                results.more = true;
+        for _ in 0..ROUNDS {
+            // One long file can have all the best places. So the next round is without the files that
+            // are found already.
+            let files: Vec<i64> = place_of.keys().copied().collect();
+            let found = best(&db, &question.for_sqlite(), &files)?;
+            let is_all = found.len() < LOOKED_AT;
+            gather(&db, &question, found, most, &mut place_of, &mut results)?;
+            if is_all || results.more {
+                break;
             }
         }
         if results.hits.is_empty() {
@@ -737,14 +728,51 @@ fn take_out(db: &Connection, path: &Path) -> Sql<()> {
     Ok(())
 }
 
-/// The numbers of the best pieces, the best first.
-fn best(db: &Connection, match_this: &str, most: usize) -> Sql<Vec<i64>> {
-    db.prepare_cached("SELECT rowid FROM words WHERE words MATCH ?1 ORDER BY rank LIMIT ?2")?
-        .query_map(
-            params![match_this, i64::try_from(most).unwrap_or(i64::MAX)],
-            |row| row.get(0),
-        )?
-        .collect()
+/// The numbers of the best pieces, the best first. None of them is in one of these files.
+fn best(db: &Connection, match_this: &str, not_in: &[i64]) -> Sql<Vec<i64>> {
+    let not_in = serde_json::to_string(not_in).unwrap_or_default();
+    db.prepare_cached(
+        "SELECT rowid FROM words WHERE words MATCH ?1 AND rowid NOT IN
+             (SELECT id FROM pieces WHERE file IN (SELECT value FROM json_each(?2)))
+         ORDER BY rank LIMIT ?3",
+    )?
+    .query_map(params![match_this, not_in, LOOKED_AT as i64], |row| {
+        row.get(0)
+    })?
+    .collect()
+}
+
+/// Puts pieces to their files. The first one of a file is its best.
+fn gather(
+    db: &Connection,
+    question: &Question,
+    found: Vec<i64>,
+    most: usize,
+    place_of: &mut HashMap<i64, usize>,
+    results: &mut Results,
+) -> Sql<()> {
+    for id in found {
+        let Some((file, path, other)) = piece(db, id, question)? else {
+            continue;
+        };
+        if let Some(&at) = place_of.get(&file) {
+            let others = &mut results.hits[at].others;
+            if others.len() < OTHERS {
+                others.push(other);
+            }
+        } else if results.hits.len() < most {
+            place_of.insert(file, results.hits.len());
+            results.hits.push(Hit {
+                path: PathBuf::from(path),
+                place: other.place,
+                snippet: other.snippet,
+                others: Vec::new(),
+            });
+        } else {
+            results.more = true;
+        }
+    }
+    Ok(())
 }
 
 fn piece(db: &Connection, id: i64, question: &Question) -> Sql<Option<(i64, String, Other)>> {

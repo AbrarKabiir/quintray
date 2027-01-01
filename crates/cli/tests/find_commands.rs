@@ -229,3 +229,44 @@ fn letters_that_steer_a_terminal_are_taken_out() {
         "{out:?}"
     );
 }
+
+/// As if the power went, again and again, in the middle of reading.
+#[test]
+fn an_index_that_is_ended_by_force_is_whole_in_the_end() {
+    let desk = Desk::new();
+    for i in 0..600 {
+        let filler = "words that say very little about anything ".repeat(200);
+        desk.write(
+            &format!("notes/{}/{i}.txt", i % 20),
+            format!("{filler} anchor number{i:04}"),
+        );
+    }
+    desk.good(&["folders", "add", "notes"]);
+    let mut stopped = 0;
+    for wait in [60, 120, 180, 240, 300, 360, 420] {
+        let mut index = Command::new(env!("CARGO_BIN_EXE_quintray"))
+            .arg("index")
+            .env("QUINTRAY_DATA_DIR", desk.data.path())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(wait));
+        stopped += u32::from(index.try_wait().unwrap().is_none());
+        index.kill().unwrap();
+        index.wait().unwrap();
+        // What is there can be asked for at once.
+        let said = desk.run(&["find", "anchor"]);
+        assert!(matches!(said.code, Some(0 | 1)), "{}", said.err);
+    }
+    assert!(stopped > 0, "it was never in the middle");
+    let index = desk.good(&["index"]);
+    assert!(
+        index.err.contains("600 files can be searched."),
+        "{}",
+        index.err
+    );
+    for i in [0, 1, 299, 598, 599] {
+        let found = desk.good(&["find", &format!("number{i:04}")]);
+        assert_eq!(found.out.lines().count(), 1, "{i}: {}", found.out);
+    }
+}

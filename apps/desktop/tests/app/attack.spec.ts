@@ -7,7 +7,7 @@ import { type Desk, ENDED, press, row, test } from './desk';
 import { ENGINES, expect, PROGRAM, Quintray } from './quintray';
 import { dismissDialogs, drop, readMessage } from './windows';
 
-test.use({ settings: { welcomed: true } });
+test.use({ settings: { welcomed: true, indexOnBattery: true } });
 
 /** A job that takes longer than any of these tests. */
 async function startLongJob(app: Quintray, desk: Desk): Promise<void> {
@@ -48,8 +48,8 @@ test('names that look like something else are shown as they are', async ({ desk,
 
 /** Twenty seconds of clicks and keys. Says how many. */
 function pressEverything(app: Quintray): Promise<number> {
-  // The same "random" order each time. What opens Explorer, forgets something, starts
-  // Word or changes the clipboard is left out.
+  // The same "random" order each time. What opens Explorer or another program, forgets something,
+  // starts Word or changes the clipboard is left out.
   return app.page.evaluate(async () => {
     let seed = 20261230;
     const dice = (sides: number) => {
@@ -57,7 +57,7 @@ function pressEverything(app: Quintray): Promise<number> {
       return seed % sides;
     };
     const notThese =
-      /choose|show|folder|licen|somewhere|forget|clear history|microsoft|yes, use|copy/i;
+      /choose|show|folder|licen|somewhere|forget|clear history|microsoft|yes, use|copy|^open |open the file|^add a /i;
     let count = 0;
     const until = performance.now() + 20_000;
     while (performance.now() < until) {
@@ -183,6 +183,145 @@ for (const what of ['files', 'an assignment'] as const) {
     });
   });
 }
+
+test('somebody who presses everything in Find breaks nothing', async ({ desk, app }) => {
+  const { page } = app;
+  const wrong: string[] = [];
+  page.on('pageerror', (error) => wrong.push(error.message));
+  page.on('console', (said) => said.type() === 'error' && wrong.push(said.text()));
+  const folder = desk.project('Notes', {
+    'week 1.md': '# Deadlock\n\nFour conditions.\n',
+    'week 2.md': 'How to avoid a deadlock.\n',
+    'code/main.c': 'int main(void) { return 0; } // deadlock\n',
+  });
+  for (const name of ['notes.pdf', 'letter.docx', 'slides.pptx', 'locked.pdf', 'page-photo.jpg']) {
+    desk.copy(name, `Notes/${name}`);
+  }
+  await press(app, 'Find');
+  drop(app, folder);
+  const field = page.getByLabel('Search your files');
+  await field.fill('the');
+  await expect(row(app, 'notes.pdf')).toBeVisible({ timeout: 20_000 });
+  expect(await pressEverything(app)).toBeGreaterThan(300);
+  expect(wrong).toEqual([]);
+  expect(dismissDialogs(app)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: 'test-results/real/after-the-monkey-in-find.png' });
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Find' }).click();
+  if (await page.getByRole('button', { name: 'Back', exact: true }).isVisible()) {
+    await press(app, 'Back');
+  }
+  if (await page.getByRole('button', { name: 'Back to searching' }).isVisible()) {
+    await press(app, 'Back to searching');
+  }
+  // It may have been taken out.
+  drop(app, folder);
+  await field.fill('deadlock');
+  await expect(row(app, 'week 2.md')).toBeVisible({ timeout: 20_000 });
+});
+
+test('words that look like orders are only shown', async ({ desk, app }) => {
+  const { page } = app;
+  const folder = desk.project('Notes', {
+    'page.html': 'anchor <img src=x onerror="document.title=1"> <b>bold</b> &amp; {{7*7}}\n',
+    "'; DROP TABLE files; --.txt": 'anchor "NEAR" (OR) * ^ -- \n',
+    'turned.txt': 'anchor \u202egnp.exe\u202c end\n',
+    'long.txt': `anchor${'x'.repeat(30_000)} anchor\n`,
+  });
+  await press(app, 'Find');
+  drop(app, folder);
+  const field = page.getByLabel('Search your files');
+  await field.fill('anchor');
+  await expect(page.locator('.hits li')).toHaveCount(4, { timeout: 20_000 });
+  const shown = await page.locator('.hits').evaluate((list) => ({
+    text: list.textContent ?? '',
+    foreign: list.querySelectorAll('img, b').length,
+    // The button around a sentence is a little wider, so that a finger meets it.
+    wide: [...list.querySelectorAll('span, mark, b, small')].some(
+      (one) => one.getBoundingClientRect().right > list.getBoundingClientRect().right + 1,
+    ),
+  }));
+  expect(shown).toMatchObject({ foreign: 0, wide: false });
+  expect(shown.text).toContain('<b>bold</b> &amp; {{7*7}}');
+  expect(shown.text).not.toContain('\u202e');
+  await page.screenshot({ path: 'test-results/real/odd-words.png' });
+  for (const asked of ['" OR 1=1', 'text:anchor*', '^(', '\u202e', 'NEAR(', 'x'.repeat(5000)]) {
+    await field.fill(asked);
+    await page.waitForTimeout(150);
+    await expect(page.locator('.panel .problem')).toHaveCount(0);
+  }
+  await field.fill('DROP TABLE');
+  await expect(page.locator('.hits li')).toHaveCount(1);
+});
+
+test('nonsense for the search is refused, and it shows no file of others', async ({
+  desk,
+  app,
+}) => {
+  desk.write('secret.txt', 'anchor');
+  const folder = desk.project('Notes', { 'a.txt': 'anchor' });
+  await press(app, 'Find');
+  drop(app, folder);
+  await app.page.getByLabel('Search your files').fill('anchor');
+  await expect(row(app, 'a.txt')).toBeVisible({ timeout: 20_000 });
+  const answers = await app.page.evaluate(
+    async ([secret, around]) => {
+      const { invoke } = Reflect.get(window, '__TAURI_INTERNALS__');
+      const badly: [string, object][] = [
+        ['search', {}],
+        ['search', { asked: 5, most: 1 }],
+        ['search', { asked: 'a', most: -1 }],
+        ['add_folders', { paths: 'C:' }],
+        ['remove_folder', { id: 'all' }],
+        ['see_found', { path: secret }],
+      ];
+      const refused: string[] = [];
+      for (const [name, what] of badly) await invoke(name, what).catch(() => refused.push(name));
+      const whole = JSON.stringify('whole');
+      const line = JSON.stringify({ line: 1 });
+      const none = [];
+      for (const path of [secret, around, 'C:\\Windows\\win.ini', '', 'Z:\\none']) {
+        for (const spot of [whole, line, '{', 'null', '{"page":0}', '{"page":4294967295}']) {
+          none.push(await invoke('see_found', { path, spot, asked: 'anchor' }));
+          none.push(await invoke('picture_of_found', { path, spot, asked: 'anchor' }));
+        }
+        none.push((await invoke('open_found', { path })) === 'gone' ? null : path);
+      }
+      await invoke('remove_folder', { id: 987654 });
+      const { refused: notAdded } = await invoke('add_folders', {
+        paths: ['', 'Z:\\none', 'a\0b'],
+      });
+      return { refused, badly: badly.map(([name]) => name), none, notAdded: notAdded.length };
+    },
+    [desk.path('secret.txt'), `${folder}\\..\\secret.txt`],
+  );
+  expect(answers.refused).toEqual(answers.badly);
+  expect(answers.none.filter((one) => one !== null)).toEqual([]);
+  expect(answers.notAdded).toBe(3);
+  await expect(row(app, 'a.txt')).toBeVisible();
+});
+
+test('an index that is damaged or full of nonsense is made again', async ({ desk }) => {
+  const folder = desk.project('Notes', { 'a.txt': 'anchor' });
+  const settings = { welcomed: true, indexOnBattery: true };
+  let app = await Quintray.open({ settings });
+  const { data } = app;
+  const isFound = async () => {
+    await app.pretendFocus(true);
+    await press(app, 'Find');
+    if (!(await app.page.getByLabel('Search your files').isVisible())) drop(app, folder);
+    await app.page.getByLabel('Search your files').fill('anchor');
+    await expect(row(app, 'a.txt')).toBeVisible({ timeout: 20_000 });
+  };
+  await isFound();
+  await app.crash();
+  await app.close({ keepData: true });
+  writeFileSync(path.join(data, 'search.db'), 'nonsense '.repeat(5000));
+  app = await Quintray.open({ data });
+  await isFound();
+  await app.close();
+});
 
 test('a double click opens one dialog, not two', async ({ app }) => {
   await app.page.getByRole('button', { name: 'Choose files' }).dblclick();

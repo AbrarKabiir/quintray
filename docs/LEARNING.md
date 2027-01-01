@@ -871,3 +871,12 @@ The window needed 22 MB too much. My first guess was the index, and it was wrong
 - Likely question: "How do you find out where memory goes?" Ask the operating system for each process first. Then ask the largest one for its own list. Change one thing at a time, and do exactly the same each time.
 - "Private working set" is the memory that only this process has. The sum of the normal "working set" counts shared parts several times.
 - In Rust, memory is given back when its owner goes out of scope. That makes 8 MB possible with a thousand files in the index: each file is read, its words go into SQLite, and the text is gone before the next one comes.
+
+## 18. What a file name really is
+
+On Windows, a name is a row of 16-bit numbers, and nobody checks that they are letters. One file with half an emoji in its name stopped the whole index. `OsString` can hold such a name, and `String` cannot.
+
+- `path.to_str()` gives an `Option`, and this is why. `to_string_lossy()` always works, but the name it gives may belong to no file, or to another one. So Quintray names the file as left out, and does not open it.
+- Likely question: "Why are there `String`, `OsString` and `PathBuf`?" Each promises something else: real text, a text of the operating system, and the way to a file. The compiler does not let you mix them up by accident.
+- A long file that was full of the searched word took all 400 places that were looked at, and every other file was missing. Now the search goes in rounds, and each round leaves out the files that it has already.
+- All of this was found by tests that try to do harm. A test for what should work would never have asked.

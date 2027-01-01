@@ -201,6 +201,24 @@ fn the_best_file_comes_first_and_only_once() {
 }
 
 #[test]
+fn a_long_file_full_of_the_word_hides_no_other() {
+    let shelf = Shelf::new();
+    let line = "deadlock ".repeat(20);
+    let log: Vec<_> = (1..=1_500).map(|i| (Place::Line(i), &*line)).collect();
+    shelf.put("log.txt", &log);
+    let filler = "many other words about memory and paging ".repeat(30);
+    for i in 0..5 {
+        shelf.page(&format!("lecture {i}.pdf"), &format!("{filler} deadlock"));
+    }
+    let results = shelf.index.search("deadlock", 50).unwrap();
+    assert_eq!(results.hits.len(), 6);
+    assert!(!results.more);
+    assert_eq!(results.hits[0].others.len(), 20);
+    let results = shelf.index.search("deadlock", 3).unwrap();
+    assert_eq!((results.hits.len(), results.more), (3, true));
+}
+
+#[test]
 fn a_file_is_found_by_its_name_too() {
     let shelf = Shelf::new();
     shelf.page("D:/uni/Lab3_CSE321-report.pdf", "Nothing about its name.");

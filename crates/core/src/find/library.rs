@@ -371,11 +371,17 @@ impl Run<'_> {
     }
 
     fn read(&mut self, portion: &[Todo]) -> Result<(), Problem> {
-        let (cloud, here): (Vec<&Todo>, Vec<&Todo>) =
-            portion.iter().partition(|todo| todo.seen.in_cloud);
-        for todo in cloud {
-            // Not even opened, or Windows would fetch it.
-            self.keep(todo, Answer::Skipped(Skip::InCloud))?;
+        let (closed, here): (Vec<&Todo>, Vec<&Todo>) = portion
+            .iter()
+            .partition(|todo| todo.seen.in_cloud || todo.seen.odd_name);
+        for todo in closed {
+            // Not even opened. Windows would fetch the one, and open something else for the other.
+            let why = if todo.seen.odd_name {
+                Skip::OddName
+            } else {
+                Skip::InCloud
+            };
+            self.keep(todo, Answer::Skipped(why))?;
         }
         let orders: Vec<Order> = here
             .iter()
