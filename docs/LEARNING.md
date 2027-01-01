@@ -925,3 +925,12 @@ The manual of Anki says how a file has to look. Whether Anki agrees is another q
 - `match (named.next(), named.next())` looks at the first two results at once. `(Some(path), None)` means "exactly one". Counting all of them first would open every file.
 - Likely question: "What is a hash good for here?" It is a short name for the content. Two files with the same SHA-256 are the same file, whatever they are called. That is how git finds a file that was moved, too.
 - `hash.flatten()` makes one `Option` out of two: "the index knows no such file" and "it was never read" are the same answer here.
+
+## 5. Two ways to one answer
+
+Quintray works out −18 in two's complement as a person does: write 18, flip every digit, add 1. The test gets the answer in another way: it reads the question as a text, puts the number into an `i8`, and lets Rust print its bits. The two share no code. A mistake would have to be made twice, in two different ways, and give the same wrong answer.
+
+- Likely question: "What is property testing?" No list of examples, but a rule that holds for everything: "both ways agree". `proptest` tries it with 10,000 random questions. When one fails, it looks for the smallest one that still fails.
+- `i8::from_ne_bytes([byte])` takes the same 8 bits and reads them as a number with a sign. `byte as i8` does the same. In C, a cast like that is where many bugs begin, because it also happens without being asked for.
+- `wrapping_add` and `wrapping_mul` say that running over is wanted. A plain `+` would panic in a test build. That is how Rust finds overflows that nobody meant.
+- The steps are checked as well: every "12 × 16 + 10 = 202" in them is worked out again. A right answer with a wrong way to it teaches nothing.

@@ -72,7 +72,7 @@ As before, on the branch `release-0.5`.
 
 ### Part B: practice, each with a second method
 
-- [ ] **5. Number bases and two's complement.** `cargo test -p quintray-core --test practice_numbers`
+- [x] **5. Number bases and two's complement.** `cargo test -p quintray-core --test practice_numbers`
 - [ ] **6. IEEE 754.** 32 bits, with zero, very small numbers and rounding. Compared with the processor's own numbers. `cargo test -p quintray-core --test practice_float`
 - [ ] **7. Subnets.** Which subnet, how many hosts, cut a network into parts. Compared with counting every address. `cargo test -p quintray-core --test practice_subnet`
 - [ ] **8. Truth tables.** Compared with a second evaluator. `cargo test -p quintray-core --test practice_truth`

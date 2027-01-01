@@ -9,6 +9,7 @@
 
 pub mod library;
 pub mod made;
+pub mod steps;
 
 use std::fs;
 use std::path::{Path, PathBuf};
