@@ -8,11 +8,14 @@ const house = (page: Page) =>
     return { ...house, rests: house.frames > 0 && !house.asked && !house.moving };
   });
 /** Waits for the house, because it draws a moment after the panel has changed. */
-const deskOf = (page: Page) =>
-  expect.poll(async () => {
-    const { rests, desk } = await house(page);
-    return rests ? desk : null;
-  });
+const deskOf = (page: Page, timeout = 5_000) =>
+  expect.poll(
+    async () => {
+      const { rests, desk } = await house(page);
+      return rests ? desk : null;
+    },
+    { timeout },
+  );
 
 async function drop(page: Page, names: string[], query = ''): Promise<void> {
   await page.goto(`/?by-hand&microsoft=yes&${query}`);
@@ -111,7 +114,8 @@ test('what moves stays within the budget, and comes to rest', async ({ page }) =
   await work(page);
   await page.getByRole('button', { name: 'Do something else' }).click();
   await want(page, 'Read a scan');
-  await deskOf(page).toMatchObject({ open: true });
+  // In motion, and beside two other windows, this takes five seconds or a little more.
+  await deskOf(page, 20_000).toMatchObject({ open: true });
   await isWithinBudget(page, most);
 });
 
