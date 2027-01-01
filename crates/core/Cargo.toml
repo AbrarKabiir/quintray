@@ -30,12 +30,15 @@ test = false
 [dependencies]
 chardetng = "1.0.0"
 chrono = { version = "0.4.46", default-features = false, features = ["std", "clock"] }
+chrono-tz = "0.10.4"
 encoding_rs = "0.8.44"
 fsrs = { version = "7.0.0", default-features = false }
+icalendar = { version = "0.17.23", default-features = false, features = ["parser"] }
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "pnm", "tiff", "webp"] }
 # Without `thread_safe` it crashes at the first page (ADR 14).
 pdfium-render = { version = "0.9.8", default-features = false, features = ["image_latest", "pdfium_latest", "thread_safe"] }
 quick-xml = "0.43"
+rrule = "0.14.0"
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -49,6 +52,7 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2-
 version = "0.62"
 features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security",
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",

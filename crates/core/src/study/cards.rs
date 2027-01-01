@@ -46,6 +46,8 @@ pub enum Error {
     NotRead(io::Error),
     #[error("There are no cards in this file. Each line needs a question and an answer.")]
     NoCards,
+    #[error("There are no dates in this file. A calendar file ends in .ics.")]
+    NoDates,
     #[error("There are no cards to export yet.")]
     Nothing,
     #[error("The file with the cards did not come out right, so it was not saved.")]
@@ -335,7 +337,7 @@ fn add_tags(tags: &mut Vec<String>, text: &str) {
 }
 
 /// Without signs that could turn a line around, hide something or stop a program.
-fn clean(text: &str) -> String {
+pub(super) fn clean(text: &str) -> String {
     let is_good = |c: &char| {
         let is_hidden = c.is_control() || is_direction(*c) || matches!(c, '\u{200b}' | '\u{feff}');
         matches!(c, '\n' | '\t') || !is_hidden
@@ -464,6 +466,22 @@ fn connect(path: &Path) -> Result<Connection> {
          );
          CREATE INDEX IF NOT EXISTS answers_card ON answers (card);
          CREATE INDEX IF NOT EXISTS answers_day ON answers (day);
+         CREATE TABLE IF NOT EXISTS deadlines (
+             id      INTEGER PRIMARY KEY AUTOINCREMENT,
+             -- What the calendar calls it. All dates of a thing have the same.
+             uid     TEXT NOT NULL,
+             whole   INTEGER NOT NULL,
+             -- A day since 1970 when it is a whole day, or else a second.
+             at      INTEGER NOT NULL,
+             title   TEXT NOT NULL,
+             note    TEXT NOT NULL,
+             place   TEXT NOT NULL,
+             subject TEXT NOT NULL,
+             repeats INTEGER NOT NULL,
+             done    INTEGER NOT NULL,
+             hidden  INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS deadlines_uid ON deadlines (uid);
          PRAGMA user_version = {VERSION};
          COMMIT;"
     ))?;

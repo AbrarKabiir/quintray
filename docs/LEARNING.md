@@ -961,3 +961,13 @@ A formula like (A ∨ B) ∧ ¬C is a tree: ∧ at the top, with a part on each 
 - `match` on the tree calls itself for the parts (recursion). The compiler checks that no kind of formula was forgotten.
 - The test has no tree. It writes the digits of a row into the text, `(0∨1)∧¬0`, and replaces small pieces, `0∨1` by `1`, until one digit is left. Its rules are a table of 24 lines, so it does not even use the `&&` and `||` of Rust.
 - Every column in the steps is checked in this way, and not only the answer.
+
+## 9. An hour without a place is only a picture
+
+`NaiveDateTime` in the crate `chrono` is what a clock shows: 23:59 on 14 January. `DateTime<Utc>` is a moment. Between the two stands a time zone, and Rust does not let you forget it, because they are two types. A function that wants a moment does not take the picture of a clock.
+
+- Likely question: "Why save times in UTC?" It has no summer time and no gaps, and two moments can be compared by their numbers. Only the last step, showing it, asks where the person is.
+- `from_local_datetime` gives three possible answers: `Single`, `Ambiguous` for the hour that comes twice, and `None` for the one that is skipped. Other languages pick one and say nothing. Here `match` makes me decide.
+- `Home` is a parameter, like the clock in step 2. The tests live in Berlin, wherever the PC is.
+- A calendar is read in three passes: cut it into entries, understand each one, put those with the same `UID` together. Each pass is simple. One that did all of it would not be.
+- `proptest` writes 300 calendars from random pieces, such as an end without a beginning. None may crash Quintray.

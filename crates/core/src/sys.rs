@@ -497,3 +497,26 @@ pub(crate) fn long(path: &Path) -> io::Result<HSTRING> {
         _ => HSTRING::from(text),
     })
 }
+
+/// The name that the rest of the world uses for a time zone of Windows: "W. Europe Standard Time" is
+/// "Europe/Berlin". Windows brings the list itself (ICU).
+pub(crate) fn zone_of_windows(name: &str) -> Option<String> {
+    use windows::Win32::Globalization::{U_ZERO_ERROR, ucal_getTimeZoneIDForWindowsID};
+    let name: Vec<u16> = name.encode_utf16().collect();
+    let mut found = [0_u16; 128];
+    let mut status = U_ZERO_ERROR;
+    // SAFETY: both texts are ours, and Windows gets the length of each.
+    let length = unsafe {
+        ucal_getTimeZoneIDForWindowsID(
+            name.as_ptr(),
+            i32::try_from(name.len()).ok()?,
+            None,
+            found.as_mut_ptr(),
+            i32::try_from(found.len()).ok()?,
+            &raw mut status,
+        )
+    };
+    let length = usize::try_from(length).ok().filter(|length| *length > 0)?;
+    // A warning is below zero, and an error above.
+    (status.0 <= 0).then(|| String::from_utf16_lossy(found.get(..length).unwrap_or_default()))
+}
