@@ -132,6 +132,7 @@ You need Rust 1.101, Node 24 and the Visual C++ build tools. The scripts look fo
 
 ```
 powershell -File scripts/get-engines.ps1     # all five engines, with their checksums tested
+powershell -File scripts/get-anki.ps1        # Anki's library, only for one test
 cd apps/desktop
 npm ci
 npm run tauri dev                            # the app

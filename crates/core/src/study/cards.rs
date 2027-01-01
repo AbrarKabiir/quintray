@@ -13,7 +13,7 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehav
 use super::day::{Now, day_of, number};
 use crate::find::ask::is_direction;
 use crate::find::index::Place;
-use crate::output::in_words;
+use crate::output::{SaveError, in_words};
 
 /// The file in the data folder.
 const NAME: &str = "study.db";
@@ -41,6 +41,16 @@ pub enum Error {
     Newer,
     #[error("Your cards could not be saved, because the drive is full.")]
     Full,
+    #[error("The file could not be read: {}", in_words(.0))]
+    NotRead(io::Error),
+    #[error("There are no cards in this file. Each line needs a question and an answer.")]
+    NoCards,
+    #[error("There are no cards to export yet.")]
+    Nothing,
+    #[error("The file with the cards did not come out right, so it was not saved.")]
+    NotTheSame,
+    #[error(transparent)]
+    Save(#[from] SaveError),
     #[error("Quintray could not work out when this card comes back: {0}")]
     Schedule(String),
     #[error("The file with your cards could not be used: {0}")]
@@ -446,6 +456,7 @@ fn connect(path: &Path) -> Result<Connection> {
              after INTEGER NOT NULL DEFAULT 0
          );
          CREATE INDEX IF NOT EXISTS cards_due ON cards (due);
+         CREATE INDEX IF NOT EXISTS cards_front ON cards (front);
          CREATE TABLE IF NOT EXISTS answers (
              id    INTEGER PRIMARY KEY AUTOINCREMENT,
              card  INTEGER NOT NULL REFERENCES cards (id) ON DELETE CASCADE,

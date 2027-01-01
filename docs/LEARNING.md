@@ -907,3 +907,12 @@ A release is rehearsed like a play: the installer is built, the program in it is
 - `DateTime<FixedOffset>` is a moment together with the difference to UTC. The day comes from the clock on the wall (`naive_local`), but the time between two answers from the seconds in UTC. So a flight to New York does not make a card younger.
 - `#[derive(Clone, Copy)] enum Grade { Again = 1, Hard, … }`: each value has a number, and `grade as u8` gives it. The way back is not free. `from_number` gives an `Option`, because 7 is no grade. In C, a wrong number would just go on.
 - `proptest` answers three cards in 60 random ways at random moments in random time zones, and checks that no card is lost.
+
+## 3. Ask the other program
+
+The manual of Anki says how a file has to look. Whether Anki agrees is another question. So a test starts Anki's own library in Python, lets it read our file, and compares every field. Then Anki writes a file, and Quintray reads that. Two programs that understand each other in both directions prove more than one that understands itself.
+
+- Likely question: "Why not `line.split('\t')`?" A question can have a tab, a line break and quotation marks in it. `split` goes through the text letter by letter and remembers one thing: am I between two quotation marks? That is a state machine, the smallest one there is.
+- `letters.next_if_eq(&'"')` on a `Peekable` takes the next letter only when it is a quotation mark. So `""` becomes one mark, and a single one ends the field.
+- A line that begins with `#` is a comment in Anki. The card "#include does what?" would have disappeared without a word. It stands in quotation marks now. This was on the list of difficult cards before the code was written.
+- `ok_or(Error::NoCards)?` turns "there is nothing" (`Option`) into "this went wrong" (`Result`).
