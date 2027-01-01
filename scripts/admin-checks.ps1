@@ -14,10 +14,11 @@ a test fails, when this window is closed, and after 60 minutes. The tests run wi
 
 While it runs, other programs that show their windows with WebView2 have no network either.
 
+  -OnlyFullDrive  runs only the second check, and adds no firewall rules.
   -Rehearse   tries the script itself. No rights are needed and nothing in Windows is changed.
   -CleanUp    only takes away what may be left, for example after a power cut.
 #>
-param([switch]$Rehearse, [switch]$CleanUp, [string]$Encoded)
+param([switch]$Rehearse, [switch]$CleanUp, [switch]$OnlyFullDrive, [string]$Encoded)
 $ErrorActionPreference = 'Stop'
 
 $GROUP = 'Quintray admin checks'
@@ -135,7 +136,7 @@ if (Test-Admin) { throw 'Start this from a normal window. Windows asks for the r
 
 $desktop = Join-Path $root 'apps\desktop'
 $results = [ordered]@{
-    'Works with the network blocked' = 'not run'
+    'Works with the network blocked' = if ($OnlyFullDrive) { 'left out this time' } else { 'not run' }
     'A full drive'                   = 'not run'
     'Everything is taken away again' = 'not run'
 }
@@ -153,7 +154,7 @@ foreach ($note in 'ready', 'done', 'failed', 'gone') { Remove-Item (Join-Path $p
 
 if (-not $Rehearse -and -not $CleanUp) {
     # Before Windows is changed, so that the rules are there for minutes and not for longer.
-    if (-not (Invoke-Check 'Building' $desktop 'npx tauri build --debug --no-bundle --ci 2>&1')) { throw 'the build failed' }
+    if (-not $OnlyFullDrive -and -not (Invoke-Check 'Building' $desktop 'npx tauri build --debug --no-bundle --ci 2>&1')) { throw 'the build failed' }
     if (-not (Invoke-Check 'Building the tests' $root 'cargo test -p quintray-core --test full_drive --no-run 2>&1')) { throw 'the build failed' }
 }
 
@@ -171,6 +172,7 @@ $programs = @(
     (Join-Path $root 'target\debug\quintray-office.exe')
     (Join-Path $runtime.location "$($runtime.pv)\msedgewebview2.exe")
 ) | ForEach-Object { (Resolve-Path $_).Path }
+if ($OnlyFullDrive) { $programs = @() }
 
 $told = @{ parent = $PID; programs = $programs; rehearse = [bool]$Rehearse; cleanUp = [bool]$CleanUp } | ConvertTo-Json -Compress
 $told = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($told))
@@ -183,7 +185,7 @@ $start = @{
 if (-not $Rehearse) { $start.Verb = 'RunAs' }
 
 $helper = $null
-$door = if (-not $Rehearse -and -not $CleanUp) { Find-Door $programs[1] }
+$door = if (-not $Rehearse -and -not $CleanUp -and -not $OnlyFullDrive) { Find-Door $programs[1] }
 try {
     Write-Host "`nWindows asks now whether PowerShell may make changes. The changes are taken away at the end."
     $helper = Start-Process @start
@@ -194,28 +196,30 @@ try {
     if (Test-Note 'failed') { throw (Read-Note 'failed').why }
     if (-not $CleanUp) {
         if ($Rehearse) {
-            $results['Works with the network blocked'] = if (Invoke-Check 'A check that passes' $root 'exit 0') { 'passed' } else { 'FAILED' }
+            if (-not $OnlyFullDrive) { $results['Works with the network blocked'] = if (Invoke-Check 'A check that passes' $root 'exit 0') { 'passed' } else { 'FAILED' } }
             $results['A full drive'] = if (Invoke-Check 'A check that fails' $root 'exit 1') { 'passed' } else { 'FAILED' }
         }
         else {
-            # Are the rules at work at all? The same door, now with the rules.
-            $rules = @(Get-NetFirewallRule -Group $GROUP | Where-Object Enabled -eq 'True').Count
-            $seen = @{ Rules = $rules; Expected = $programs.Count; Before = [bool]$door; During = $false; Others = $false }
-            if ($door) {
-                $seen.During = Test-FFmpegOut $programs[1] $door.address $door.port
-                $seen.Others = Test-PowerShellOut $door.address $door.port
-            }
-            $word = @{ $true = 'yes'; $false = 'no' }
-            Write-Host "`nDoes it reach the router?"
-            Write-Host "  FFmpeg before the rules:   $($word[$seen.Before])"
-            Write-Host "  FFmpeg with the rules:     $($word[$seen.During])"
-            Write-Host "  PowerShell with the rules: $($word[$seen.Others])   (no rule names it)"
-            $trouble = Get-WayOutTrouble @seen
-            if ($trouble) { $results['Works with the network blocked'] = $trouble }
-            else {
-                $env:QUINTRAY_SKIP_BUILD = '1'
-                $passed = Invoke-Check 'The whole app suite, with the network blocked' $desktop 'npm run test:app 2>&1'
-                $results['Works with the network blocked'] = if ($passed) { 'passed' } else { 'FAILED' }
+            if (-not $OnlyFullDrive) {
+                # Are the rules at work at all? The same door, now with the rules.
+                $rules = @(Get-NetFirewallRule -Group $GROUP | Where-Object Enabled -eq 'True').Count
+                $seen = @{ Rules = $rules; Expected = $programs.Count; Before = [bool]$door; During = $false; Others = $false }
+                if ($door) {
+                    $seen.During = Test-FFmpegOut $programs[1] $door.address $door.port
+                    $seen.Others = Test-PowerShellOut $door.address $door.port
+                }
+                $word = @{ $true = 'yes'; $false = 'no' }
+                Write-Host "`nDoes it reach the router?"
+                Write-Host "  FFmpeg before the rules:   $($word[$seen.Before])"
+                Write-Host "  FFmpeg with the rules:     $($word[$seen.During])"
+                Write-Host "  PowerShell with the rules: $($word[$seen.Others])   (no rule names it)"
+                $trouble = Get-WayOutTrouble @seen
+                if ($trouble) { $results['Works with the network blocked'] = $trouble }
+                else {
+                    $env:QUINTRAY_SKIP_BUILD = '1'
+                    $passed = Invoke-Check 'The whole app suite, with the network blocked' $desktop 'npm run test:app 2>&1'
+                    $results['Works with the network blocked'] = if ($passed) { 'passed' } else { 'FAILED' }
+                }
             }
             $env:QUINTRAY_SMALL_DRIVE = $drive
             $passed = Invoke-Check 'A full drive' $root 'cargo test -p quintray-core --test full_drive -- --ignored --test-threads=1 2>&1'
@@ -241,7 +245,7 @@ finally {
     $table | ForEach-Object { Write-Host $_ }
     if ($trouble) { Write-Host "Trouble while taking it away: $($trouble -join '; ')" }
     if ($left.Count) { Write-Host 'Run it again with -CleanUp to take away the rest.' }
-    $file = if ($Rehearse) { 'rehearsal.txt' } else { 'result.txt' }
+    $file = if ($Rehearse) { 'rehearsal.txt' } elseif ($OnlyFullDrive) { 'result-full-drive.txt' } else { 'result.txt' }
     @("$(Get-Date -Format 'yyyy-MM-dd HH:mm')", $table) | Set-Content (Join-Path $place $file) -Encoding UTF8
 }
 if (@($results.Values | Where-Object { $_ -like 'FAILED*' -or $_ -like 'not run:*' }).Count) { exit 1 }

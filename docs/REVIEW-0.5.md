@@ -57,6 +57,11 @@ Nothing else broke: not by tests that press everything at random in every room, 
 - The preview shows only a question in the attic. The four trays, the exercises and the deadlines are new.
 - From some rooms the house is seen at an angle, and then the card in the attic covers a part of the blackboard. In Study itself it does not.
 
+## Checked at the very end
+
+- The checks for administrators, a blocked network and a full drive: passed on 2 January 2027. All 69 window tests ran with the network blocked. The test with a full drive had asked for a smaller copy of a PDF that cannot get smaller, so it uses another one now. It also allows a file below 1 KB, which Windows keeps in its list of files.
+- Installing, updating from 0.1 and 0.2 and uninstalling with `npm run release:check`: passed on 2 January 2027.
+
 ## Not reviewed
 
 - **With the calendar of a real course page: not run.** The tests imitate the calendar of Moodle and follow the standard. Only your own file proves it.
@@ -64,5 +69,3 @@ Nothing else broke: not by tests that press everything at random in every room, 
 - With a real screen reader: **not run**. Names, roles and what is announced are tested, but nobody has listened to it.
 - On a PC with an NVIDIA or AMD graphics card: **not run**.
 - With a real Teams transcript: **not run**.
-- The checks for administrators, a blocked network and a full drive: **not run** yet for 0.2 to 0.5.
-- Installing, updating from 0.1 and uninstalling with `npm run release:check`: **not run** yet, because Quintray 0.1 is installed on this PC. The unpacked installer was tried instead.

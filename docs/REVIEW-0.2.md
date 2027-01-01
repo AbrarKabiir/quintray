@@ -44,9 +44,12 @@ Every screen and state that is new in 0.2 was looked at on 30 and 31 December 20
 - PDF to Word needs Microsoft Word. Without it, Quintray says so and offers what still works.
 - Words in a scan that are not certain carry a mark. The preview has no such mark.
 
+## Checked at the very end
+
+- The checks for administrators, a blocked network and a full drive: passed on 2 January 2027, with 0.5.
+
 ## Not reviewed
 
 - By five people who have never seen it: **not run**. Dropped by the owner on 30 December 2026.
 - With a real screen reader: **not run**. Names, roles and what is announced are tested, but nobody has listened to it.
 - On a PC with an NVIDIA or AMD graphics card: **not run**.
-- The checks for administrators, a blocked network and a full drive: **not run** yet for 0.2.

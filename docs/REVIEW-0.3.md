@@ -51,11 +51,14 @@ The small installer was unpacked into a folder with a Bangla name and tried from
 - The preview gives WhatsApp 16 MB. That was out of date (ADR 19).
 - The preview has no screen for the list of what stays at home. It is new.
 
+## Checked at the very end
+
+- The checks for administrators, a blocked network and a full drive: passed on 2 January 2027, with 0.5.
+- Installing, updating and uninstalling with `npm run release:check`: passed on 2 January 2027, with 0.5.
+
 ## Not reviewed
 
 - By people who have never seen it: **not run**. Dropped by the owner on 30 December 2026.
 - With a real screen reader: **not run**. Names, roles and what is announced are tested, but nobody has listened to it.
 - On a PC with an NVIDIA or AMD graphics card: **not run**.
 - Uploading to WhatsApp, Teams or a real portal: **not run**. Only the size of the file is checked.
-- The checks for administrators, a blocked network and a full drive: **not run** yet for 0.3.
-- Installing, updating and uninstalling with `npm run release:check`: **not run** yet, because Quintray 0.1 is installed on this PC. The unpacked installer was tried instead.

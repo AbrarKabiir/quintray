@@ -126,7 +126,7 @@ Same four sizes as before, both seasons, by keyboard, without motion. I look at 
 - [x] **22. Rest, speed, memory, offline.** Every number of section 6 again. Quintray and its own engines still open no connection. Office is watched apart, and only as question 1 allows. `npm run measure`, `npm run test:offline`
 - [x] **23. Attack it.** PDFs made to do harm, odd names, cancel at every stage, a lying engine, a full drive. `scripts/verify.ps1` and `npm run test:app -- attack`
 - [x] **24. Review every screen.** Findings go in `docs/REVIEW-0.2.md`. `npm test`
-- [ ] **25. README, sources, licences and installers.** From 0.1 to 0.2 with history and settings kept. For this test Quintray has to be uninstalled on this PC for a few minutes, and I ask you before. `npm run release:check`
+- [x] **25. README, sources, licences and installers.** From 0.1 to 0.2 with history and settings kept. For this test Quintray has to be uninstalled on this PC for a few minutes, and I ask you before. `npm run release:check`
 
 The admin script gets the new engines too. You run it once at the end, as before.
 

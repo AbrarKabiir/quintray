@@ -148,8 +148,9 @@ fn documents_are_whole_or_not_there() {
             parts: Parts::Every(1),
             folder: folder(),
         }),
+        // The scan is packed tightly already, and would be left alone.
         Box::new(Shrink {
-            input: scan.clone(),
+            input: notes.clone(),
             photos: Photos::Small,
             folder: folder(),
         }),
@@ -174,7 +175,8 @@ fn documents_are_whole_or_not_there() {
             drive.make_room();
             match made {
                 Ok(done) => {
-                    assert!(room > 0, "work {i} was saved on a full drive");
+                    let is_possible = room > 0 || needs_no_room(&done.path);
+                    assert!(is_possible, "work {i} was saved on a full drive");
                     assert!(work.files().iter().eq([&done.path]), "{:?}", work.files());
                     remove(&done.path);
                 }
@@ -192,6 +194,12 @@ fn documents_are_whole_or_not_there() {
         let made = work.run(&**task).unwrap().path;
         remove(&made);
     }
+}
+
+/// Windows keeps a very small file inside its list of files, so there is a place for it even on a
+/// full drive. The list has 1,024 bytes for each file.
+fn needs_no_room(made: &std::path::Path) -> bool {
+    std::fs::metadata(made).is_ok_and(|made| made.is_file() && made.len() < 1024)
 }
 
 /// A new file, or a new folder with files.

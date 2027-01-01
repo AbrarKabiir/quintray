@@ -43,12 +43,15 @@ On this PC, in the release build, with nothing else running:
 - The attic is dark, and says what it will do.
 - The preview has no page for the folders and none for what is left out. Both are new.
 
+## Checked at the very end
+
+- The checks for administrators, a blocked network and a full drive: passed on 2 January 2027, with 0.5.
+- Installing, updating and uninstalling with `npm run release:check`: passed on 2 January 2027, with 0.5.
+
 ## Not reviewed
 
 - **With a real Teams transcript: not run.** The shape of these files is known from examples of other people. Only an export of your own proves it.
 - By people who have never seen it: **not run**. Dropped by the owner on 30 December 2026.
 - With a real screen reader: **not run**. Names, roles and what is announced are tested, but nobody has listened to it.
 - On a PC with an NVIDIA or AMD graphics card: **not run**.
-- The checks for administrators, a blocked network and a full drive: **not run** yet for 0.4.
-- Installing, updating and uninstalling with `npm run release:check`: **not run** yet, because Quintray 0.1 is installed on this PC.
 - Word writes wrong letters into some PDFs in Bangla, so their words cannot be found. This is not a fault of Quintray, and it cannot be mended here.
