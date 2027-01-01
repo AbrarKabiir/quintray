@@ -11,6 +11,7 @@ A calendar file writes an hour in five ways. A deadline that is shown one hour l
 | No zone | The clock on the wall, wherever that is |
 | Only a date | That day, everywhere |
 
+- **The library of Windows is loaded when a file needs it.** Microsoft added it in version 1703 of Windows 10. If Quintray were linked with it, nothing at all would start on an older one. Without it, such a zone is one that nobody explains.
 - **A zone that nobody explains** counts as the zone of the PC, and Quintray says how many dates that concerns.
 - **Repeating happens on the clock on the wall**, and only then is each date moved to the world's time. So a quiz at ten stays at ten when summer time begins. The crate `rrule` works out the dates, without any zone.
 - **Two moments a year are odd.** 2:30 does not exist when summer time begins, so it becomes 3:30. When it ends, 2:30 comes twice, and the first one counts. Early is better than late.

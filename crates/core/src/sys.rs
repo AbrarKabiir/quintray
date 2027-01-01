@@ -1,10 +1,13 @@
 //! The few calls into Windows that the standard library does not offer. All `unsafe` code is here.
 #![allow(unsafe_code)]
 
-use std::ffi::{OsString, c_void};
+use std::ffi::{OsString, c_char, c_void};
 use std::io;
+use std::mem::transmute;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
 use std::path::{Component, Path, Prefix};
+use std::ptr::null;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -29,6 +32,9 @@ use windows::Win32::System::JobObjects::{
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+};
 use windows::Win32::System::SystemInformation::{
     GetLogicalProcessorInformationEx, GlobalMemoryStatusEx, MEMORYSTATUSEX, RelationProcessorCore,
 };
@@ -42,7 +48,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_STYLE, GetWindowLongPtrW, GetWindowTextW, GetWindowThreadProcessId,
     IsWindowVisible, WS_MAXIMIZEBOX,
 };
-use windows::core::{BOOL, HSTRING, w};
+use windows::core::{BOOL, HSTRING, s, w};
 
 /// The `windows` crate wraps the number of an error in a larger one, which the standard library does
 /// not know. Unpacked, it can tell a full drive from a folder that is gone.
@@ -518,19 +524,41 @@ pub(crate) fn long(path: &Path) -> io::Result<HSTRING> {
     })
 }
 
+/// `ucal_getTimeZoneIDForWindowsID`: a name and its length, a country or nothing, room for the answer
+/// and its length, and how it went.
+type ZoneOfWindows =
+    unsafe extern "C" fn(*const u16, i32, *const c_char, *mut u16, i32, *mut i32) -> i32;
+
+/// Looked up when it is needed. A program that is linked with the library does not even start on a
+/// Windows that lacks it.
+fn icu() -> Option<ZoneOfWindows> {
+    static ICU: OnceLock<Option<ZoneOfWindows>> = OnceLock::new();
+    *ICU.get_or_init(|| {
+        // SAFETY: only the folder of Windows is searched, and the library is never let go, so the
+        // address stays good.
+        let found = unsafe {
+            let library =
+                LoadLibraryExW(w!("icuin.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            GetProcAddress(library, s!("ucal_getTimeZoneIDForWindowsID"))?
+        };
+        // SAFETY: this is how ICU declares the function of that name, and ICU never changes it.
+        Some(unsafe { transmute::<unsafe extern "system" fn() -> isize, ZoneOfWindows>(found) })
+    })
+}
+
 /// The name that the rest of the world uses for a time zone of Windows: "W. Europe Standard Time" is
-/// "Europe/Berlin". Windows brings the list itself (ICU).
+/// "Europe/Berlin". Windows brings the list itself (ICU), since version 1703 of Windows 10.
 pub(crate) fn zone_of_windows(name: &str) -> Option<String> {
-    use windows::Win32::Globalization::{U_ZERO_ERROR, ucal_getTimeZoneIDForWindowsID};
+    let ask = icu()?;
     let name: Vec<u16> = name.encode_utf16().collect();
     let mut found = [0_u16; 128];
-    let mut status = U_ZERO_ERROR;
+    let mut status = 0;
     // SAFETY: both texts are ours, and Windows gets the length of each.
     let length = unsafe {
-        ucal_getTimeZoneIDForWindowsID(
+        ask(
             name.as_ptr(),
             i32::try_from(name.len()).ok()?,
-            None,
+            null(),
             found.as_mut_ptr(),
             i32::try_from(found.len()).ok()?,
             &raw mut status,
@@ -538,5 +566,5 @@ pub(crate) fn zone_of_windows(name: &str) -> Option<String> {
     };
     let length = usize::try_from(length).ok().filter(|length| *length > 0)?;
     // A warning is below zero, and an error above.
-    (status.0 <= 0).then(|| String::from_utf16_lossy(found.get(..length).unwrap_or_default()))
+    (status <= 0).then(|| String::from_utf16_lossy(found.get(..length).unwrap_or_default()))
 }
