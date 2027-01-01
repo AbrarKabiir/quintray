@@ -96,7 +96,7 @@ As before, on the branch `release-0.5`.
 - [x] **17. Rest, speed, memory, offline**, for all five rooms, with 10,000 cards. `npm run measure`, `npm run test:offline`
 - [x] **18. Attack it.** Harmful `.ics` and card files, a clock set back, a crash during an answer. `scripts/verify.ps1`, `npm run test:app -- attack`
 - [x] **19. Review all five rooms together.** Every screen since 0.1 once more. `docs/REVIEW-0.5.md`
-- [ ] **20. README, sources, licences and installers for 0.5.0.** Both installers are built. The update from 0.1 with history and settings kept is part of your list below. `npm run release:check`
+- [ ] **20. README, sources, licences and installers for 0.5.0.** Both installers are built. The update from 0.1 with history and settings kept is part of your list below. `npm run release:check` **Not run yet:** Quintray 0.1 is installed on this PC. Both installers are built, and `npm run release:try` passed.
 
 ## 7. Where each check in the spec is covered
 

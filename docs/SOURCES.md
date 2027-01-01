@@ -1,12 +1,12 @@
 # Source code of everything in the installers
 
-Quintray 0.4.0 comes with programs that other people wrote. Their licences give you the right to get their source code. This page says where it is. If an address stops working, open an issue in this repository.
+Quintray 0.5.0 comes with programs that other people wrote. Their licences give you the right to get their source code. This page says where it is. If an address stops working, open an issue in this repository.
 
 The licence texts are in the folder `licences` of the installed program.
 
 ## Quintray
 
-GPL 3 or later. The source code is this repository, at the tag `v0.4.0`. The README says how to build it. The libraries inside it are named with their exact versions in `Cargo.lock` and `apps/desktop/package-lock.json`.
+GPL 3 or later. The source code is this repository, at the tag `v0.5.0`. The README says how to build it. The libraries inside it are named with their exact versions in `Cargo.lock` and `apps/desktop/package-lock.json`.
 
 ## FFmpeg 9.1
 

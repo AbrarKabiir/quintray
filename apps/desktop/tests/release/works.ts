@@ -150,6 +150,27 @@ export function findsWords(home: string, desk: Desk, data: string): void {
   expect(run('find', '"without a circle"')).toContain('scan.pdf');
 }
 
+/** The cards, the exercises and the calendar. */
+export function helpsToStudy(home: string, desk: Desk, data: string): void {
+  const run = (...args: string[]) => {
+    const { status, stdout, stderr } = spawnSync(path.join(home, 'quintray.exe'), args, {
+      env: plainPc(data),
+      encoding: 'utf8',
+      input: '\n',
+    });
+    expect(status, stderr).toBe(0);
+    return stdout;
+  };
+  run('cards', 'import', desk.write('os.txt', 'What is a deadlock?\tTwo wait for each other.\n'));
+  expect(run('cards', 'list')).toContain('What is a deadlock?');
+  // A zone that only Windows can name.
+  const lines = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:1', 'SUMMARY:Lab 3'];
+  const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+  lines.push(`DTSTART;TZID=Bangladesh Standard Time:${day}T235900`, 'END:VEVENT', 'END:VCALENDAR');
+  run('deadlines', 'import', desk.write('moodle.ics', lines.join('\r\n')));
+  expect(run('deadlines')).toContain('Lab 3');
+}
+
 export async function convertsInTheWindow(home: string, desk: Desk): Promise<void> {
   const app = await Quintray.open({ installed: path.join(home, 'quintray-desktop.exe') });
   try {

@@ -1,10 +1,10 @@
 # Quintray
 
-Converts pictures, videos and sounds, works on your documents, gets files ready to send and finds what is in them, on your own Windows PC. Your files never leave it.
+Converts pictures, videos and sounds, works on your documents, gets files ready to send, finds what is in them and helps you to remember it, on your own Windows PC. Your files never leave it.
 
 ![The Convert room in winter: a small house in the snow, and beside it three files that wait to be converted](apps/desktop/tests/screens/pictures/convert-ready-winter.jpg)
 
-This is version 0.4. Its house has five rooms. Four of them are open, and the attic, for studying, follows in the next version.
+This is version 0.5. Its house has five rooms, and all of them are open.
 
 ## What it converts
 
@@ -72,6 +72,23 @@ Choose the folders with your lectures, code and chats. Quintray reads them once,
 - What it cannot read is named with the reason: a password, a file that is only in the cloud, or a damaged one.
 - Word writes wrong letters into some PDFs in Bangla. They look right, but their words cannot be found.
 
+## How it helps you to study
+
+![The Study room in winter: a question from today's cards, and the same question on the blackboard of the attic](apps/desktop/tests/screens/pictures/study-question-winter.jpg)
+
+| You want to | Quintray |
+| --- | --- |
+| Remember what you have learned | Asks a few cards a day. Each comes back shortly before you would forget it. The timing comes from [FSRS](https://github.com/open-spaced-repetition), which Anki uses too |
+| Make a card from your lecture | Takes the sentence from a page that you found. The card keeps the way back to the page |
+| Use your cards from Anki, or take them there | Reads and writes the text files of Anki. Pictures and sounds do not come along |
+| Practise | Makes up questions about number bases, two's complement, floating point numbers, subnets and truth tables, and shows each step. What goes wrong becomes a card |
+| Know what is due | Reads the calendar file (`.ics`) of your course page, with repeats and time zones |
+
+- **Your cards are only on this PC.** Quintray keeps a copy of the day before, in case the file gets damaged.
+- **The answers of the exercises are worked out twice, in two different ways, in thousands of tests.**
+- A deadline is shown in Quintray only. It sends no reminder while it is closed, and it does not follow your calendar online: bring a new file when something has changed.
+- The day of your cards begins at four in the morning, so a late evening still counts.
+
 ## Good to know
 
 - Converted photos keep their date, camera and place. If you send them to somebody, that goes along, unless you switch on "Take out where it was made" in Share. TIFF and BMP files made by Quintray do not have it.
@@ -84,8 +101,8 @@ You need Windows 10 or 11 with 64 bits. There are two installers on the [release
 
 | File | For whom |
 | --- | --- |
-| `Quintray-0.4.0-setup.exe` | Everybody. It works without the internet |
-| `Quintray-0.4.0-setup-online.exe` | A smaller download. It needs the internet only if your PC does not have WebView2, which Windows 11 always has |
+| `Quintray-0.5.0-setup.exe` | Everybody. It works without the internet |
+| `Quintray-0.5.0-setup-online.exe` | A smaller download. It needs the internet only if your PC does not have WebView2, which Windows 11 always has |
 
 Neither needs administrator rights. They are not signed yet, so Windows may say that it does not know the publisher.
 
@@ -109,9 +126,12 @@ quintray fit report.pdf --under 10mb
 quintray clean *.jpg
 quintray pack homework --name CSE321_lab2 --list
 quintray limits
-quintray folders add D:\\University
+quintray folders add D:\University
 quintray index
 quintray find deadlock "circular wait"
+quintray cards study
+quintray practise subnets --count 5
+quintray deadlines import moodle.ics
 quintray formats
 quintray history
 ```
@@ -120,7 +140,7 @@ It returns 0 when every file is ready, 1 when one is not, 2 when the command is 
 
 ## Privacy
 
-Quintray works without the internet. It never sends your files, their names or anything about you, and it has no telemetry and no update check.
+Quintray works without the internet. It never sends your files, their names or anything about you, and it has no telemetry and no update check. If it crashes, Windows sends no report about it to Microsoft.
 
 **Microsoft Office is different.** Word, PowerPoint and Excel are programs by Microsoft, and they connect to Microsoft by themselves. So Quintray asks you once before it uses them for the first time, and you can take your answer back in the settings. Without them, everything works except PDF to Word. For Office files to PDF, LibreOffice can do it instead.
 

@@ -1061,3 +1061,12 @@ For Study I deleted a few lines of CSS that seemed to belong to the dark room on
 - `#[non_exhaustive]` is for libraries: it says that more cases may come, so others need a `_` arm. In a program of your own, `_` is a place where a new case gets lost.
 - `cargo clippy` warns about code that nobody calls, because in Rust every use has a name that is looked up. `pub` in a library ends that: somebody outside could use it.
 - A review needs a fixed order. I looked at all 195 pictures side by side, and not only at the new ones. That is how an old sentence on the first screen was found.
+
+## 20. Five releases, one program
+
+Five rooms are in one program now, and the first one still does what it did in version 0.1. What kept it that way is the border between the parts: `quintray-core` knows nothing about the window, the command line and the window ask it for the same things, and the page sees only the types in `wire.rs`.
+
+- Likely question: "Tell me about a project of yours." Say what it does in one sentence, then one decision and what it cost. For example: every file is written beside its target, checked by a second program and only then renamed. That takes time, and in return Quintray never calls a broken file ready.
+- Likely question: "Why Rust?" Files from strangers are read here, and in safe Rust a wrong length in a file is an error and not a hole. The compiler also finds two threads that change the same thing.
+- Likely question: "What would you do differently?" Measure memory from the first day. The limit of 300 MB was met three times at the last moment.
+- `unsafe` stands in only a few files, those that speak with Windows. `unsafe_code = "deny"` in `Cargo.toml` makes sure that it stays so.

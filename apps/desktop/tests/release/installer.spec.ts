@@ -10,6 +10,7 @@ import {
   findsWords,
   getsFilesReady,
   hasWhatItNeeds,
+  helpsToStudy,
   plainPc,
   worksOnDocuments,
 } from './works';
@@ -73,6 +74,7 @@ for (const { installer, where } of CASES) {
       worksOnDocuments(home, desk, path.join(empty, 'data'));
       getsFilesReady(home, desk, path.join(empty, 'data'));
       findsWords(home, desk, path.join(empty, 'data'));
+      helpsToStudy(home, desk, path.join(empty, 'data'));
       await convertsInTheWindow(home, desk);
     } finally {
       const uninstall = path.join(home, 'uninstall.exe');
