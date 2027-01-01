@@ -2,12 +2,13 @@ import { type BufferGeometry, CircleGeometry, PlaneGeometry } from 'three';
 import { DESK_SPACES } from './desk';
 import { BOOKS } from './hunt';
 import { Kit, type Triple } from './kit';
+import { SLABS } from './learn';
 import { ground, summer, winter } from './outside';
 import { CARD, card, convertRoom, GEARS, gear } from './rooms/convert';
 import { clip, deskSheet, deskSheetFace, documentsRoom, lid, light } from './rooms/documents';
 import { findRoom, lens, lensGlass, openPage, shelfBook } from './rooms/find';
 import { hand, parcel, plane, dialFace as scaleFace, shareRoom, tick } from './rooms/share';
-import { studyRoom } from './rooms/study';
+import { blackboardFace, flashCard, graduationCap, studyRoom } from './rooms/study';
 import type { Tool } from './seasons';
 import { shell } from './shell';
 
@@ -69,5 +70,8 @@ export function partsOfTheHouse(): Part[] {
     part('magnifying glass', lens()),
     part('what the glass shows', plain(lensGlass()), false),
     part('found book', shelfBook(0), true, BOOKS),
+    part('blackboard', plain(blackboardFace()), false),
+    part('flash card', plain(flashCard(0)), true, SLABS),
+    part('cap', graduationCap()),
   ];
 }

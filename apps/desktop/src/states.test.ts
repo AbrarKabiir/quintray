@@ -42,6 +42,19 @@ const SHOWN: Record<string, Record<string, string>> = {
     results: 'find-results',
     'nothing found with a suggestion': 'find-nothing',
   },
+  Study: {
+    Question: 'study-question',
+    'answer with working': 'study-answer',
+    'done for today': 'study-done',
+    'no cards yet': 'study-none',
+  },
+  'Study: Cards': { 'All cards': 'cards-all', 'one card on paper': 'cards-form' },
+  'Study: Practise': {
+    Question: 'practise-question',
+    right: 'practise-right',
+    'wrong with the steps': 'practise-wrong',
+  },
+  'Study: Deadlines': { 'None yet': 'deadlines-none', 'what is due': 'deadlines-list' },
   'Do something (Ctrl K)': {
     Suggestions: 'palette-suggestions',
     filtered: 'palette-filtered',
@@ -61,9 +74,6 @@ const SHOWN: Record<string, Record<string, string>> = {
   },
 };
 
-/** These come later. */
-const LATER = ['Study'];
-
 const table = design
   .split('## Every screen')[1]
   ?.split('\n## ')[0]
@@ -79,10 +89,10 @@ const table = design
   .map(([, screen = '', states = '']) => ({ screen, states }));
 
 describe('every state in docs/DESIGN.md', () => {
-  it('belongs to a screen that is shown here or comes later', () => {
+  it('belongs to a screen that is shown here', () => {
     expect(table?.length).toBeGreaterThan(10);
-    const known = [...Object.keys(SHOWN), ...LATER];
-    expect(table?.map(({ screen }) => screen).toSorted()).toEqual(known.toSorted());
+    const known = Object.keys(SHOWN).toSorted();
+    expect(table?.map(({ screen }) => screen).toSorted()).toEqual(known);
   });
 
   for (const [screen, states] of Object.entries(SHOWN)) {

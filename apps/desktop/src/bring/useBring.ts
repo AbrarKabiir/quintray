@@ -13,8 +13,11 @@ interface Host {
   tell: (words: string) => void;
   /** One folder, when this room does something with it as a whole. */
   folder?: (path: string) => void;
-  /** Everything, just as it came. The library keeps folders and does not look into them here. */
-  all?: (paths: string[]) => void;
+  /**
+   * Everything, just as it came. The library keeps folders and does not look into them here. False
+   * when there is nothing for this room in it.
+   */
+  all?: (paths: string[]) => boolean;
 }
 
 /** Files can be dropped or pasted in every room, and find their own. True while some are held over. */
@@ -30,7 +33,9 @@ export function useBring(core: Core, look: Look, room: Room, rooms: Record<Room,
     const bring = async (paths: string[]) => {
       const { room, rooms } = now.current;
       const { all, folder: whole } = rooms[room];
-      if (all) return all(paths);
+      if (all?.(paths)) return;
+      // No other room knows what a calendar is.
+      if (paths.every((path) => /\.ics$/i.test(path)) && rooms.study.all?.(paths)) return;
       const [folder] = whole && paths.length === 1 ? await core.folders(paths) : [];
       if (whole && folder) return whole(folder);
       const found = await look(paths);

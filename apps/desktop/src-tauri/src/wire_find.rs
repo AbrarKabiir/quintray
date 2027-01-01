@@ -286,7 +286,7 @@ pub enum Opened {
     Gone,
 }
 
-fn last_part(path: &Path) -> String {
+pub fn last_part(path: &Path) -> String {
     path.file_name()
         .unwrap_or(path.as_os_str())
         .to_string_lossy()

@@ -1,0 +1,294 @@
+/* The attic: one question at a time, and the answer in large letters. */
+
+.panel .trays,
+.panel .topics {
+  margin-bottom: 16px;
+  grid-template-columns: repeat(4, auto);
+}
+
+/* The topics belong to the page below the trays, so they are quieter: a line below the chosen one. */
+.panel .topics {
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+}
+
+.topics span {
+  border-radius: 10px 10px 0 0;
+}
+
+.topics :checked + span {
+  background: none;
+  box-shadow: inset 0 -3px var(--ink);
+}
+
+/* One stroke for each card of today. */
+.day {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 18px;
+}
+
+.day i {
+  flex: 1;
+  height: 6px;
+  border-radius: 9px;
+  background: #dcc9a6;
+}
+
+.day .done {
+  background: var(--ink);
+}
+
+.question {
+  margin: 0 0 16px;
+  font: 500 1.4375rem / 1.35 var(--display);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+
+.answer-line {
+  display: grid;
+  gap: 6px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+.own-answer {
+  height: 54px;
+  margin-bottom: 4px;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict {
+  margin: 0 0 8px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.verdict.right {
+  color: var(--passed);
+}
+
+.verdict.wrong {
+  color: var(--failed);
+}
+
+.work {
+  margin: 0 0 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+
+.work p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.work .answer {
+  font: 700 1.25rem / 1.35 var(--display);
+}
+
+.work .answer + * {
+  margin-top: 8px;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps li {
+  padding: 3px 0;
+}
+
+.from-page {
+  max-width: calc(100% + 8px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Four answers side by side. The likely one is dark, and Enter presses it. */
+.panel .grades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+}
+
+.grades button {
+  min-height: 58px;
+  padding: 6px 2px;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.grades .main small {
+  color: inherit;
+}
+
+.quote {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--field);
+  font: 500 1.0625rem / 1.55 var(--display);
+  overflow-wrap: anywhere;
+}
+
+.undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0;
+  padding: 4px 4px 4px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.look-in-cards {
+  margin: 0 0 6px;
+}
+
+.rows:is(.cards, .deadlines) li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.rows:is(.cards, .deadlines) li:first-child {
+  border-top: 0;
+}
+
+.rows:is(.cards, .deadlines) b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Two lines are enough to know a card again. */
+.cards :is(b, small) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rows .tags {
+  font-style: italic;
+}
+
+.new-a-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+.new-a-day .field {
+  flex: none;
+  width: 72px;
+  text-align: center;
+}
+
+.card-form {
+  display: grid;
+  gap: 12px;
+}
+
+.card-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.card-form textarea {
+  height: auto;
+  min-height: 64px;
+  max-height: 180px;
+  padding: 9px 10px;
+  font: 1rem / 1.4 var(--text);
+  field-sizing: content;
+  resize: none;
+}
+
+.card-form ::placeholder,
+.look-in-cards::placeholder,
+.own-answer::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.deadlines .when {
+  color: var(--ink);
+}
+
+.deadlines .over .when {
+  color: var(--failed);
+}
+
+.deadlines details {
+  grid-column: 1 / -1;
+}
+
+.deadlines details p {
+  margin: 0 0 8px;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.found-card {
+  margin-left: -8px;
+}
+
+@media (max-height: 740px) {
+  .panel .trays,
+  .panel .topics,
+  .question {
+    margin-bottom: 10px;
+  }
+
+  .day {
+    margin-bottom: 12px;
+  }
+
+  .grades button {
+    min-height: 52px;
+  }
+}
+
+@media (forced-colors: active) {
+  .day i {
+    border: 1px solid;
+  }
+
+  .day .done {
+    background: Highlight;
+  }
+
+  .topics :checked + span {
+    border-bottom: 3px solid Highlight;
+  }
+
+  .work,
+  .undo {
+    border: 1px solid;
+  }
+}

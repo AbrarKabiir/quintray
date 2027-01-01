@@ -19,6 +19,8 @@ export const stats = {
     scale: { number: '', size: 0, needle: 0, stamped: false },
     /** The word on the open book of the library, where the glass was, and how many books were out. */
     library: { word: '', lens: [0.5, 0.5] as [number, number], books: 0 },
+    /** What stood on the blackboard of the attic, and the cards on the desk. */
+    attic: { board: '', answer: '', hand: 0, pile: 0, turned: false, flights: 0 },
   },
   /** How many rows of the list have been drawn. */
   rows: 0,

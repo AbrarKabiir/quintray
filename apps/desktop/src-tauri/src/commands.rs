@@ -92,6 +92,7 @@ pub fn choose_files(desk: State<Desk>, window: WebviewWindow, room: Room) -> Vec
             Room::Documents => format.kind() == Kind::Picture,
             Room::Share => format.kind() != Kind::Sound,
             Room::Find => format.kind() == Kind::Picture,
+            Room::Study => false,
         })
         .flat_map(Format::extensions);
     let (title, name, papers): (_, _, &[&str]) = match room {
@@ -102,6 +103,11 @@ pub fn choose_files(desk: State<Desk>, window: WebviewWindow, room: Room) -> Vec
             "Choose what Quintray should search",
             "Chats, documents and photos",
             &["txt", "zip", "vtt", "docx", "pptx", "pdf", "md"],
+        ),
+        Room::Study => (
+            "Choose cards or a calendar",
+            "Cards as text, calendar files",
+            &["txt", "csv", "tsv", "ics"],
         ),
     };
     let known: Vec<_> = papers.iter().copied().chain(known).collect();
@@ -121,6 +127,7 @@ pub fn choose_folder(desk: State<Desk>, window: WebviewWindow, what: FolderFor) 
         FolderFor::Save => "Choose where new files go",
         FolderFor::Pack => "Choose the folder with your assignment",
         FolderFor::Search => "Choose a folder that Quintray should search",
+        FolderFor::Cards => "Choose where the file with your cards goes",
     };
     let chosen = dialog(&window, title).blocking_pick_folder();
     Some(text(&path_of(chosen?)?))

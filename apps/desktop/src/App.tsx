@@ -1,19 +1,19 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Air } from './air/Air';
+import { leftOut } from './bring/route';
 import { useBring } from './bring/useBring';
 import { useLook } from './bring/useLook';
 import { Convert } from './convert/Convert';
 import { useBelt, useConvert } from './convert/useConvert';
-import type { Core, Settings, Start } from './core/core';
+import type { Core, FoundFile, FoundText, Settings, Start } from './core/core';
 import { EnginePanel } from './engines/EnginePanel';
 import { FirstRun } from './engines/FirstRun';
 import { FindRoom } from './find/FindRoom';
-import { useFind } from './find/useFind';
+import { type Shown, useFind } from './find/useFind';
 import { HistoryPanel } from './history/HistoryPanel';
 import type { Does } from './palette/commands';
 import { Palette } from './palette/Palette';
-import { DarkRoom } from './panel/DarkRoom';
 import { Frame } from './panel/Frame';
 import { focusMain } from './panel/useKeepFocus';
 import { Documents } from './papers/Documents';
@@ -38,9 +38,14 @@ import { ToolName } from './shell/ToolName';
 import { useClosing } from './shell/useClosing';
 import { useOneColumn, usePanelWidth, useStill } from './shell/useMedia';
 import { useSound } from './sound/useSound';
+import { boardOf } from './study/board';
+import { sentenceOf } from './study/bring';
+import { StudyRoom } from './study/StudyRoom';
+import { todayLine } from './study/study';
+import { useStudy } from './study/useStudy';
 import { TOOL_NAMES } from './words';
 
-const BUILT = ['convert', 'documents', 'share', 'find'] as const;
+const BUILT = ['convert', 'documents', 'share', 'find', 'study'] as const;
 
 /** A page in the panel that belongs to no room. */
 export type Aside = 'first-run' | 'history' | 'settings' | 'limits' | 'engine' | null;
@@ -110,15 +115,36 @@ export function App({ core, start }: { core: Core; start: Start }) {
     onBattery: useCallback((indexOnBattery: boolean) => change({ indexOnBattery }), [change]),
     onOpen: useCallback(() => open('find'), [open]),
   });
+  const study = useStudy(
+    core,
+    useCallback(() => open('study'), [open]),
+  );
   const { add } = find.does;
-  const library = { all: (paths: string[]) => void add(paths), take: () => {}, tell: find.tell };
-  const rooms = { convert, documents: papers, share, find: library };
-  // A dark room takes nothing. What is dropped there goes where it can be worked on.
-  const room = tool === 'study' ? 'convert' : tool;
-  const over = useBring(core, look, room, rooms);
+  const library = {
+    all: (paths: string[]) => {
+      void add(paths);
+      return true;
+    },
+    take: () => {},
+    tell: find.tell,
+  };
+  const attic = {
+    all: study.does.bring,
+    take: (found: FoundFile[]) => study.does.tell(leftOut(found, 'study')),
+    tell: study.does.tell,
+  };
+  const rooms = { convert, documents: papers, share, find: library, study: attic };
+  const over = useBring(core, look, tool, rooms);
   const { packing } = share.pack;
   const sent = packing?.job ? [...share.jobs, packing.job] : share.jobs;
   const busy = convert.busy || papers.busy || share.busy;
+  // Typing an answer is no reason to draw the attic again.
+  const { day, page: tray, turned, again } = study;
+  const { exercise, checked } = study.practice;
+  const learn = useMemo(
+    () => boardOf({ day, page: tray, turned, again, practice: { exercise, checked } }),
+    [day, tray, turned, again, exercise, checked],
+  );
   const closing = useClosing(core, convert.rows, [...papers.jobs, ...sent]);
   useSound(settings, busy, convert.rows, papers.jobs, sent);
 
@@ -146,6 +172,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     else if (does.is === 'papers') papers.does.want(does.wanted);
     else if (does.is === 'share') share.does.want(does.wanted);
     else if (does.is === 'find') find.does.want(does.asked);
+    else if (does.is === 'study') study.does.want(does.wanted);
     else if (does.is === 'aside') toAside(does.aside);
     else open(does.tool);
     // The panel has something new, so the person goes on there.
@@ -205,9 +232,16 @@ export function App({ core, start }: { core: Core; start: Start }) {
     if (tool === 'documents') return <Documents papers={papers} {...shared} />;
     if (tool === 'share')
       return <ShareRoom share={share} {...shared} onRules={() => toAside('limits')} />;
-    if (tool === 'find') return <FindRoom find={find} />;
-    return <DarkRoom tool={tool} onBack={() => open('convert')} />;
+    if (tool === 'find') return <FindRoom find={find} onCard={toCard} />;
+    return <StudyRoom study={study} />;
   };
+
+  /** A page of the library becomes a card: its sentence is the answer, and the question is missing. */
+  const toCard = ({ path, name, spot, asked }: Shown, text: FoundText | null) =>
+    study.does.newCard({
+      back: text ? sentenceOf(text) : '',
+      place: { path, name, spot: spot.key, asked, words: spot.words },
+    });
 
   const classes = [
     isBright(tool, season) && 'bright',
@@ -226,6 +260,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
             onAsk={() => setAsking(true)}
             sound={settings.sound}
             onSound={setSound}
+            today={todayLine(study.today.cards, study.today.deadlines)}
           />
           <Skies tool={tool} season={season} />
           <ToolName name={TOOL_NAMES[tool]} panel={panel} shade={lookOf(tool, season).shade} />
@@ -239,6 +274,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
               desk={desk}
               post={post}
               search={find.hunted}
+              learn={learn}
               busy={busy}
               still={still}
               panel={panel}

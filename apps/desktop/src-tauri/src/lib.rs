@@ -28,8 +28,10 @@ mod message;
 mod news;
 mod settings;
 mod shelves;
+mod study_commands;
 pub mod wire;
 pub mod wire_find;
+pub mod wire_study;
 
 /// The colour of the winter sky's darkest part, shown before the page has painted anything.
 const NIGHT: Color = Color(0x0b, 0x14, 0x28, 0xff);
@@ -124,6 +126,26 @@ pub fn run() -> tauri::Result<()> {
             find_commands::picture_of_found,
             find_commands::pause_index,
             find_commands::look_again,
+            study_commands::study_day,
+            study_commands::answer_card,
+            study_commands::take_back,
+            study_commands::compare,
+            study_commands::answered_today,
+            study_commands::set_aim,
+            study_commands::cards,
+            study_commands::add_card,
+            study_commands::change_card,
+            study_commands::delete_card,
+            study_commands::bring_back_card,
+            study_commands::card_page,
+            study_commands::import_cards,
+            study_commands::export_cards,
+            study_commands::make_exercise,
+            study_commands::check_exercise,
+            study_commands::deadlines,
+            study_commands::import_deadlines,
+            study_commands::finish_deadline,
+            study_commands::leave_out_deadline,
         ])
         .build(context)?
         .run(|app, event| {

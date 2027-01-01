@@ -17,6 +17,7 @@ function inTurn() {
 const forJobs = inTurn();
 const forSettings = inTurn();
 const forFolders = inTurn();
+const forStudy = inTurn();
 
 /** The page counts its jobs from 1. If it is loaded again, no number may be used a second time. */
 const BASE = Math.floor(performance.timeOrigin) * 1000;
@@ -91,6 +92,27 @@ export const core: Core = {
   openFound: (path) => invoke('open_found', { path }),
   pauseIndex: (yes) => void forFolders(() => invoke('pause_index', { yes })),
   lookAgain: () => void invoke('look_again'),
+  studyDay: () => forStudy(() => invoke('study_day')),
+  answerCard: (id, grade) => forStudy(() => invoke('answer_card', { id, grade })),
+  takeBack: () => forStudy(() => invoke('take_back')),
+  compare: (id, said) => invoke('compare', { id, said }),
+  answeredToday: () => forStudy(() => invoke('answered_today')),
+  setAim: (aim) => forStudy(() => invoke('set_aim', { aim })),
+  cards: (asked, skip, most) => forStudy(() => invoke('cards', { asked, skip, most })),
+  addCard: (words, place) => forStudy(() => invoke('add_card', { words, place })),
+  changeCard: (id, words) => forStudy(() => invoke('change_card', { id, words })),
+  deleteCard: (id) => forStudy(() => invoke('delete_card', { id })),
+  bringBackCard: (id) => forStudy(() => invoke('bring_back_card', { id })),
+  cardPage: (id) => invoke('card_page', { id }),
+  importCards: (path) => forStudy(() => invoke('import_cards', { path })),
+  exportCards: (folder) => forStudy(() => invoke('export_cards', { folder })),
+  makeExercise: (topic) => invoke('make_exercise', { topic }),
+  checkExercise: (topic, seed, said) =>
+    forStudy(() => invoke('check_exercise', { topic, seed, said })),
+  deadlines: () => forStudy(() => invoke('deadlines')),
+  importDeadlines: (path) => forStudy(() => invoke('import_deadlines', { path })),
+  finishDeadline: (id, yes) => forStudy(() => invoke('finish_deadline', { id, yes })),
+  leaveOutDeadline: (id, yes) => forStudy(() => invoke('leave_out_deadline', { id, yes })),
   chooseFolder: (what) => invoke('choose_folder', { what }),
   save: (settings) => forSettings(() => invoke('save', { settings })),
   engines: () => invoke('engines'),

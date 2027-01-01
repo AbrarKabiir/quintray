@@ -1,4 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
+import { type LearnState, wrap } from './learn';
 import { INK, PAPER } from './measures';
 
 /** Words and pictures inside the scene. Each is drawn once, with the app's own fonts. */
@@ -27,7 +28,8 @@ function drawn(width: number, height: number, draw: Drawing): CanvasTexture {
 
 /** The first drawing may happen before the fonts are ready. */
 export async function redrawWithFonts(): Promise<void> {
-  await Promise.all([document.fonts.load('700 60px "Instrument Sans Variable"')]).catch(() => {});
+  const fonts = ['700 60px "Instrument Sans Variable"', '700 60px "Shippori Mincho"'];
+  await Promise.all(fonts.map((font) => document.fonts.load(font))).catch(() => {});
   for (const again of redraw.values()) again();
 }
 
@@ -293,6 +295,94 @@ export function tickPicture() {
     g.lineTo(56, 88);
     g.lineTo(94, 44);
     g.stroke();
+  });
+  return { texture, dispose: () => forget(texture) };
+}
+
+type Chalk = Pick<LearnState, 'question' | 'steps' | 'answer'>;
+
+const CHALK = '#f4f7ee';
+const GOLD = '#ffe08a';
+
+/** The blackboard: the question, or the way to the answer with the answer in gold below it. */
+export function boardPicture() {
+  let now: Chalk = { question: '', steps: [], answer: '' };
+  const texture = drawn(640, 280, (g, w, h) => {
+    fill(g, '#2c4a42', 0, 0, w, h);
+    for (let i = 0; i < 5; i++)
+      fill(g, 'rgb(255 255 255 / 0.05)', 30 + i * 120, 20 + i * 30, 200, 60);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // As large as it can be: a short question fills the board, a long one gets small letters.
+    const write = (words: string, colour: string, top: number, high: number, largest: number) => {
+      if (!words) return;
+      let size = largest;
+      let lines: string[] = [];
+      for (; ; size -= 4) {
+        g.font = `700 ${size}px "Shippori Mincho", "Nirmala UI", serif`;
+        lines = wrap(words, w - ROUND, (part) => g.measureText(part).width);
+        if (lines.length * size * 1.25 <= high || size <= SMALLEST) break;
+      }
+      const room = Math.max(1, Math.floor(high / (size * 1.25)));
+      if (lines.length > room) lines = [...lines.slice(0, room - 1), `${lines[room - 1]} …`];
+      g.fillStyle = colour;
+      for (const [i, line] of lines.entries()) {
+        const y = top + high / 2 + (i - (lines.length - 1) / 2) * size * 1.25;
+        g.fillText(short(g, line, w - ROUND), w / 2, y);
+      }
+    };
+    const { question, steps, answer } = now;
+    if (!answer) return write(question, CHALK, 14, h - 28, 84);
+    // There is room for two short steps. The last ones are the nearest to the answer.
+    g.font = '700 40px "Shippori Mincho", "Nirmala UI", serif';
+    const shown = steps.filter((step) => g.measureText(step).width <= w - ROUND).slice(-2);
+    const each = shown.length === 2 ? 74 : 100;
+    for (const [i, step] of shown.entries()) write(step, CHALK, 14 + i * each, each, 48);
+    const top = 14 + shown.length * each;
+    write(answer, GOLD, top, h - 14 - top, shown.length > 0 ? 64 : 84);
+  });
+  return {
+    texture,
+    show: ({ question, steps, answer }: Chalk) => {
+      const isSame =
+        now.question === question &&
+        now.answer === answer &&
+        now.steps.length === steps.length &&
+        now.steps.every((step, i) => step === steps[i]);
+      if (isSame) return;
+      now = { question, steps, answer };
+      redraw.get(texture)?.();
+    },
+    dispose: () => forget(texture),
+  };
+}
+/** Smaller chalk cannot be read from where the camera stands. */
+const SMALLEST = 28;
+/** The cards on the desk stand in front of the edge of the board. */
+const ROUND = 76;
+
+/** The fronts of the cards on the desk. The picture has one more part, for all the backs. */
+export const FLASH_FRONTS = ['#fffaf0', '#f7c766', '#a9cdf5'];
+
+export function flashPicture() {
+  const parts = FLASH_FRONTS.length + 1;
+  const texture = drawn(320 * parts, 224, (g, _, h) => {
+    const line = 'rgb(28 35 52 / 0.14)';
+    for (const [i, colour] of FLASH_FRONTS.entries()) {
+      fill(g, colour, i * 320, 0, 320, h);
+      fill(g, line, i * 320, 46, 320, 4);
+      g.fillStyle = INK;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '700 124px "Instrument Sans Variable", sans-serif';
+      g.fillText('?', i * 320 + 160, h / 2 + 24);
+    }
+    const x = FLASH_FRONTS.length * 320;
+    fill(g, '#9fe0cf', x, 0, 320, h);
+    fill(g, line, x, 46, 320, 4);
+    bar(g, x + 40, 84, 200, 14, '#3f7a6c');
+    bar(g, x + 40, 118, 150, 14, '#3f7a6c');
+    bar(g, x + 40, 158, 240, 30, INK);
   });
   return { texture, dispose: () => forget(texture) };
 }

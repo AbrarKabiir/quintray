@@ -1,10 +1,10 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
-const CONTROLS = 'button, select, input, summary';
+const CONTROLS = 'button, select, input, textarea, summary';
 
 export const focusMain = () =>
   document
-    .querySelector<HTMLElement>('.panel :is(.main, .ask-for)')
+    .querySelector<HTMLElement>('.panel :is(.main, .ask-for, .own-answer)')
     ?.focus({ preventScroll: true });
 
 /** True when a page of the panel went away with the focus in it. The next one takes it over. */

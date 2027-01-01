@@ -10,6 +10,7 @@ import './papers/report.css';
 import './papers/reading.css';
 import './share/share.css';
 import './find/find.css';
+import './study/study.css';
 import './shell/dialog.css';
 import './palette/palette.css';
 import './settings/limits.css';

@@ -15,6 +15,7 @@ import { formatOfName } from './formats';
 import { library } from './stand-in-find';
 import { named, packSeen } from './stand-in-pack';
 import { drawnPage, LIMITS, pretended } from './stand-in-papers';
+import { attic } from './stand-in-study';
 
 /**
  * Takes the place of the core while the page runs in a browser: for work on the look (`npm run dev`)
@@ -25,7 +26,8 @@ import { drawnPage, LIMITS, pretended } from './stand-in-papers';
  * happens until a test says so through `window.standIn`. `?clipboard=empty` has nothing to paste.
  * `?office=none` or `?office=libre` takes Microsoft Office away, and `?microsoft=yes` or `no` is the
  * answer that was given before. `?id=2211043` and `?pattern={task}` name an assignment.
- * `?folders=none` or `?folders=one` changes what the library searches.
+ * `?folders=none` or `?folders=one` changes what the library searches. `?study=` is explained in
+ * `stand-in-study.ts`.
  */
 const asked = new URLSearchParams(window.location.search);
 const byHand = asked.has('by-hand');
@@ -197,6 +199,7 @@ const office = () => {
 
 export const core: Core = {
   ...shelves,
+  ...attic(asked, calls),
   start: async () => ({
     crashed: asked.has('crashed'),
     settings: {
@@ -218,6 +221,7 @@ export const core: Core = {
   chooseFiles: async (room) => {
     calls.push(['chooseFiles']);
     if (room === 'share') return [`${DESK}final-report.pdf`];
+    if (room === 'study') return [asked.get('file') ?? `${DESK}Anki deck.txt`];
     if (room === 'find') return [`${DESK}WhatsApp Chat with Nadia.zip`];
     return room === 'documents' ? [`${DESK}lab-report.pdf`] : SAMPLES;
   },
@@ -281,7 +285,12 @@ export const core: Core = {
   show: (path) => calls.push(['show', path]),
   chooseFolder: async (what) => {
     if (asked.has('no-folder')) return null;
-    return { pack: `${DESK}Lab3`, search: 'D:\\Lectures', save: 'D:\\New files' }[what];
+    return {
+      pack: `${DESK}Lab3`,
+      search: 'D:\\Lectures',
+      save: 'D:\\New files',
+      cards: 'D:\\Cards',
+    }[what];
   },
   folders: async (paths) => paths.filter((path) => find(path).trouble === 'folder'),
   packList: async (root, putBack) => packSeen(root, putBack),

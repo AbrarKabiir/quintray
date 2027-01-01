@@ -10,6 +10,8 @@ export const isVideo = ({ format }: FoundFile): boolean =>
 const TAKES: Record<Room, (file: FoundFile) => boolean> = {
   // The library takes everything before anybody looks into it.
   find: () => false,
+  // The attic takes its own by their names.
+  study: () => false,
   convert: ({ format }) => format !== null,
   documents: (file) => file.paper !== null || isPhoto(file),
   share: (file) => file.paper === 'pdf' || isPhoto(file) || isVideo(file),
@@ -51,6 +53,7 @@ const WHY: Record<Exclude<Reason, 'unknown'>, [string, string]> = {
 };
 const KNOWS: Record<Room, string> = {
   find: 'folders, chats and documents',
+  study: 'text files with cards, and calendars',
   convert: 'photos, videos and sound',
   documents: 'documents and photos of pages',
   share: 'photos, videos and PDFs',

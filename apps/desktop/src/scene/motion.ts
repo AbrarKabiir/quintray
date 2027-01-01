@@ -1,5 +1,6 @@
 import { DESK_SPACES } from './desk';
 import { BOOKS } from './hunt';
+import { SLABS } from './learn';
 import { BELT_SPACES } from './parts';
 import { TOOLS, type Tool } from './seasons';
 import { type Spring, Springs } from './springs';
@@ -33,6 +34,19 @@ export interface PaperSprings {
   size: Spring;
 }
 
+/** A card on the desk of the attic. */
+export interface SlabSprings {
+  x: Spring;
+  y: Spring;
+  z: Spring;
+  turn: Spring;
+  /** 0 stands in the hand, 1 lies on the pile. */
+  flat: Spring;
+  /** 1 when its answer is up. */
+  over: Spring;
+  size: Spring;
+}
+
 export interface HouseSprings {
   springs: Springs;
   rooms: Record<Tool, RoomSprings>;
@@ -55,6 +69,10 @@ export interface HouseSprings {
   lensY: Spring;
   /** 1 while a book that was found is out of the shelf. */
   books: Spring[];
+  /** The cards of today. */
+  slabs: SlabSprings[];
+  /** The cap flies when the last one is answered, and falls back on its books. */
+  toss: Spring;
   /** The gears and the arrows on the machine. */
   turn: Spring;
   /** The angle of the whole house. */
@@ -122,6 +140,16 @@ export function houseSprings(): HouseSprings {
     lensX: springs.add(0.5, 26, 8),
     lensY: springs.add(0.5, 26, 8),
     books: Array.from({ length: BOOKS }, () => springs.add(0, 30, 8)),
+    slabs: Array.from({ length: SLABS }, () => ({
+      x: springs.add(0, 30, 9),
+      y: springs.add(0, 30, 9),
+      z: springs.add(0, 30, 9),
+      turn: springs.add(0, 30, 9),
+      flat: springs.add(0, 30, 9),
+      over: springs.add(0, 40, 10),
+      size: springs.add(0, 34, 10),
+    })),
+    toss: springs.add(0, 26, 5),
     turn: springs.add(0, 16, 7, UNSEEN_TURN),
     angle: springs.add(0.3, 20, 8.5),
     pointerX: springs.add(0, 22, 9),
@@ -146,7 +174,10 @@ export function houseSprings(): HouseSprings {
       for (const [i, paper] of house.papers.entries()) {
         for (const [name, spring] of Object.entries(paper)) yield [`paper ${i} ${name}`, spring];
       }
-      const { clip, lid, beam, turn, angle, pointerX, pointerY } = house;
+      for (const [i, slab] of house.slabs.entries()) {
+        for (const [name, spring] of Object.entries(slab)) yield [`slab ${i} ${name}`, spring];
+      }
+      const { clip, lid, beam, toss, turn, angle, pointerX, pointerY } = house;
       for (const [i, book] of house.books.entries()) yield [`book ${i}`, book];
       const { parcel, needle, sent, lensX, lensY } = house;
       const { squash, hop, arrive, light, season } = house;
@@ -159,6 +190,7 @@ export function houseSprings(): HouseSprings {
         sent,
         lensX,
         lensY,
+        toss,
         turn,
         angle,
         pointerX,

@@ -58,11 +58,12 @@ describe('the Ctrl K box', () => {
     expect(first?.does).toEqual({ is: 'share', wanted: 'clean' });
   });
 
-  it('knows what comes later, and says when', () => {
-    const [first] = search(commands('winter', false), 'deadlines');
-    expect(first?.name).toBe('Remind you of deadlines');
-    expect(first?.side).toBe('Comes in 0.5');
-    expect(first?.does).toEqual({ is: 'open', tool: 'study' });
+  it('knows what the attic does', () => {
+    expect(found('deadlines')).toEqual(['See your deadlines']);
+    expect(found('anki')).toEqual(['Answer today’s cards', 'Look through your cards']);
+    expect(found('subnet')).toEqual(['Practise subnets, binary and truth tables']);
+    const [first] = search(commands('winter', false), 'make card');
+    expect(first?.does).toEqual({ is: 'study', wanted: 'new-card' });
   });
 
   it('offers the other season', () => {

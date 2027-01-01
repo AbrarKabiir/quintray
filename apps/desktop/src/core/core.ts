@@ -1,8 +1,17 @@
 import type {
   Added,
+  Aim,
   Answer,
+  Card,
+  CardPage,
+  CardPlace,
+  Cards,
+  CardWords,
+  Checked,
+  Deadline,
   Drag,
   Engines,
+  Exercise,
   FolderFor,
   Format,
   FoundFile,
@@ -15,6 +24,8 @@ import type {
   Language,
   Limit,
   Named,
+  NewCards,
+  NewDates,
   NotSearched,
   OfficeFound,
   Opened,
@@ -26,6 +37,8 @@ import type {
   Searched,
   Settings,
   Start,
+  StudyDay,
+  Topic,
   Wish,
 } from './types/rust';
 
@@ -92,6 +105,37 @@ export interface Core {
   openFound(path: string): Promise<Opened>;
   pauseIndex(yes: boolean): void;
   lookAgain(): void;
+  /** How it stands with the cards of today, with the one that is asked now. */
+  studyDay(): Promise<StudyDay>;
+  /** 1 is again, 2 hard, 3 good and 4 easy. The next card comes back. */
+  answerCard(id: number, grade: number): Promise<StudyDay>;
+  /** Undoes the last answer of today. */
+  takeBack(): Promise<StudyDay>;
+  /** Is that the answer of this card? */
+  compare(id: number, said: string): Promise<boolean>;
+  answeredToday(): Promise<Card[]>;
+  setAim(aim: Aim): Promise<StudyDay>;
+  /** The cards with all of these words, the newest first. */
+  cards(asked: string, skip: number, most: number): Promise<Cards>;
+  /** Gives back which card it is. Throws a sentence when something is missing. */
+  addCard(words: CardWords, place: CardPlace | null): Promise<number>;
+  changeCard(id: number, words: CardWords): Promise<void>;
+  deleteCard(id: number): Promise<void>;
+  bringBackCard(id: number): Promise<void>;
+  /** The page that a card came from, wherever its file is now. */
+  cardPage(id: number): Promise<CardPage | null>;
+  importCards(path: string): Promise<NewCards>;
+  /** Gives back where the text file is. */
+  exportCards(folder: string): Promise<string>;
+  makeExercise(topic: Topic): Promise<Exercise>;
+  /** A wrong answer becomes a card. */
+  checkExercise(topic: Topic, seed: string, said: string): Promise<Checked>;
+  /** The next one first. */
+  deadlines(): Promise<Deadline[]>;
+  importDeadlines(path: string): Promise<NewDates>;
+  finishDeadline(id: number, yes: boolean): Promise<void>;
+  /** With all that repeat with it. */
+  leaveOutDeadline(id: number, yes: boolean): Promise<void>;
   /** Windows' own dialog. `null` when it was closed without a choice. */
   chooseFolder(what: FolderFor): Promise<string | null>;
   save(settings: Settings): Promise<void>;

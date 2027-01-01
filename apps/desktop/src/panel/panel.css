@@ -35,6 +35,11 @@
   padding: 4px 14px 4px 6px;
 }
 
+/* The ring around what has the focus needs a little room above the main button. */
+.scroll :where(button, summary, select) {
+  scroll-margin: 8px;
+}
+
 .action {
   flex: none;
   display: flex;

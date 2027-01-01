@@ -124,9 +124,11 @@ test('the line for screen readers is never replaced, or a change in it would not
     await page.getByRole('navigation').getByRole('button', { name: tool }).click();
     await expect(page.locator('.tool-name')).toHaveText(tool);
     const title = await page.locator('.panel h2').innerText();
+    // The attic asks something at once, and the question is read with the title.
+    const question = tool === 'Study' && (await page.locator('.question').innerText());
     expect(await line?.evaluate((element) => [element.isConnected, element.textContent])).toEqual([
       true,
-      title,
+      question ? `${title}. ${question}` : title,
     ]);
   }
 });

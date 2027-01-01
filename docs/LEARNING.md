@@ -981,3 +981,47 @@ A formula like (A ∨ B) ∧ ¬C is a tree: ∧ at the top, with a part on each 
 - `(0..most).zip(topics.into_iter().cycle())` takes one topic after the other and begins again after the last. The range ends it.
 - The small helpers `said` and `end` were needed in two files, so they have a file of their own now. Copying ten lines twice is fine. Copying them a third time is how two versions of the truth begin.
 - A card or a calendar can hold the letters that clear a terminal. `one_line` replaces them, and a test looks for it.
+
+## 11. One database, many hands
+
+The window asks for cards, the calendar is read and an answer is saved, perhaps in the same second. Tauri runs each command on any thread it likes. SQLite's `Connection` may move to another thread (`Send`), but two threads may not use it at once (it is not `Sync`).
+
+- `Mutex<Study>` makes it safe: `lock()` gives a guard, and only the guard can reach the database. When the guard goes out of scope, the lock is open again. Nobody can forget to open it.
+- Likely question: "What is the difference between `Send` and `Sync`?" `Send`: it may be given to another thread. `Sync`: many threads may look at it at the same time. The compiler works both out by itself, and refuses the program if I share something that is not `Sync`.
+- `OnceLock` opens the database at the first question and not at the start. Whoever never studies waits for nothing.
+- On the page, an answer counts for the card it was given to. The second press of a double click comes too early, so one flag (`isBusy`) lets only one thing happen at a time.
+
+## 12. One word for "there is none"
+
+A card has a source page, or it has none. The answer is typed, or it is only turned over. In Rust both are an `Option`, and `ts-rs` writes them for TypeScript as `CardFrom | null` and `Typed | null`.
+
+- Likely question: "How do the two languages stay the same?" The types are written once, in Rust. A test writes them again and compares. If somebody changes a field and forgets the page, the test fails, and then the TypeScript compiler shows every place that has to change.
+- `deserialize` is a border. Whatever comes from the page is checked there. After it, a `CardWords` is always whole, and no function behind it has to ask again.
+- Deleting is a date in a column, not a `DELETE`. "Bring it back" sets the date to nothing. That is cheaper than a dialog that asks "Are you sure?", and kinder.
+
+## 13. A number that is too large for JavaScript
+
+An exercise is made from a seed, a `u64`. The page keeps the seed and sends it back with the answer, so Rust can make the same exercise again and check it. Nothing has to be remembered in between.
+
+- JavaScript has only `f64` for numbers, and that is exact up to 2⁵³. A `u64` goes up to 2⁶⁴. The last digits would change silently, and the answer would be checked against another question. So the seed travels as text.
+- Likely question: "When do you use `parse`?" `"42".parse::<u64>()` gives a `Result`. A seed that is no number becomes an error message here and not a crash.
+- The answer is not sent along with the question. It would be in the page, and a page can be looked into. This is no exam, but it costs nothing to do it right.
+
+## 14. Which day is it?
+
+Three days are in the attic. The day of the cards begins at four in the morning, because studying until one at night belongs to the evening before. The day of a deadline begins at midnight, as on the wall. And the day in UTC is a third one, which nobody lives in.
+
+- `new Date("2027-01-31")` in JavaScript means midnight in UTC. In Dhaka that is six in the morning, in New York it is still the 30th. So days are compared as text or as whole days in UTC, and never shown through the clock of the PC.
+- In Rust, `NaiveDate` has no hour and no zone, so this mistake cannot be written down.
+- Likely question: "What does `Naive` mean in `chrono`?" That it does not know a time zone. It is no insult. For a birthday or a deadline "on Friday" it is the honest type.
+- A `.ics` file finds its way to the attic from every room, because it can only be a calendar. A `.txt` could be many things, so the room decides.
+
+## 15. A card that stays the same card
+
+Six cards lie in the attic: three to come and three that are done. After an answer, one card has to fly from the hand to the pile. If I simply drew "the first of the hand" and "the top of the pile" again, every card would change its face and none would fly.
+
+- So a card has a number, its place in the day, and sits on slab `number % 6`. The next card moves up on its own slab, and only the slab that falls off the bottom of the pile becomes a new card.
+- This is a ring buffer. Rust has one in `VecDeque`: a block of memory with a start that moves. `push_back` and `pop_front` are fast because nothing is copied.
+- Likely question: "`Vec` or `VecDeque` for a queue?" `Vec::remove(0)` moves every other element, so it is O(n). `VecDeque::pop_front` is O(1).
+- `%` of a negative number is negative in Rust, in C and in JavaScript. `rem_euclid` in Rust is never negative. In TypeScript I wrote it by hand, and the test with a day that has just begun needs it.
+- A test found a loop without an end in my first version. A single letter that was wider than the board was cut again and again. Now a word is cut only while it has more than one letter.

@@ -3,7 +3,8 @@ import { ALL, facts, nameOf } from '../core/formats';
 import type { Wanted } from '../papers/papers';
 import type { Season, Tool } from '../scene/seasons';
 import type { SendWish } from '../share/share';
-import { COMING, TOOL_NAMES } from '../words';
+import type { StudyPage } from '../study/useStudy';
+import { TOOL_NAMES } from '../words';
 
 export type Does =
   | { is: 'open'; tool: Tool }
@@ -15,6 +16,8 @@ export type Does =
   | { is: 'share'; wanted: SendWish }
   /** Words to look for in the library. */
   | { is: 'find'; asked: string }
+  /** A page of the attic, or an empty card. */
+  | { is: 'study'; wanted: StudyPage | 'new-card' }
   | { is: 'season'; season: Season }
   | { is: 'sound'; on: boolean }
   | { is: 'aside'; aside: 'history' | 'settings' | 'limits' };
@@ -135,12 +138,22 @@ export function searchFor(typed: string): Command | null {
   };
 }
 
-const LATER = (Object.keys(COMING) as (keyof typeof COMING)[]).flatMap((tool) =>
-  COMING[tool].plans.map((plan): Command => {
-    const name = plan.charAt(0).toUpperCase() + plan.slice(1);
-    return { name, side: `Comes in ${COMING[tool].version}`, does: { is: 'open', tool } };
-  }),
-);
+const study = (wanted: StudyPage | 'new-card', name: string, also: string): Command => ({
+  ...{ name, side: TOOL_NAMES.study, also },
+  does: { is: 'study', wanted },
+});
+
+const STUDY = [
+  study('today', 'Answer today’s cards', 'study learn flashcards repeat remember anki questions'),
+  study('new-card', 'Make a card', 'new add write flashcard question'),
+  study('cards', 'Look through your cards', 'all flashcards anki import export change delete'),
+  study(
+    'practise',
+    'Practise subnets, binary and truth tables',
+    'practice exercise ieee 754 float two complement hexadecimal networks logic',
+  ),
+  study('deadlines', 'See your deadlines', 'calendar ics due homework exam dates import portal'),
+];
 
 /** Everything the app can be asked for, the most likely first. */
 export function commands(season: Season, sound: boolean): Command[] {
@@ -167,6 +180,7 @@ export function commands(season: Season, sound: boolean): Command[] {
       does: { is: 'sound', on: !sound },
     },
     ...FIND,
+    ...STUDY.slice(0, 2),
     ...SHARE,
     {
       name: 'Change the limits and names of assignments',
@@ -176,7 +190,7 @@ export function commands(season: Season, sound: boolean): Command[] {
     },
     ...PAPERS.slice(2),
     ...OTHERS,
-    ...LATER,
+    ...STUDY.slice(2),
   ];
 }
 

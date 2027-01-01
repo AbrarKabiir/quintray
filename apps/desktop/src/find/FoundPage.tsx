@@ -10,8 +10,16 @@ interface Came {
   picture: FoundPicture | null;
 }
 
+interface Props {
+  /** The library, or the attic when a card leads to its page. */
+  find: Pick<Find, 'core' | 'note' | 'gone'> & { does: Pick<Find['does'], 'back' | 'open'> };
+  shown: Shown;
+  /** The page becomes a card. The attic made one from it already. */
+  onCard?: (shown: Shown, text: FoundText | null) => void;
+}
+
 /** One place that was found: the page itself, or the words around it. */
-export function FoundPage({ find, shown }: { find: Find; shown: Shown }) {
+export function FoundPage({ find, shown, onCard }: Props) {
   const { core, note, gone, does } = find;
   const { path, name, spot, asked } = shown;
   const { kind } = sheet(name);
@@ -68,6 +76,11 @@ export function FoundPage({ find, shown }: { find: Find; shown: Shown }) {
         </details>
       ) : (
         words
+      )}
+      {onCard && came && !isGone && (
+        <button type="button" className="link more" onClick={() => onCard(shown, came.text)}>
+          Make a card from this
+        </button>
       )}
     </Panel>
   );

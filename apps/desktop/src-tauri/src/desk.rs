@@ -1,7 +1,7 @@
 //! Everything that lives as long as the window: the queue, the engines and the history.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use std::{fs, io};
 
@@ -20,6 +20,8 @@ use quintray_core::queue::{JobId, Limits, Queue, Task};
 use quintray_core::scan::{Scan, ScanTo};
 use quintray_core::session::Session;
 use quintray_core::shrink::{Photos, Shrink};
+use quintray_core::study::cards::Study;
+use quintray_core::study::day::now;
 
 use crate::news::Page;
 use crate::shelves::{Needs, Shelves};
@@ -46,6 +48,9 @@ pub struct Desk {
     pub dialog: Mutex<()>,
     /// The library. The queue tells it of every job.
     pub shelves: Arc<Shelves>,
+    /// The cards and the deadlines, from the first time that somebody asks for them.
+    study: OnceLock<Study>,
+    opening_study: Mutex<()>,
     /// When the person was asked whether the jobs may be stopped, until there is an answer.
     asked: Mutex<Option<Instant>>,
 }
@@ -78,6 +83,8 @@ impl Desk {
             page,
             dialog: Mutex::default(),
             shelves,
+            study: OnceLock::new(),
+            opening_study: Mutex::default(),
             asked: Mutex::default(),
         })
     }
@@ -102,6 +109,16 @@ impl Desk {
             page: &self.page,
             on_battery,
         });
+    }
+
+    /// When it cannot be opened, the next one who asks tries again: the drive may have room by then.
+    pub fn study(&self) -> Result<&Study, String> {
+        let _only_one = self.opening_study.lock();
+        if let Some(study) = self.study.get() {
+            return Ok(study);
+        }
+        let study = Study::open(&self.data, now()).map_err(|error| error.to_string())?;
+        Ok(self.study.get_or_init(|| study))
     }
 
     pub fn stays_open(&self) {

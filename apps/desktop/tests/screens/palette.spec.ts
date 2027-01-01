@@ -89,11 +89,12 @@ test('files that wait already get the choice, and no dialog comes', async ({ pag
   expect(await page.evaluate(() => window.standIn.calls)).toEqual([]);
 });
 
-test('what comes later leads to its room', async ({ page }) => {
+test('a page of the attic opens from the box', async ({ page }) => {
   await ask(page, 'deadlines');
   await options(page).first().click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Study');
-  await expect(page.getByRole('button', { name: 'Go to Convert' })).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Deadlines' })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Bring a newer calendar' })).toBeFocused();
 });
 
 test('it says how many things match', async ({ page }) => {

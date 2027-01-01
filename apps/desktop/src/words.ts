@@ -77,17 +77,3 @@ export const TOOL_NAMES = {
   find: 'Find',
   study: 'Study',
 } as const;
-
-/** What the dark rooms promise. It follows SPEC section 4. */
-export const COMING = {
-  study: {
-    room: 'attic',
-    version: '0.5',
-    plans: [
-      'ask you today’s cards',
-      'show the working, step by step',
-      'let you practise subnets, binary and truth tables',
-      'remind you of deadlines',
-    ],
-  },
-} as const;

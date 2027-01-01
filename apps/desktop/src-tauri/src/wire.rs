@@ -28,6 +28,7 @@ use crate::wire_find::{
     Added, Alone, Answer, FoundPicture, FoundText, Hit, IndexNews, NotSearched, Opened, Said,
     Searched, SearchedFolder, Sighting, Spot, Waits,
 };
+use crate::wire_study;
 
 #[derive(Debug, Serialize, TS)]
 pub struct Start {
@@ -120,6 +121,7 @@ pub enum Room {
     Documents,
     Share,
     Find,
+    Study,
 }
 
 /// What a file may be at most, in one place. It has a size, a width, or both.
@@ -259,6 +261,8 @@ pub enum FolderFor {
     Save,
     Pack,
     Search,
+    /// For the text file with all cards.
+    Cards,
 }
 
 /// What a glance into a PDF tells.
@@ -777,6 +781,23 @@ pub fn declarations() -> Vec<String> {
         one::<FoundText>(&config),
         one::<FoundPicture>(&config),
         one::<Opened>(&config),
+        one::<wire_study::Typed>(&config),
+        one::<wire_study::CardWords>(&config),
+        one::<wire_study::CardFrom>(&config),
+        one::<wire_study::Card>(&config),
+        one::<wire_study::CardPlace>(&config),
+        one::<wire_study::Cards>(&config),
+        one::<wire_study::NewCards>(&config),
+        one::<wire_study::Aim>(&config),
+        one::<wire_study::Asked>(&config),
+        one::<wire_study::StudyDay>(&config),
+        one::<wire_study::PageIs>(&config),
+        one::<wire_study::CardPage>(&config),
+        one::<wire_study::Topic>(&config),
+        one::<wire_study::Exercise>(&config),
+        one::<wire_study::Checked>(&config),
+        one::<wire_study::Deadline>(&config),
+        one::<wire_study::NewDates>(&config),
     ]
 }
 

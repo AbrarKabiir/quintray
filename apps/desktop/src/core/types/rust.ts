@@ -80,12 +80,12 @@ trouble: Trouble | null, };
 /**
  * A room that takes files.
  */
-export type Room = "convert" | "documents" | "share" | "find";
+export type Room = "convert" | "documents" | "share" | "find" | "study";
 
 /**
  * For what a folder is chosen.
  */
-export type FolderFor = "save" | "pack" | "search";
+export type FolderFor = "save" | "pack" | "search" | "cards";
 
 /**
  * A file, or a whole folder that stays at home.
@@ -452,3 +452,148 @@ marks: Array<[number, number, number, number]>, };
  * What came of a click on a file.
  */
 export type Opened = "file" | "folder" | "gone";
+
+/**
+ * How an answer is compared that somebody types.
+ */
+export type Typed = "text" | "number" | "digits";
+
+export type CardWords = { front: string, back: string, 
+/**
+ * How to get to the answer. Often empty.
+ */
+working: string, tags: Array<string>, 
+/**
+ * `null` when the card is only turned over.
+ */
+typed: Typed | null, };
+
+export type CardFrom = { name: string, 
+/**
+ * "page 18"
+ */
+place: string, };
+
+export type Card = { id: number, words: CardWords, 
+/**
+ * The page that it was made from.
+ */
+from: CardFrom | null, };
+
+/**
+ * The place that was found, for a new card.
+ */
+export type CardPlace = { path: string, spot: string, asked: string, };
+
+/**
+ * Some of the cards.
+ */
+export type Cards = { cards: Array<Card>, 
+/**
+ * How many fit the question, and how many there are.
+ */
+count: number, all: number, };
+
+/**
+ * What came of a text file with cards.
+ */
+export type NewCards = { added: number, already: number, notCards: number, 
+/**
+ * They had a picture or a sound, which is left out.
+ */
+withMedia: number, };
+
+export type Aim = { 
+/**
+ * Of 100 cards that come back, so many should still be known.
+ */
+known: number, newADay: number, };
+
+/**
+ * The card that is asked now.
+ */
+export type Asked = { card: Card, isNew: boolean, 
+/**
+ * After how many days it comes back: again, hard, good, easy. 0 is today.
+ */
+days: [number, number, number, number], };
+
+/**
+ * How it stands with the cards of today. Days are written as "2027-01-31".
+ */
+export type StudyDay = { 
+/**
+ * It begins at four in the morning.
+ */
+today: string, 
+/**
+ * So many cards are left for today, and so many of them are new.
+ */
+open: number, new: number, 
+/**
+ * New ones that wait for another day.
+ */
+later: number, answered: number, 
+/**
+ * How many cards there are.
+ */
+all: number, 
+/**
+ * The next day with cards after this one.
+ */
+next: string | null, 
+/**
+ * Somebody has answered a card later than now, so the clock of the PC is wrong, or it was.
+ */
+clockIsBehind: boolean, 
+/**
+ * The file with the cards was damaged. This says what is used instead.
+ */
+notice: string | null, asks: Asked | null, aim: Aim, };
+
+export type PageIs = "here" | "changed" | "gone" | "outside";
+
+/**
+ * The page that a card came from, as it is now.
+ */
+export type CardPage = { is: PageIs, path: string, name: string, spot: Spot, asked: string, };
+
+export type Topic = "numbers" | "floats" | "subnets" | "truth-tables";
+
+/**
+ * A question that was made up on the spot.
+ */
+export type Exercise = { topic: Topic, 
+/**
+ * The page gives it back with the answer. It has too many digits for a number there.
+ */
+seed: string, question: string, 
+/**
+ * How the answer is written, such as "8 digits".
+ */
+form: string, };
+
+export type Checked = { right: boolean, answer: string, 
+/**
+ * The steps that a person would write.
+ */
+working: Array<string>, 
+/**
+ * What was wrong is a card now. False when there was one already.
+ */
+kept: boolean | null, };
+
+export type Deadline = { id: number, title: string, note: string, place: string, 
+/**
+ * Mostly the name of the course.
+ */
+subject: string, day: string, 
+/**
+ * "23:59", on the clock of this PC. `null` for the whole day.
+ */
+time: string | null, repeats: boolean, done: boolean, over: boolean, };
+
+/**
+ * What came of a calendar file.
+ */
+export type NewDates = { added: number, changed: number, already: number, cancelled: number, over: number, unclear: number, unknownZone: number, };

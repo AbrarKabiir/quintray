@@ -119,6 +119,9 @@ Each one needs all of its states designed, built and in the screenshot tests. Th
 | Share | Choose a limit, shrinking, ready to send, cannot get that small *new* |
 | Find | Pick folders *new*, indexing with a count *new*, results, nothing found with a suggestion |
 | Study | Question, answer with working, done for today, no cards yet *new* |
+| Study: Cards | All cards *new*, one card on paper *new* |
+| Study: Practise | Question *new*, right *new*, wrong with the steps *new* |
+| Study: Deadlines | None yet *new*, what is due *new* |
 | Do something (Ctrl K) | Suggestions, filtered, nothing matches |
 | First run *new* | One sentence, which engines were found, "Bring something in". No tour |
 | Settings *new* | Save location, sound volume, season, app limits, assignment name pattern, engines and licences |

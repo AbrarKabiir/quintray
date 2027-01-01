@@ -1,5 +1,6 @@
-import { type BufferGeometry, TorusGeometry } from 'three';
-import { ball, box, Kit, sheet, softBox, tube } from '../kit';
+import { type BufferGeometry, PlaneGeometry, TorusGeometry } from 'three';
+import { FLASH_FRONTS } from '../faces';
+import { ball, box, Kit, sheet, softBox, type Triple, tube } from '../kit';
 import {
   ATTIC_HALF_WIDTH,
   BACK,
@@ -13,7 +14,7 @@ import {
 } from '../measures';
 import { lampOf, table } from './furniture';
 
-/** The attic: a blackboard and flash cards. Both are blank until the tool is built. */
+/** The attic. The chalk, the cards of today and the cap move, so they are on their own. */
 export function studyRoom(): BufferGeometry {
   const k = new Kit(47);
   const w = ATTIC_HALF_WIDTH;
@@ -38,11 +39,7 @@ export function studyRoom(): BufferGeometry {
   k.add(softBox(0.3, 0.05, 0.24, 0.01), '#2f8f78', [-0.62, 0.03, 0.42], [0, 0.3, 0]);
   k.add(softBox(0.27, 0.05, 0.22, 0.01), '#f2b33c', [-0.62, 0.08, 0.42], [0, 0.1, 0]);
   schoolBag(k);
-  booksWithCap(k);
-  // Blank flash cards, lying on the desk
-  for (const [i, x] of [0.42, 0.45, 0.4].entries()) {
-    k.add(softBox(0.3, 0.012, 0.2, 0.005), PAPER, [x, 0.267 + i * 0.013, 0.26], [0, i * 0.18, 0]);
-  }
+  pileOfBooks(k);
   k.add(softBox(0.2, 0.05, 0.05, 0.02), '#3f8f86', [-0.6, 0.13, 0.42], [0, 0.4, 0]);
   for (const [x, colour, turn] of [
     [-0.14, '#f2b33c', 0.2],
@@ -92,7 +89,7 @@ function schoolBag(k: Kit) {
   k.add(strap, '#2a4f86', [-0.98, 0.33, -0.1], [0, 0.4, 0]);
 }
 
-function booksWithCap(k: Kit) {
+function pileOfBooks(k: Kit) {
   for (const [i, colour] of ['#c8473a', '#2f8f78', '#f2b33c'].entries()) {
     const at = [0.87, 0.285 + i * 0.05, 0.08] as const;
     const turn = [0, 0.2 - i * 0.25, 0] as const;
@@ -100,12 +97,38 @@ function booksWithCap(k: Kit) {
     k.add(box(0.28 - narrower, 0.05, 0.2), colour, at, turn);
     k.add(box(0.27 - narrower, 0.036, 0.202), PAPER, [at[0] + 0.006, at[1], at[2]], turn);
   }
-  const [x, y, z] = [0.87, 0.408, 0.08];
-  const cloth = METAL;
+}
+
+/** On top of the books, until the last card of the day is answered. */
+export const CAP_AT: Triple = [0.87, 0.408, 0.08];
+
+export function graduationCap(): BufferGeometry {
   const gold = '#ffd45c';
-  k.add(tube(0.09, 0.1, 0.08, 20), cloth, [x, y + 0.04, z]);
-  k.add(box(0.3, 0.018, 0.3), cloth, [x, y + 0.09, z], [0, 0.6, 0]);
-  k.add(tube(0.014, 0.014, 0.02, 10), gold, [x, y + 0.105, z]);
-  k.add(box(0.13, 0.008, 0.012), gold, [x + 0.06, y + 0.104, z + 0.05], [0, -0.7, 0]);
-  k.add(tube(0.008, 0.02, 0.1, 8), gold, [x + 0.115, y + 0.055, z + 0.105]);
+  return new Kit(48)
+    .add(tube(0.09, 0.1, 0.08, 20), METAL, [0, 0.04, 0], [0, 0, 0], { lit: 0.6 })
+    .add(box(0.3, 0.018, 0.3), METAL, [0, 0.09, 0], [0, 0.6, 0], { lit: 0.75 })
+    .add(tube(0.014, 0.014, 0.02, 10), gold, [0, 0.105, 0], [0, 0, 0], { lit: 1 })
+    .add(box(0.13, 0.008, 0.012), gold, [0.06, 0.104, 0.05], [0, -0.7, 0], { lit: 1 })
+    .add(tube(0.008, 0.02, 0.1, 8), gold, [0.115, 0.055, 0.105], [0, 0, 0], { lit: 1 })
+    .build();
+}
+
+/** Just in front of the board, so that nothing flickers. */
+export const BOARD_AT: Triple = [-0.14, 0.48, BACK + 0.0801];
+export const blackboardFace = () => new PlaneGeometry(1.16, 0.48);
+
+/** A card with a question on its front and an answer on its back, cut out of one drawn picture. */
+export function flashCard(number: number): BufferGeometry {
+  const card = box(0.36, 0.25, 0.014);
+  const uv = card.getAttribute('uv');
+  const parts = FLASH_FRONTS.length + 1;
+  // Three.js makes the sides of a box in this order: right, left, top, bottom, front, back.
+  for (let corner = 0; corner < uv.count; corner++) {
+    const side = Math.floor(corner / 4);
+    const part = side === 5 ? parts - 1 : number % FLASH_FRONTS.length;
+    // The edges have the colour of the paper, which is right at the rim of the picture.
+    const [u, v] = side < 4 ? [0.02, 0.02] : [uv.getX(corner), uv.getY(corner)];
+    uv.setXY(corner, (part + 0.004 + u * 0.992) / parts, v);
+  }
+  return card;
 }

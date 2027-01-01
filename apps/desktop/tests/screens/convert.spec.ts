@@ -159,7 +159,7 @@ for (const season of ['winter', 'summer']) {
 test('files dropped on another room open the workshop', async ({ page }) => {
   await open(page);
   await page.getByRole('navigation').getByRole('button', { name: 'Study' }).click();
-  await expect(title(page)).toHaveText('The attic is still dark');
+  await expect(title(page)).toHaveText('3 cards left today');
   await core(page).over();
   await expect(page.locator('.app')).toHaveClass(/\bover\b/);
   await core(page).drop(PHOTO);

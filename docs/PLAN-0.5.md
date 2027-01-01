@@ -84,11 +84,11 @@ As before, on the branch `release-0.5`.
 
 ### Part D: every screen, with a stand-in for the core
 
-- [ ] **11. Today's cards.** None yet, question, answer with working, done for today. `npm test -- study`
-- [ ] **12. Make and look after cards.** By hand, from Find, import, export. `npm test -- cards`
-- [ ] **13. Practise.** Choose a topic, answer, right, wrong with the steps. `npm test -- practise`
-- [ ] **14. Deadlines.** Import, list, over, and the line in the greeting: "3 cards and 1 deadline today." `npm test -- deadlines`
-- [ ] **15. The attic at work.** Blackboard, cards, the finished pile, the cap once. Now all five rooms are open. `npm test -- scene`
+- [x] **11. Today's cards.** None yet, question, answer with working, done for today. `npm test -- study`
+- [x] **12. Make and look after cards.** By hand, from Find, import, export. `npm test -- cards`
+- [x] **13. Practise.** Choose a topic, answer, right, wrong with the steps. `npm test -- practise`
+- [x] **14. Deadlines.** Import, list, over, and the line in the greeting: "3 cards and 1 deadline today." `npm test -- deadlines`
+- [x] **15. The attic at work.** Blackboard, cards, the finished pile, the cap once. Now all five rooms are open. `npm test -- scene`
 
 ### Part E: join and check
 

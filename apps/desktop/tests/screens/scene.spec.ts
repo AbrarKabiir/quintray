@@ -225,3 +225,94 @@ test('the library stays within the budget, and comes to rest', async ({ page }) 
   await libraryOf(page).toMatchObject({ books: 3 });
   await isWithinBudget(page, most);
 });
+
+// ---- the attic ----
+
+const atticOf = (page: Page) =>
+  expect.poll(
+    async () => {
+      const { rests, attic } = await house(page);
+      return rests ? attic : null;
+    },
+    { timeout: 20_000 },
+  );
+const climb = async (page: Page, query = '') => {
+  await page.goto(`/?by-hand&${query}`);
+  await page.getByRole('navigation').getByRole('button', { name: 'Study' }).click();
+  await expect(page.getByRole('radio', { name: 'Today' })).toBeChecked();
+};
+const reply = async (page: Page, answer: string) => {
+  await page.getByLabel('Your answer').fill(answer);
+  await page.getByLabel('Your answer').press('Enter');
+  await expect(page.locator('.grades')).toBeVisible();
+};
+
+for (const season of ['winter', 'summer']) {
+  test(`the question stands on the board, then the way to the answer, in ${season}`, async ({
+    page,
+  }) => {
+    await climb(page, `season=${season}`);
+    await atticOf(page).toMatchObject({ answer: '', hand: 3, pile: 0, turned: false });
+    const question = await page.locator('.question').innerText();
+    expect((await house(page)).attic.board).toBe(question);
+    await look(page, `scene-asked-${season}`);
+    await reply(page, '192.168.10.64');
+    await atticOf(page).toMatchObject({ answer: '192.168.10.64 /26', hand: 3, turned: true });
+    await look(page, `scene-answered-${season}`);
+  });
+}
+
+test('answered cards go on the pile, and one that was not known does not', async ({ page }) => {
+  await climb(page);
+  await reply(page, '192.168.10.64');
+  await page.keyboard.press('3');
+  await atticOf(page).toMatchObject({ hand: 2, pile: 1, turned: false });
+  await page.locator('.panel .main').click();
+  await expect(page.locator('.grades')).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(page.locator('.grades')).toHaveCount(0);
+  await atticOf(page).toMatchObject({ hand: 2, pile: 1, turned: false });
+});
+
+test('an answer that is taken back puts its card back too', async ({ page }) => {
+  await climb(page);
+  await reply(page, '192.168.10.64');
+  await page.keyboard.press('3');
+  await atticOf(page).toMatchObject({ hand: 2, pile: 1 });
+  await page.getByRole('button', { name: 'Take the last answer back' }).click();
+  await atticOf(page).toMatchObject({ hand: 3, pile: 0, turned: false });
+});
+
+test('the last answer of the day ends on the board, and an empty attic asks', async ({ page }) => {
+  await climb(page, 'study=done');
+  await atticOf(page).toMatchObject({ hand: 0, pile: 3 });
+  expect((await house(page)).attic.board).toMatch(/^Done for today/);
+  await look(page, 'scene-done');
+  await climb(page, 'study=none');
+  await atticOf(page).toMatchObject({ board: 'What do you want to remember?', hand: 0, pile: 0 });
+  await look(page, 'scene-no-cards');
+});
+
+test('typing an answer draws nothing', async ({ page }) => {
+  await climb(page);
+  await atticOf(page).toMatchObject({ hand: 3 });
+  const before = (await house(page)).frames;
+  await page.getByLabel('Your answer').pressSequentially('192.168.10.64');
+  expect((await house(page)).frames).toBe(before);
+});
+
+test('the cap flies once, within the budget, and comes to rest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await climb(page);
+  await atticOf(page).toMatchObject({ hand: 3 });
+  const most = await mostOf(page);
+  for (let left = 3; left > 0; left--) {
+    await page.locator('.panel .main').click();
+    await expect(page.locator('.grades')).toBeVisible();
+    await page.keyboard.press('4');
+    await expect(page.locator('.grades')).toHaveCount(0);
+  }
+  await atticOf(page).toMatchObject({ hand: 0, pile: 3 });
+  expect((await house(page)).attic.flights).toBe(1);
+  await isWithinBudget(page, most);
+});

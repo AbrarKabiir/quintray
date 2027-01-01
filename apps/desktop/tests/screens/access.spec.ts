@@ -137,9 +137,33 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.getByLabel('Limit of WhatsApp').press('Enter');
     await expect(page.locator('.panel [role=alert]')).toBeVisible();
   },
-  'dark room': async (page) => {
+  'a card with its answer': async (page) => {
     await open(page);
     await go(page, 'Study');
+    await page.getByLabel('Your answer').fill('10.0.0.1');
+    await page.keyboard.press('Enter');
+  },
+  'all cards': async (page) => {
+    await open(page);
+    await go(page, 'Study');
+    await page.getByRole('radio', { name: 'Cards' }).click();
+  },
+  'a card on paper': async (page) => {
+    await open(page);
+    await go(page, 'Study');
+    await page.getByRole('radio', { name: 'Cards' }).click();
+    await page.getByRole('button', { name: 'Make a card' }).click();
+  },
+  practice: async (page) => {
+    await open(page);
+    await go(page, 'Study');
+    await page.getByRole('radio', { name: 'Practise' }).click();
+    await page.getByRole('button', { name: 'Show me how' }).click();
+  },
+  deadlines: async (page) => {
+    await open(page);
+    await go(page, 'Study');
+    await page.getByRole('radio', { name: 'Deadlines' }).click();
   },
   settings: async (page) => {
     await open(page, 'sound');
@@ -267,7 +291,7 @@ const NAME = `(element) => (
 const controls = (page: Page) =>
   page.evaluate<
     string[]
-  >(`[...document.querySelectorAll('button, select, input, summary, a, [role=option][tabindex="0"]')]
+  >(`[...document.querySelectorAll('button, select, input, textarea, summary, a, [role=option][tabindex="0"]')]
     .filter((e) => e.checkVisibility() && !(e.type === 'radio' && !e.checked))
     .map(${NAME})`);
 
