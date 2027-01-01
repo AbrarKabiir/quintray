@@ -13,6 +13,8 @@ export type Does =
   | { is: 'papers'; wanted: Wanted }
   /** What is there, or brought now, should be sent. */
   | { is: 'share'; wanted: SendWish }
+  /** Words to look for in the library. */
+  | { is: 'find'; asked: string }
   | { is: 'season'; season: Season }
   | { is: 'sound'; on: boolean }
   | { is: 'aside'; aside: 'history' | 'settings' | 'limits' };
@@ -114,6 +116,25 @@ const SHARE = [
   ),
 ];
 
+const FIND: Command[] = [
+  {
+    ...{ name: 'Search your files', side: TOOL_NAMES.find },
+    also: 'find look lectures notes code chats slides words where',
+    does: { is: 'find', asked: '' },
+  },
+];
+
+/** "find deadlock" looks for the word in the person's files. */
+export function searchFor(typed: string): Command | null {
+  const asked = /^\s*(?:find|search|look for)\s+(.*\S)/i.exec(typed)?.[1];
+  if (!asked) return null;
+  const short = asked.length > 30 ? `${asked.slice(0, 30).trimEnd()}…` : asked;
+  return {
+    ...{ name: `Find “${short}” in your files`, side: TOOL_NAMES.find },
+    does: { is: 'find', asked },
+  };
+}
+
 const LATER = (Object.keys(COMING) as (keyof typeof COMING)[]).flatMap((tool) =>
   COMING[tool].plans.map((plan): Command => {
     const name = plan.charAt(0).toUpperCase() + plan.slice(1);
@@ -145,6 +166,7 @@ export function commands(season: Season, sound: boolean): Command[] {
       also: 'wind notes volume mute quiet',
       does: { is: 'sound', on: !sound },
     },
+    ...FIND,
     ...SHARE,
     {
       name: 'Change the limits and names of assignments',
@@ -169,6 +191,8 @@ function has(text: string, typed: string[]): boolean {
 
 /** "mkv to mp4" says from what and to what. Anything else is looked for in the names. */
 export function search(all: readonly Command[], typed: string): Command[] {
+  const inFiles = searchFor(typed);
+  if (inFiles) return [inFiles];
   const [before = '', after] = ` ${typed} `.toLowerCase().split(/\sto\s/);
   // Short words are left out here: they are the beginning of "to", or "a" and "of".
   const given = words(before).filter((word) => word.length > 2);

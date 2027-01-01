@@ -17,6 +17,7 @@ import { stats } from '../stats';
 import { type BeltFile, type Placed, placeOnBelt } from './belt';
 import type { DeskState } from './desk';
 import { arrowsPicture, cardPicture, groundEdge, redrawWithFonts } from './faces';
+import type { HuntState } from './hunt';
 import { copyMood, mixMood, moodOf } from './light';
 import { CHIMNEY, INK, PLACES, ROOM } from './measures';
 import { houseSprings, LAMP_RESTING } from './motion';
@@ -26,6 +27,7 @@ import { BELT_SPACES, cardFace, DIAL, dialFace, ROOM_SHAPES } from './parts';
 import type { PostState } from './post';
 import { FrameWatch, onLargeScreen, startingSharpness, stepDown } from './quality';
 import { card, GEARS, gear } from './rooms/convert';
+import { FindBook, NO_LIBRARY } from './rooms/FindBook';
 import { NO_DESK, OfficeDesk } from './rooms/OfficeDesk';
 import { NO_SCALE, PostScale } from './rooms/PostScale';
 import { type Season, TOOLS, type Tool } from './seasons';
@@ -50,6 +52,8 @@ export interface HouseProps {
   desk: DeskState;
   /** The parcel on the scale in the post room. */
   post: PostState;
+  /** The word on the open book in the library. */
+  search: HuntState;
   /** A job runs: the house ignores the pointer, so it draws nothing while the job works. */
   busy: boolean;
   still: boolean;
@@ -177,6 +181,7 @@ function Valley({
   files,
   desk,
   post,
+  search,
   busy,
   still,
   panel,
@@ -202,6 +207,7 @@ function Valley({
   const cards = useRef<(Group | null)[]>([]);
   const office = useRef(NO_DESK);
   const scale = useRef(NO_SCALE);
+  const library = useRef(NO_LIBRARY);
   const key = useRef<DirectionalLight>(null);
   const fill = useRef<DirectionalLight>(null);
   const sky = useRef<HemisphereLight>(null);
@@ -369,6 +375,7 @@ function Valley({
       }
       if (name === 'documents') office.current.move(brightness);
       if (name === 'share') scale.current.move(brightness);
+      if (name === 'find') library.current.move(brightness);
     }
     const [x, y] = PLACES[tool];
     if (spill.current) {
@@ -437,6 +444,7 @@ function Valley({
     watch.pause();
     stats.house.desk = office.current.seen();
     stats.house.scale = scale.current.seen();
+    stats.house.library = library.current.seen();
     stats.house.belt = s.cards.flatMap(({ x, size }, space) => {
       const { label = '', colour = '' } = model.belt[space] ?? {};
       return size.x > 0.01 ? [{ label, colour, x: x.x }] : [];
@@ -535,6 +543,15 @@ function Valley({
                   springs={s}
                   paint={paint.rooms.share}
                   hold={scale}
+                  draw={invalidate}
+                />
+              )}
+              {name === 'find' && (
+                <FindBook
+                  search={search}
+                  springs={s}
+                  paint={paint.rooms.find}
+                  hold={library}
                   draw={invalidate}
                 />
               )}

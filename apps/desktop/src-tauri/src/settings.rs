@@ -33,6 +33,9 @@ pub struct Settings {
     /// `null` until somebody has answered.
     pub microsoft: Option<bool>,
     pub assignment: Assignment,
+    /// Files are read in for the search on battery too.
+    #[serde(rename = "indexOnBattery")]
+    pub index_on_battery: bool,
 }
 
 /// How an assignment is named. It stays on this PC, like everything here.
@@ -69,6 +72,7 @@ impl Default for Settings {
             welcomed: false,
             microsoft: None,
             assignment: Assignment::default(),
+            index_on_battery: false,
         }
     }
 }
@@ -111,6 +115,7 @@ mod tests {
                 id: "2211043".into(),
                 ..Assignment::default()
             },
+            index_on_battery: true,
         };
         save(&data, &Settings::default()).unwrap();
         save(&data, &mine).unwrap();

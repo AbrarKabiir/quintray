@@ -1,6 +1,6 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { keepBrowserOut } from './browser';
-import type { Core, Drag, JobNews, Start } from './core';
+import type { Core, Drag, IndexNews, JobNews, Start } from './core';
 
 /**
  * Commands run side by side in Rust, so one that was sent later can be done first. In here each one
@@ -16,6 +16,7 @@ function inTurn() {
 }
 const forJobs = inTurn();
 const forSettings = inTurn();
+const forFolders = inTurn();
 
 /** The page counts its jobs from 1. If it is loaded again, no number may be used a second time. */
 const BASE = Math.floor(performance.timeOrigin) * 1000;
@@ -35,6 +36,11 @@ function listeners<T>() {
 const jobs = listeners<JobNews[]>();
 const drags = listeners<Drag>();
 const closing = listeners<null>();
+const index = listeners<IndexNews>();
+let lastOfIndex: IndexNews = { is: 'rest' };
+index.add((news) => {
+  lastOfIndex = news;
+});
 
 const numbered = <T extends { job: number }>(wish: T): T => ({ ...wish, job: BASE + wish.job });
 
@@ -48,6 +54,7 @@ export const core: Core = {
       ),
       drags: new Channel<Drag>(drags.tell),
       closing: new Channel<null>(closing.tell),
+      index: new Channel<IndexNews>(index.tell),
     });
   },
   look: (paths) => invoke('look', { paths }),
@@ -70,6 +77,18 @@ export const core: Core = {
   folders: (paths) => invoke('folders', { paths }),
   packList: (root, putBack) => invoke('pack_list', { root, putBack }),
   packName: (pattern, words) => invoke('pack_name', { pattern, words }),
+  searched: () => forFolders(() => invoke('searched')),
+  addFolders: (paths) => forFolders(() => invoke('add_folders', { paths })),
+  removeFolder: (id) => forFolders(() => invoke('remove_folder', { id })),
+  readPhotos: (id, yes) => forFolders(() => invoke('read_photos', { id, yes })),
+  dayFirst: (yes) => forFolders(() => invoke('day_first', { yes })),
+  photosAreIn: (languages) => forFolders(() => invoke('photos_are_in', { languages })),
+  forgetEverything: () => forFolders(() => invoke('forget_everything')),
+  notSearched: (id) => invoke('not_searched', { id }),
+  search: (asked, most) => invoke('search', { asked, most }),
+  openFound: (path) => invoke('open_found', { path }),
+  pauseIndex: (yes) => void forFolders(() => invoke('pause_index', { yes })),
+  lookAgain: () => void invoke('look_again'),
   chooseFolder: (what) => invoke('choose_folder', { what }),
   save: (settings) => forSettings(() => invoke('save', { settings })),
   engines: () => invoke('engines'),
@@ -77,6 +96,10 @@ export const core: Core = {
   history: () => invoke('history'),
   forgetHistory: () => invoke('forget_history'),
   onJobs: jobs.add,
+  onIndex: (listener) => {
+    listener(lastOfIndex);
+    return index.add(listener);
+  },
   onDrag: drags.add,
   onClosing: closing.add,
   close: () => void invoke('close'),

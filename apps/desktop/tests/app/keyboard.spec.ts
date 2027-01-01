@@ -89,7 +89,7 @@ for (const [season, other] of [
         await keyboard.press('ArrowRight');
         await keyboard.press('ArrowRight');
         await keyboard.press('Enter');
-        await expect(title(app)).toHaveText('The library is still dark');
+        await expect(title(app)).toHaveText('Search everything you saved');
         await keepsFocus(app, 'after another room');
         await tabTo(app, other);
         await keyboard.press('Space');

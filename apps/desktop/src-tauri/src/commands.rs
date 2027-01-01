@@ -10,8 +10,6 @@ use std::thread;
 use std::time::Duration;
 
 use arboard::Clipboard;
-use base64::Engine as _;
-use base64::prelude::BASE64_STANDARD;
 use quintray_core::arrivals;
 use quintray_core::formats::{Format, Kind};
 use quintray_core::languages;
@@ -21,15 +19,16 @@ use quintray_core::pdf::{self, Depth};
 use quintray_core::pdf_pictures;
 use quintray_core::process::Cancel;
 use tauri::ipc::Channel;
-use tauri::{State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
 
 use crate::desk::Desk;
 use crate::settings::{self, Settings};
 use crate::wire::{
     Drag, Engines, FolderFor, FoundFile, Glance, JobNews, Language, Limit, Named, OfficeFound,
-    PackSeen, PackWords, PaperWish, PastJob, Room, Start, Wish, text,
+    PackSeen, PackWords, PaperWish, PastJob, Room, Start, Wish, as_src, text,
 };
+use crate::wire_find::IndexNews;
 
 /// How many jobs the page shows from the history.
 const PAST: u32 = 500;
@@ -41,18 +40,20 @@ const PATIENCE: Duration = Duration::from_secs(3);
 /// The page has loaded and wants to hear of everything from now on.
 #[tauri::command]
 pub fn start(
+    app: AppHandle,
     desk: State<Desk>,
     jobs: Channel<Vec<JobNews>>,
     drags: Channel<Drag>,
     closing: Channel<()>,
+    index: Channel<IndexNews>,
 ) -> Start {
     // A page that was loaded again knows nothing about the jobs of the one before.
     desk.queue.cancel_all();
-    let crashed = desk.page.listens(jobs, drags, closing);
-    Start {
-        crashed,
-        settings: settings::load(&desk.data),
-    }
+    let crashed = desk.page.listens(jobs, drags, closing, index);
+    let settings = settings::load(&desk.data);
+    let on_battery = settings.index_on_battery;
+    thread::spawn(move || app.state::<Desk>().open_library(on_battery));
+    Start { crashed, settings }
 }
 
 /// The person has said that the jobs may be stopped, or there are none. `lib.rs` tidies up.
@@ -90,12 +91,18 @@ pub fn choose_files(desk: State<Desk>, window: WebviewWindow, room: Room) -> Vec
             Room::Convert => true,
             Room::Documents => format.kind() == Kind::Picture,
             Room::Share => format.kind() != Kind::Sound,
+            Room::Find => format.kind() == Kind::Picture,
         })
         .flat_map(Format::extensions);
     let (title, name, papers): (_, _, &[&str]) = match room {
         Room::Convert => ("Choose files to convert", "Photos, videos and sound", &[]),
         Room::Documents => ("Choose documents", "Documents and photos of pages", &PAPERS),
         Room::Share => ("Choose files to send", "Photos, videos and PDFs", &["pdf"]),
+        Room::Find => (
+            "Choose what Quintray should search",
+            "Chats, documents and photos",
+            &["txt", "zip", "vtt", "docx", "pptx", "pdf", "md"],
+        ),
     };
     let known: Vec<_> = papers.iter().copied().chain(known).collect();
     let chosen = dialog(&window, title)
@@ -113,6 +120,7 @@ pub fn choose_folder(desk: State<Desk>, window: WebviewWindow, what: FolderFor) 
     let title = match what {
         FolderFor::Save => "Choose where new files go",
         FolderFor::Pack => "Choose the folder with your assignment",
+        FolderFor::Search => "Choose a folder that Quintray should search",
     };
     let chosen = dialog(&window, title).blocking_pick_folder();
     Some(text(&path_of(chosen?)?))
@@ -162,8 +170,7 @@ pub fn draw_pages(
 ) -> Vec<String> {
     let (count, dpi) = (count.min(MOST_SMALL), dpi.clamp(10, 150));
     let drawn = pdf_pictures::small(&desk.engines, &path, first, count, dpi).unwrap_or_default();
-    let picture = |jpg: &Vec<u8>| format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(jpg));
-    drawn.iter().map(picture).collect()
+    drawn.iter().map(|jpg| as_src(jpg)).collect()
 }
 
 #[tauri::command(async)]
@@ -262,6 +269,8 @@ pub fn show(path: PathBuf) {
 
 #[tauri::command(async)]
 pub fn save(desk: State<Desk>, settings: Settings) -> Result<(), String> {
+    desk.shelves
+        .keeper(|keeper| keeper.also_on_battery(settings.index_on_battery));
     settings::save(&desk.data, &settings).map_err(|error| error.to_string())
 }
 

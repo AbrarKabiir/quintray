@@ -217,6 +217,70 @@ export function dialPicture() {
   };
 }
 
+/** How much of the open book is seen through the glass, across and up. */
+const THROUGH = [0.27, 0.43] as const;
+
+/** The open pages with their lines. A word that was found is marked on them. */
+export function bookPicture() {
+  let word = '';
+  let at: readonly [number, number] = [0.5, 0.5];
+  const texture = drawn(640, 400, (g, w, h) => {
+    fill(g, PAPER, 0, 0, w, h);
+    const fold = g.createLinearGradient(270, 0, 370, 0);
+    fold.addColorStop(0, 'rgb(120 90 50 / 0)');
+    fold.addColorStop(0.5, 'rgb(120 90 50 / 0.45)');
+    fold.addColorStop(1, 'rgb(120 90 50 / 0)');
+    g.fillStyle = fold;
+    g.fillRect(270, 0, 100, h);
+    for (const x of [36, 356]) {
+      bar(g, x, 34, 150, 16, '#3a3f52');
+      for (const [i, long] of [248, 236, 250, 214, 244, 250, 190, 246, 130].entries()) {
+        bar(g, x, 78 + i * 34, x === 36 ? long : 284 - long / 5, 9, '#b3a999');
+      }
+    }
+    if (!word) return;
+    const [x, y] = [at[0] * w, (1 - at[1]) * h];
+    g.font = '700 34px "Instrument Sans Variable", "Nirmala UI", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const text = short(g, word, 222);
+    const wide = g.measureText(text).width + 28;
+    fill(g, PAPER, x - 134, y - 30, 268, 60);
+    g.fillStyle = '#ffd048';
+    g.beginPath();
+    g.roundRect(x - wide / 2, y - 26, wide, 52, 8);
+    g.fill();
+    g.fillStyle = INK;
+    g.fillText(text, x, y + 2);
+  });
+  // The same picture once more, for the glass: it shows a part of it, and larger.
+  const big = new CanvasTexture(texture.image);
+  big.colorSpace = SRGBColorSpace;
+  big.repeat.set(...THROUGH);
+  const again = redraw.get(texture);
+  redraw.set(texture, () => {
+    again?.();
+    big.needsUpdate = true;
+  });
+  return {
+    texture,
+    big,
+    show: (nowWord: string, nowAt: readonly [number, number]) => {
+      if (word === nowWord && at[0] === nowAt[0] && at[1] === nowAt[1]) return;
+      [word, at] = [nowWord, nowAt];
+      redraw.get(texture)?.();
+    },
+    /** What lies below the glass now. */
+    look: (x: number, y: number) => {
+      big.offset.set(x - THROUGH[0] / 2, y - THROUGH[1] / 2);
+    },
+    dispose: () => {
+      forget(texture);
+      big.dispose();
+    },
+  };
+}
+
 export function tickPicture() {
   const texture = drawn(128, 128, (g, w, h) => {
     fill(g, '#17633d', 0, 0, w, h);

@@ -80,15 +80,6 @@ export const TOOL_NAMES = {
 
 /** What the dark rooms promise. It follows SPEC section 4. */
 export const COMING = {
-  find: {
-    room: 'library',
-    version: '0.4',
-    plans: [
-      'search lectures, code, chats and photos at once',
-      'show the page or the line where it says so',
-      'open the file at a click',
-    ],
-  },
   study: {
     room: 'attic',
     version: '0.5',

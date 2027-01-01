@@ -23,10 +23,13 @@ use crate::wire::{Drag, text};
 mod browser;
 mod commands;
 mod desk;
+mod find_commands;
 mod message;
 mod news;
 mod settings;
+mod shelves;
 pub mod wire;
+pub mod wire_find;
 
 /// The colour of the winter sky's darkest part, shown before the page has painted anything.
 const NIGHT: Color = Color(0x0b, 0x14, 0x28, 0xff);
@@ -107,6 +110,18 @@ pub fn run() -> tauri::Result<()> {
             commands::show_licences,
             commands::history,
             commands::forget_history,
+            find_commands::searched,
+            find_commands::add_folders,
+            find_commands::remove_folder,
+            find_commands::read_photos,
+            find_commands::day_first,
+            find_commands::photos_are_in,
+            find_commands::forget_everything,
+            find_commands::not_searched,
+            find_commands::search,
+            find_commands::open_found,
+            find_commands::pause_index,
+            find_commands::look_again,
         ])
         .build(context)?
         .run(|app, event| {

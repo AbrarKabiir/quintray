@@ -1,10 +1,11 @@
 import { type BufferGeometry, CircleGeometry, PlaneGeometry } from 'three';
 import { DESK_SPACES } from './desk';
+import { BOOKS } from './hunt';
 import { Kit, type Triple } from './kit';
 import { ground, summer, winter } from './outside';
 import { CARD, card, convertRoom, GEARS, gear } from './rooms/convert';
 import { clip, deskSheet, deskSheetFace, documentsRoom, lid, light } from './rooms/documents';
-import { findRoom } from './rooms/find';
+import { findRoom, lens, lensGlass, openPage, shelfBook } from './rooms/find';
 import { hand, parcel, plane, dialFace as scaleFace, shareRoom, tick } from './rooms/share';
 import { studyRoom } from './rooms/study';
 import type { Tool } from './seasons';
@@ -64,5 +65,9 @@ export function partsOfTheHouse(): Part[] {
     part('dial of the scale', plain(scaleFace()), false),
     part('needle', hand(), false),
     part('paper plane', plane()),
+    part('open page', plain(openPage()), false),
+    part('magnifying glass', lens()),
+    part('what the glass shows', plain(lensGlass()), false),
+    part('found book', shelfBook(0), true, BOOKS),
   ];
 }

@@ -2,26 +2,41 @@
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::ipc::Channel;
 
 use crate::wire::{Drag, JobNews};
+use crate::wire_find::IndexNews;
 
 /// Six jobs can tell of progress many times a second. The page draws at most this often.
 const GATHER: Duration = Duration::from_millis(40);
 
 /// The page that listens. There is none until it has loaded.
 #[derive(Clone, Default)]
-pub struct Page(Arc<Mutex<Option<Lines>>>);
+pub struct Page {
+    lines: Arc<Mutex<Option<Lines>>>,
+    index: Arc<Mutex<Index>>,
+}
 
 struct Lines {
     jobs: Channel<Vec<JobNews>>,
     drags: Channel<Drag>,
     closing: Channel<()>,
+    index: Channel<IndexNews>,
 }
+
+/// What the index does. Many small files are read in a second, and nobody can read their names then.
+#[derive(Default)]
+struct Index {
+    last: Option<IndexNews>,
+    told: Option<Instant>,
+}
+
+/// The names of files change at most this often.
+const READABLE: Duration = Duration::from_millis(100);
 
 impl Page {
     /// A page that was loaded again takes the place of the old one. Says whether there was one.
@@ -30,25 +45,44 @@ impl Page {
         jobs: Channel<Vec<JobNews>>,
         drags: Channel<Drag>,
         closing: Channel<()>,
+        index: Channel<IndexNews>,
     ) -> bool {
         let lines = Lines {
             jobs,
             drags,
             closing,
+            index,
         };
-        let mut place = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        // It may have begun to read before the page could hear of it.
+        if let Some(last) = &lock(&self.index).last {
+            let _ = lines.index.send(last.clone());
+        }
+        let mut place = lock(&self.lines);
         place.replace(lines).is_some()
     }
 
     /// Says whether there is a page that can hear it.
     fn tell(&self, tell: impl Fn(&Lines) -> tauri::Result<()>) -> bool {
-        let lines = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let lines = lock(&self.lines);
         lines.as_ref().is_some_and(|lines| tell(lines).is_ok())
     }
 
     pub fn tell_drag(&self, drag: &Drag) {
         // Without a page there is nothing to show it on.
         let _ = self.tell(|lines| lines.drags.send(drag.clone()));
+    }
+
+    /// Every state is told, and of the files while it works only some.
+    pub fn tell_index(&self, news: IndexNews) {
+        let mut index = lock(&self.index);
+        let is_work = matches!(news, IndexNews::Working { .. });
+        let is_soon = index.told.is_some_and(|told| told.elapsed() < READABLE);
+        index.last = Some(news.clone());
+        if is_work && is_soon {
+            return;
+        }
+        index.told = Some(Instant::now());
+        let _ = self.tell(|lines| lines.index.send(news.clone()));
     }
 
     /// The person wants to close the window while files are converted.
@@ -67,6 +101,10 @@ impl Page {
         });
         sender
     }
+}
+
+fn lock<T>(place: &Mutex<T>) -> MutexGuard<'_, T> {
+    place.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Waits for news, and then a little longer for more. `None` when no more can come.

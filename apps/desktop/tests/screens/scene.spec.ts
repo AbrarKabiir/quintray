@@ -68,34 +68,38 @@ test('the scanner opens for a scan, and closes again', async ({ page }) => {
   await deskOf(page).toMatchObject({ open: false });
 });
 
-test('what moves stays within the budget, and comes to rest', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await drop(page, THREE);
-  await page.evaluate(() => {
+/** Writes down the most that one frame has drawn, from now on. */
+const mostOf = (page: Page) =>
+  page.evaluateHandle(() => {
     const { house } = Reflect.get(window, 'quintray') as typeof import('../../src/stats').stats;
     const most = { calls: 0, triangles: 0 };
-    Object.assign(window, { most });
     const watch = () => {
       most.calls = Math.max(most.calls, house.calls);
       most.triangles = Math.max(most.triangles, house.triangles);
       requestAnimationFrame(watch);
     };
     watch();
+    return most;
   });
-  await work(page);
-  await page.getByRole('button', { name: 'Do something else' }).click();
-  await want(page, 'Read a scan');
-  await deskOf(page).toMatchObject({ open: true });
-  const most = (await page.evaluate(() => Reflect.get(window, 'most'))) as {
-    calls: number;
-    triangles: number;
-  };
+const isWithinBudget = async (page: Page, seen: Awaited<ReturnType<typeof mostOf>>) => {
+  const most = await seen.jsonValue();
   expect(most.calls).toBeGreaterThan(20);
   expect(most.calls).toBeLessThanOrEqual(100);
   expect(most.triangles).toBeLessThanOrEqual(100_000);
   const { frames } = await house(page);
   await page.waitForTimeout(600);
   expect((await house(page)).frames).toBe(frames);
+};
+
+test('what moves stays within the budget, and comes to rest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await drop(page, THREE);
+  const most = await mostOf(page);
+  await work(page);
+  await page.getByRole('button', { name: 'Do something else' }).click();
+  await want(page, 'Read a scan');
+  await deskOf(page).toMatchObject({ open: true });
+  await isWithinBudget(page, most);
 });
 
 // ---- the post room ----
@@ -165,26 +169,59 @@ test('an assignment stands on the same scale', async ({ page }) => {
 test('the parcel stays within the budget, and comes to rest', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await send(page, 'beach.jpg');
-  await page.evaluate(() => {
-    const { house } = Reflect.get(window, 'quintray') as typeof import('../../src/stats').stats;
-    const most = { calls: 0, triangles: 0 };
-    Object.assign(window, { most });
-    const watch = () => {
-      most.calls = Math.max(most.calls, house.calls);
-      most.triangles = Math.max(most.triangles, house.triangles);
-      requestAnimationFrame(watch);
-    };
-    watch();
-  });
+  const most = await mostOf(page);
   await page.getByRole('radio', { name: 'WhatsApp' }).click();
   await page.locator('.panel .main').click();
   await say(page, 'beach.jpg', small);
   await scaleOf(page).toMatchObject({ number: '9.6 MB', stamped: true });
-  const most = (await page.evaluate(() => Reflect.get(window, 'most'))) as Record<string, number>;
-  expect(most.calls).toBeGreaterThan(20);
-  expect(most.calls).toBeLessThanOrEqual(100);
-  expect(most.triangles).toBeLessThanOrEqual(100_000);
-  const { frames } = await house(page);
-  await page.waitForTimeout(600);
-  expect((await house(page)).frames).toBe(frames);
+  await isWithinBudget(page, most);
+});
+
+// ---- the library ----
+
+const libraryOf = (page: Page) =>
+  expect.poll(
+    async () => {
+      const { rests, library } = await house(page);
+      return rests ? library : null;
+    },
+    { timeout: 20_000 },
+  );
+const ask = async (page: Page, words: string) => {
+  await page.getByLabel('Search your files').fill(words);
+};
+const enter = async (page: Page) => {
+  await page.goto('/?by-hand');
+  await page.getByRole('navigation').getByRole('button', { name: 'Find' }).click();
+  await libraryOf(page).toEqual({ word: '', lens: [0.5, 0.5], books: 0 });
+};
+
+test('a word that was found stands in the book, below the glass', async ({ page }) => {
+  await enter(page);
+  await ask(page, 'deadlock');
+  await libraryOf(page).toMatchObject({ word: 'deadlock', books: 3 });
+  const { lens } = (await house(page)).library;
+  expect(lens).not.toEqual([0.5, 0.5]);
+  await look(page, 'scene-found');
+  // One file is one book. A word that nobody wrote does not stand in it.
+  await ask(page, 'subnets');
+  await libraryOf(page).toMatchObject({ word: 'subnets', books: 1 });
+  await ask(page, 'dedlock');
+  await libraryOf(page).toEqual({ word: '', lens: [0.5, 0.5], books: 0 });
+});
+
+test('Bangla stands in the book too', async ({ page }) => {
+  await enter(page);
+  await ask(page, 'ডেডলক');
+  await libraryOf(page).toMatchObject({ word: 'ডেডলক', books: 1 });
+  await look(page, 'scene-found-bangla');
+});
+
+test('the library stays within the budget, and comes to rest', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await enter(page);
+  const most = await mostOf(page);
+  await ask(page, 'deadlock');
+  await libraryOf(page).toMatchObject({ books: 3 });
+  await isWithinBudget(page, most);
 });

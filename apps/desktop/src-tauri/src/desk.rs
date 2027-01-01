@@ -22,6 +22,7 @@ use quintray_core::session::Session;
 use quintray_core::shrink::{Photos, Shrink};
 
 use crate::news::Page;
+use crate::shelves::{Needs, Shelves};
 use crate::wire::{JobNews, PaperWish, Wish, Work};
 
 /// Closing the window again after this long means "yes, stop them". A double click does not.
@@ -43,6 +44,8 @@ pub struct Desk {
     pub page: Page,
     /// Held while a dialog of Windows is open. A double click must not open two.
     pub dialog: Mutex<()>,
+    /// The library. The queue tells it of every job.
+    pub shelves: Arc<Shelves>,
     /// When the person was asked whether the jobs may be stopped, until there is an answer.
     asked: Mutex<Option<Instant>>,
 }
@@ -53,11 +56,14 @@ impl Desk {
         let session = Session::start_somehow(&data);
         let engines = Engines::find().with_scratch(session.scratch());
         let news = page.gather_jobs();
+        let shelves = Arc::new(Shelves::default());
+        let ear = Arc::clone(&shelves);
         let queue = Queue::new(
             engines.clone(),
             Limits::for_this_pc(),
             session.history(),
             move |job| {
+                ear.job(job.id, job.state.is_final());
                 let state = (&job.state).into();
                 // Nobody listens any more when the program ends.
                 let _ = news.send(JobNews { job: job.id, state });
@@ -71,6 +77,7 @@ impl Desk {
             pictures,
             page,
             dialog: Mutex::default(),
+            shelves,
             asked: Mutex::default(),
         })
     }
@@ -86,12 +93,24 @@ impl Desk {
         at.elapsed() > INSISTS || !self.page.tell_closing()
     }
 
+    /// Opens the index and looks for what is new. It takes a moment, so nobody should wait for it.
+    pub fn open_library(&self, on_battery: bool) {
+        self.shelves.open(&Needs {
+            data: &self.data,
+            engines: &self.engines,
+            languages: self.languages(),
+            page: &self.page,
+            on_battery,
+        });
+    }
+
     pub fn stays_open(&self) {
         *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     /// The engines have to be gone before their folder is removed.
     pub fn end(&self) {
+        self.shelves.end();
         self.queue.stop();
         self.session.end();
     }

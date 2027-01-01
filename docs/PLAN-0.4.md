@@ -92,11 +92,11 @@ As before, on the branch `release-0.4`.
 
 ### Part D: every screen, with a stand-in for the core
 
-- [ ] **11. Pick folders.** First time, add a chat, what is skipped and why, forget. `npm test -- folders`
-- [ ] **12. Indexing with a count.** Pause, go on, on battery. `npm test -- indexing`
-- [ ] **13. Results.** Words marked, more results, nothing found with a suggestion, the file is gone. Also from the Ctrl K box. `npm test -- find`
+- [x] **11. Pick folders.** First time, add a chat, what is skipped and why, forget. `npm test -- folders`
+- [x] **12. Indexing with a count.** Pause, go on, on battery. `npm test -- indexing`
+- [x] **13. Results.** Words marked, more results, nothing found with a suggestion, the file is gone. Also from the Ctrl K box. `npm test -- find`
 - [ ] **14. The page found**, with the words marked. `npm test -- found-page`
-- [ ] **15. The library at work.** Word in the book, the glass moves, up to three books slide out. `npm test -- scene`
+- [x] **15. The library at work.** Word in the book, the glass moves, up to three books slide out. `npm test -- scene`
 
 ### Part E: join and check
 

@@ -1,4 +1,4 @@
-import { type BufferGeometry, CapsuleGeometry, Euler, TorusGeometry, Vector3 } from 'three';
+import { type BufferGeometry, CapsuleGeometry, CircleGeometry, TorusGeometry } from 'three';
 import { ball, box, Kit, sheet, softBox, type Triple, tube } from '../kit';
 import { BACK, PAPER, QUARTER, ROOM, WOOD } from '../measures';
 import { roomBox } from '../shell';
@@ -15,7 +15,7 @@ const SPINES = [
   '#ef86a2',
 ];
 
-/** The library: an open book under a magnifying glass. Nothing is marked on the page yet. */
+/** The library. The pages, the glass and the books that were found move, so they are on their own. */
 export function findRoom(): BufferGeometry {
   const k = new Kit(43);
   roomBox(k, '#5a86d2');
@@ -29,7 +29,7 @@ export function findRoom(): BufferGeometry {
   k.add(tube(0.19, 0.21, 0.03, 28), WOOD, [0.06, 0.02, 0.34]);
   k.add(softBox(0.86, 0.04, 0.56, 0.015), '#6b4630', [0.06, 0.355, 0.33], [0.62, 0, 0]);
   k.add(box(0.86, 0.05, 0.03), '#6b4630', [0.06, 0.215, 0.575], [0.62, 0, 0]);
-  book(k);
+  k.add(softBox(0.84, 0.55, 0.025, 0.01), '#a33d32', BOOK_AT, [BOOK_TILT, 0, 0], { lit: 0.5 });
   return k.build(lampOf(0, 0.86, 0.5));
 }
 
@@ -88,43 +88,46 @@ function cardDrawers(k: Kit) {
   }
 }
 
-function book(k: Kit) {
-  const tilt = 0.62 - QUARTER;
-  // Points on the open page: `a` to the right, `up` the page, `out` towards the reader.
-  const on = (a: number, up: number, out: number): Triple => {
-    const p = new Vector3(a, up, out).applyEuler(new Euler(tilt, 0, 0));
-    return [p.x + 0.06, p.y + 0.385, p.z + 0.35];
-  };
-  const flat = [tilt, 0, 0] as const;
-  k.add(softBox(0.84, 0.55, 0.025, 0.01), '#a33d32', on(0, 0, 0), flat);
+/** Where the open book lies on its stand, and how it leans. */
+export const BOOK_AT = [0.06, 0.385, 0.35] as const;
+export const BOOK_TILT = 0.62 - QUARTER;
+
+/** The open pages. What stands on them is a picture. */
+export function openPage(): BufferGeometry {
   const page = sheet(0.8, 0.5, 20, 1);
   const p = page.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setZ(i, pageHeight(p.getX(i)));
   page.computeVertexNormals();
-  k.add(page, PAPER, on(0, 0, 0), flat);
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      const long = 0.24 + ((i * 7) % 4) * 0.018;
-      const x = side * 0.215;
-      const line = box(long, 0.009, 0.002);
-      k.add(line, '#b3a999', on(x, 0.19 - i * 0.043, pageHeight(x) + 0.004), flat);
-    }
-  }
-  const lens = [tilt + 0.1, 0.08, 0] as const;
-  const at = [0.13, 0.03, 0.17] as const;
-  const glass = '#e0a83e';
-  k.add(new TorusGeometry(0.17, 0.026, 12, 44), glass, on(...at), lens);
-  k.add(tube(0.158, 0.158, 0.004, 40), '#fdf6e6', on(...at), [lens[0] + QUARTER, 0.08, 0]);
-  for (let i = 0; i < 3; i++) {
-    const line = box(0.22 - (i === 1 ? 0 : 0.03), 0.024, 0.002);
-    k.add(line, '#8f887e', on(at[0], at[1] + 0.07 - i * 0.07, at[2] + 0.004), lens);
-  }
+  return page;
+}
+
+/** The magnifying glass without its glass. */
+export function lens(): BufferGeometry {
+  const k = new Kit(47);
+  const still = [0, 0, 0] as const;
+  k.add(new TorusGeometry(0.17, 0.026, 12, 44), '#e0a83e', still, still, { lit: 0.75 });
   const handle = new CapsuleGeometry(0.034, 0.2, 6, 12);
-  k.add(handle, '#7d3b2a', on(at[0] + 0.22, at[1] - 0.22, at[2] - 0.03), [
-    lens[0],
-    0.08,
-    Math.PI / 4,
-  ]);
+  k.add(handle, '#7d3b2a', [0.22, -0.22, 0], [0, 0, Math.PI / 4], { lit: 0.6 });
+  return k.build();
+}
+export const lensGlass = () => new CircleGeometry(0.158, 40);
+
+/** Where a found book comes out: on the third shelf of both bookcases. */
+export const SHELF_SPACES = [
+  [-0.6, 0.738],
+  [-0.16, 0.738],
+  [0.12, 0.738],
+] as const;
+const FOUND = ['#ffcf4a', '#ffd96b', '#ffc23a'];
+
+/** A book that was found. It glows a little, with a ribbon at its foot. */
+export function shelfBook(i: number): BufferGeometry {
+  const k = new Kit(48 + i);
+  const still = [0, 0, 0] as const;
+  k.add(box(0.07, 0.2, 0.15), FOUND[i] ?? '#ffcf4a', [0, 0.1, 0], still, { lit: 1.25 });
+  k.add(box(0.045, 0.05, 0.004), PAPER, [0, 0.14, 0.077], still, { lit: 1.2 });
+  k.add(box(0.02, 0.07, 0.004), '#d1382c', [0, 0.02, 0.079], still, { lit: 1 });
+  return k.build();
 }
 
 /** Paper of an open book rises from the fold and falls to the edge. */

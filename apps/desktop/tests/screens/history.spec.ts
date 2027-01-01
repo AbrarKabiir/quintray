@@ -94,8 +94,8 @@ test('Esc, the main button and the menu lead back', async ({ page }) => {
     .getByRole('navigation', { name: 'Tools' })
     .getByRole('button', { name: 'Find' })
     .click();
-  await expect(title).toHaveText('The library is still dark');
+  await expect(title).toHaveText('Search everything you saved');
   await history.click();
   await page.getByRole('button', { name: 'Back to Find' }).click();
-  await expect(title).toHaveText('The library is still dark');
+  await expect(title).toHaveText('Search everything you saved');
 });

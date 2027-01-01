@@ -813,3 +813,34 @@ Inside the core an error is an `enum`, so that code can decide by its kind. At t
 - `fn said(error: impl ToString) -> String` takes everything that can be shown. For each type that is used, the compiler makes a copy of the function. That is called monomorphization: nothing has to be looked up while the program runs.
 - The exit code is part of the promise, because scripts read it and not the words: 0 for found, 1 for nothing found, like `grep`. What is found goes to `stdout`, and what is said about it to `stderr`, so `quintray find x > list.txt` holds only results.
 - A test that sometimes failed was right. Windows names a hidden folder itself when a file in it changes, and that woke the index for nothing. It was easy to call it "slow PC". A printed list of what Windows really says took five minutes and showed the mistake.
+
+## 11. A value that is made once, later
+
+The window must open quickly, and opening the index takes a moment. So the index is made in a thread of its own, and everybody who needs it waits for it. That is `OnceLock<Result<Made, String>>`: a place that is empty at first, filled exactly once, and read by any number of threads after that.
+
+- Likely question: "Why not `Mutex<Option<Made>>`?" Every reader would have to lock it, also long after it was filled, and only one could look at a time. A `OnceLock` gives out `&Made` without any lock once it is full.
+- `made.wait()` blocks until somebody fills it, and `made.get()` returns at once with `None` when it is empty. A question from the page waits. A job that begins does not, because nothing may hold up a conversion.
+- The inner `Result` is filled also when the index could not be opened. Otherwise everybody would wait for ever.
+
+## 12. News that nobody could read
+
+The index reads hundreds of small files in a second. If the page heard of each one, it would do nothing but draw names. So `tell_index` lets a name through at most every 100 ms, and every change of state at once.
+
+- `matches!(news, IndexNews::Working { .. })` asks for the kind and ignores what is inside.
+- The last news is kept. A page that starts listening later gets it first, so it never shows a state from before.
+- Likely question: "Where would you slow it down, in Rust or in the page?" As early as possible. What is never sent costs nothing on the way.
+
+## 13. One question at a time
+
+Somebody types eight letters in a second, and each one is a new question. The page asks one at a time and remembers only the newest wish. What was typed in between is never asked.
+
+- That is safer than numbering the answers. An old answer cannot arrive after a new one, because there is never more than one on its way.
+- On the Rust side, `impl From<Results> for Answer` turns what the core found into what the page may know. The core does not know the page. If a name in the page changes, only this file does.
+- `std::iter::once(first).chain(others)` makes one list out of a single value and a list, without a `Vec` in between.
+
+## 15. The same word at the same place
+
+In the house, the word that was found stands in the open book, and the glass moves there. Where it stands comes from the letters of the word, so typing it again moves nothing. That is a hash function by hand: `sum * 31 + letter`, and the rest of a division chooses one of six places.
+
+- Likely question: "What makes a good hash?" The same input gives always the same output, and small differences in the input give very different ones. For security that is not enough: there, nobody may be able to find two inputs with the same output. Quintray uses SHA-256 where that matters.
+- The picture of the page is drawn once and shown twice: on the book, and larger through the glass. Only which part of it is shown changes from frame to frame, and that costs nothing.

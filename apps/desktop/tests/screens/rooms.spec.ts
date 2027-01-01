@@ -3,7 +3,7 @@ import { expect, test } from './look';
 
 // Their pictures, in both seasons, are part of shell.spec.ts.
 
-const NAMES = { find: 'Find', study: 'Study' } as const;
+const NAMES = { study: 'Study' } as const;
 
 for (const [tool, name] of Object.entries(NAMES)) {
   const { room, version, plans } = COMING[tool as keyof typeof COMING];
@@ -20,7 +20,7 @@ for (const [tool, name] of Object.entries(NAMES)) {
 
 test('the way back works by keyboard, and the focus stays in the panel', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('navigation').getByRole('button', { name: 'Find' }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Study' }).click();
   await page.getByRole('button', { name: 'Go to Convert' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Convert');

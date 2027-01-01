@@ -36,6 +36,12 @@ const SHOWN: Record<string, Record<string, string>> = {
     'ready to send': 'share-ready',
     'cannot get that small': 'share-cannot',
   },
+  Find: {
+    'Pick folders': 'find-first',
+    'indexing with a count': 'find-reading',
+    results: 'find-results',
+    'nothing found with a suggestion': 'find-nothing',
+  },
   'Do something (Ctrl K)': {
     Suggestions: 'palette-suggestions',
     filtered: 'palette-filtered',
@@ -56,7 +62,7 @@ const SHOWN: Record<string, Record<string, string>> = {
 };
 
 /** These come later. */
-const LATER = ['Find', 'Study'];
+const LATER = ['Study'];
 
 const table = design
   .split('## Every screen')[1]

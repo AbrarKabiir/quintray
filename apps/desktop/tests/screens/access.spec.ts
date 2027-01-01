@@ -428,7 +428,7 @@ test.describe('without 3D', () => {
     await expect(house).toBeHidden();
     // Everything goes on without it.
     await go(page, 'Find');
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText('The library is still dark');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText('Search everything you saved');
     await go(page, 'Convert');
 
     await page.evaluate(() => Reflect.get(window, 'restore')());

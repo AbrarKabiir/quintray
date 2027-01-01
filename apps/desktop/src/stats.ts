@@ -17,6 +17,8 @@ export const stats = {
     desk: { papers: [] as string[], bound: false, open: false },
     /** What the scale in the post room showed at that moment. */
     scale: { number: '', size: 0, needle: 0, stamped: false },
+    /** The word on the open book of the library, where the glass was, and how many books were out. */
+    library: { word: '', lens: [0.5, 0.5] as [number, number], books: 0 },
   },
   /** How many rows of the list have been drawn. */
   rows: 0,

@@ -47,7 +47,11 @@ welcomed: boolean,
  * Word, Excel and PowerPoint may be used, although they connect to Microsoft by themselves.
  * `null` until somebody has answered.
  */
-microsoft: boolean | null, assignment: Assignment, };
+microsoft: boolean | null, assignment: Assignment, 
+/**
+ * Files are read in for the search on battery too.
+ */
+indexOnBattery: boolean, };
 
 export type Start = { settings: Settings, 
 /**
@@ -76,12 +80,12 @@ trouble: Trouble | null, };
 /**
  * A room that takes files.
  */
-export type Room = "convert" | "documents" | "share";
+export type Room = "convert" | "documents" | "share" | "find";
 
 /**
  * For what a folder is chosen.
  */
-export type FolderFor = "save" | "pack";
+export type FolderFor = "save" | "pack" | "search";
 
 /**
  * A file, or a whole folder that stays at home.
@@ -311,3 +315,118 @@ ended: number, end: PastEnd, };
  * Files over the window.
  */
 export type Drag = { "is": "over" } | { "is": "gone" } | { "is": "dropped", paths: Array<string>, };
+
+/**
+ * A folder with everything in it, or a single file.
+ */
+export type SearchedFolder = { id: number, path: string, 
+/**
+ * The words on photos and scans are read too.
+ */
+photos: boolean, 
+/**
+ * So many files can be found.
+ */
+files: number, leftOut: number, 
+/**
+ * Photos and scans that nobody has read.
+ */
+unread: number, 
+/**
+ * False when the stick is not in, or the folder was moved.
+ */
+there: boolean, };
+
+/**
+ * Where Quintray looks.
+ */
+export type Searched = { folders: Array<SearchedFolder>, 
+/**
+ * Whether 3/4 in a chat is the third of April. `null` when nobody has said it.
+ */
+dayFirst: boolean | null, 
+/**
+ * So many chats leave that open.
+ */
+dayOrMonth: number, 
+/**
+ * What photos and scans are written in.
+ */
+languages: Array<string>, };
+
+/**
+ * A file whose words cannot be found.
+ */
+export type NotSearched = { path: string, why: string, };
+
+/**
+ * What came of adding folders. Each path that was refused has its reason.
+ */
+export type Added = { searched: Searched, refused: Array<NotSearched>, };
+
+export type Waits = "paused" | "busy" | "battery";
+
+/**
+ * What the index does now.
+ */
+export type IndexNews = { "is": "rest" } | { "is": "working", done: number, total: number, 
+/**
+ * The name of the file.
+ */
+now: string, 
+/**
+ * The words on photos are read. That takes long for each.
+ */
+photos: boolean, } | { "is": "waiting", why: Waits, } | { "is": "failed", reason: string, };
+
+/**
+ * Where in a file it stands.
+ */
+export type Spot = { 
+/**
+ * "page 18". Empty for a file without places.
+ */
+words: string, 
+/**
+ * The page gives it back to see more of this place, and does not look into it.
+ */
+key: string, };
+
+/**
+ * A few words of the file. What was asked for is marked.
+ */
+export type Said = { text: string, marked: boolean, };
+
+/**
+ * One place where the words stand.
+ */
+export type Sighting = { spot: Spot, said: Array<Said>, };
+
+/**
+ * A file in which the words stand.
+ */
+export type Hit = { path: string, name: string, 
+/**
+ * The best place first.
+ */
+places: Array<Sighting>, };
+
+/**
+ * A word that is there, but never together with the others.
+ */
+export type Alone = { word: string, files: number, };
+
+export type Answer = { hits: Array<Hit>, 
+/**
+ * There are more files than were asked for.
+ */
+more: boolean, 
+/**
+ * When nothing was found: the same question with words that are there.
+ */
+instead: string | null, alone: Array<Alone>, };
+
+/**
+ * What came of a click on a file.
+ */
+export type Opened = "file" | "folder" | "gone";

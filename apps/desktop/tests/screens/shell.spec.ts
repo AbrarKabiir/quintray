@@ -53,8 +53,8 @@ test('the panel stands at the bottom right and nothing covers anything', async (
       expect(menu.height, `the menu has one line, ${where}`).toBeLessThan(60);
       expect(header.height, `the header has one line, ${where}`).toBeLessThan(60);
       expect(name.right, where).toBeLessThan(panel.x);
-      // The main button is always in view.
-      await expect(page.locator('.panel .main')).toBeInViewport({ ratio: 1 });
+      // The main button is always in view. In the library it is the field.
+      await expect(page.locator('.panel :is(.main, .ask-for)')).toBeInViewport({ ratio: 1 });
     }
   }
 });

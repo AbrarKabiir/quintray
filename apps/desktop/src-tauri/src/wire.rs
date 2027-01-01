@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 use quintray_core::arrivals::{Arrival, Paper as Found, Trouble as Why};
 use quintray_core::convert::{NextStep as Next, Problem};
 use quintray_core::engines::{Chip, Engine};
@@ -22,6 +24,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::{Config, TS};
 
 use crate::settings::{Assignment, Season, Settings};
+use crate::wire_find::{
+    Added, Alone, Answer, Hit, IndexNews, NotSearched, Opened, Said, Searched, SearchedFolder,
+    Sighting, Spot, Waits,
+};
 
 #[derive(Debug, Serialize, TS)]
 pub struct Start {
@@ -113,6 +119,7 @@ pub enum Room {
     Convert,
     Documents,
     Share,
+    Find,
 }
 
 /// What a file may be at most, in one place. It has a size, a width, or both.
@@ -251,6 +258,7 @@ impl Named {
 pub enum FolderFor {
     Save,
     Pack,
+    Search,
 }
 
 /// What a glance into a PDF tells.
@@ -706,6 +714,11 @@ pub fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// A JPG as the address of a picture, so the page needs no way to the drive.
+pub fn as_src(jpg: &[u8]) -> String {
+    format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(jpg))
+}
+
 /// All of the above in TypeScript.
 pub fn declarations() -> Vec<String> {
     // The page counts in doubles. No size and no number here comes near 2^53.
@@ -749,6 +762,19 @@ pub fn declarations() -> Vec<String> {
         one::<PastEnd>(&config),
         one::<PastJob>(&config),
         one::<Drag>(&config),
+        one::<SearchedFolder>(&config),
+        one::<Searched>(&config),
+        one::<NotSearched>(&config),
+        one::<Added>(&config),
+        one::<Waits>(&config),
+        one::<IndexNews>(&config),
+        one::<Spot>(&config),
+        one::<Said>(&config),
+        one::<Sighting>(&config),
+        one::<Hit>(&config),
+        one::<Alone>(&config),
+        one::<Answer>(&config),
+        one::<Opened>(&config),
     ]
 }
 

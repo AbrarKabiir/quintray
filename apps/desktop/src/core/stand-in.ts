@@ -12,6 +12,7 @@ import type {
   Wish,
 } from './core';
 import { formatOfName } from './formats';
+import { library } from './stand-in-find';
 import { named, packSeen } from './stand-in-pack';
 import { drawnPage, LIMITS, pretended } from './stand-in-papers';
 
@@ -24,6 +25,7 @@ import { drawnPage, LIMITS, pretended } from './stand-in-papers';
  * happens until a test says so through `window.standIn`. `?clipboard=empty` has nothing to paste.
  * `?office=none` or `?office=libre` takes Microsoft Office away, and `?microsoft=yes` or `no` is the
  * answer that was given before. `?id=2211043` and `?pattern={task}` name an assignment.
+ * `?folders=none` or `?folders=one` changes what the library searches.
  */
 const asked = new URLSearchParams(window.location.search);
 const byHand = asked.has('by-hand');
@@ -61,6 +63,7 @@ const PAPERS: Record<string, Paper> = {
 };
 
 const calls: [string, ...unknown[]][] = [];
+const { core: shelves, tell: tellIndex } = library(asked, calls);
 /** The path of the first file of each job. */
 const jobs = new Map<number, string>();
 const stopped = new Set<number>();
@@ -193,6 +196,7 @@ const office = () => {
 };
 
 export const core: Core = {
+  ...shelves,
   start: async () => ({
     crashed: asked.has('crashed'),
     settings: {
@@ -206,6 +210,7 @@ export const core: Core = {
         id: asked.get('id') ?? '',
         ...{ name: '', course: '' },
       },
+      indexOnBattery: false,
       microsoft: { yes: true, no: false }[asked.get('microsoft') ?? ''] ?? null,
     },
   }),
@@ -213,6 +218,7 @@ export const core: Core = {
   chooseFiles: async (room) => {
     calls.push(['chooseFiles']);
     if (room === 'share') return [`${DESK}final-report.pdf`];
+    if (room === 'find') return [`${DESK}WhatsApp Chat with Nadia.zip`];
     return room === 'documents' ? [`${DESK}lab-report.pdf`] : SAMPLES;
   },
   paste: async () => (asked.get('clipboard') === 'empty' ? [] : [`${HOME}Screenshot 41.png`]),
@@ -275,7 +281,7 @@ export const core: Core = {
   show: (path) => calls.push(['show', path]),
   chooseFolder: async (what) => {
     if (asked.has('no-folder')) return null;
-    return what === 'pack' ? `${DESK}Lab3` : 'D:\\New files';
+    return { pack: `${DESK}Lab3`, search: 'D:\\Lectures', save: 'D:\\New files' }[what];
   },
   folders: async (paths) => paths.filter((path) => find(path).trouble === 'folder'),
   packList: async (root, putBack) => packSeen(root, putBack),
@@ -330,6 +336,8 @@ const hand = {
   leave: () => tellDrag({ is: 'gone' }),
   drop: (...names: string[]) =>
     tellDrag({ is: 'dropped', paths: names.map((name) => HOME + name) }),
+  /** What the index says about itself. */
+  index: tellIndex,
   /** The cross of the window, while the core has work. */
   close: () => tellClosing(),
   repair: () => {

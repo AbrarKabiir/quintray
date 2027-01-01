@@ -1,21 +1,27 @@
 import type {
+  Added,
+  Answer,
   Drag,
   Engines,
   FolderFor,
   Format,
   FoundFile,
   Glance,
+  IndexNews,
   JobNews,
   Kind,
   Language,
   Limit,
   Named,
+  NotSearched,
   OfficeFound,
+  Opened,
   PackSeen,
   PackWords,
   PaperWish,
   PastJob,
   Room,
+  Searched,
   Settings,
   Start,
   Wish,
@@ -64,6 +70,22 @@ export interface Core {
   packList(root: string, putBack: string[]): Promise<PackSeen>;
   /** The name of an assignment, or what is still missing in it. */
   packName(pattern: string, words: PackWords): Promise<Named>;
+  /** Where Quintray looks, and how much it knows. The changes below give the same back. */
+  searched(): Promise<Searched>;
+  addFolders(paths: string[]): Promise<Added>;
+  removeFolder(id: number): Promise<Searched>;
+  readPhotos(id: number, yes: boolean): Promise<Searched>;
+  /** Is 3/4 the third of April? */
+  dayFirst(yes: boolean): Promise<Searched>;
+  photosAreIn(languages: string[]): Promise<Searched>;
+  forgetEverything(): Promise<Searched>;
+  /** What is left out in a folder. */
+  notSearched(id: number): Promise<NotSearched[]>;
+  search(asked: string, most: number): Promise<Answer>;
+  /** Opens a file that was found, or its folder when opening it would run it. */
+  openFound(path: string): Promise<Opened>;
+  pauseIndex(yes: boolean): void;
+  lookAgain(): void;
   /** Windows' own dialog. `null` when it was closed without a choice. */
   chooseFolder(what: FolderFor): Promise<string | null>;
   save(settings: Settings): Promise<void>;
@@ -74,6 +96,8 @@ export interface Core {
   history(): Promise<PastJob[]>;
   forgetHistory(): Promise<void>;
   onJobs(listener: (news: JobNews[]) => void): Unlisten;
+  /** What the index does. The last news comes at once. */
+  onIndex(listener: (news: IndexNews) => void): Unlisten;
   onDrag(listener: (drag: Drag) => void): Unlisten;
   /** The person wants to close the window while files are converted. `close` or `stayOpen` answers. */
   onClosing(listener: () => void): Unlisten;

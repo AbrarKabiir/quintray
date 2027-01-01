@@ -8,6 +8,8 @@ import { useBelt, useConvert } from './convert/useConvert';
 import type { Core, Settings, Start } from './core/core';
 import { EnginePanel } from './engines/EnginePanel';
 import { FirstRun } from './engines/FirstRun';
+import { FindRoom } from './find/FindRoom';
+import { useFind } from './find/useFind';
 import { HistoryPanel } from './history/HistoryPanel';
 import type { Does } from './palette/commands';
 import { Palette } from './palette/Palette';
@@ -38,7 +40,7 @@ import { useOneColumn, usePanelWidth, useStill } from './shell/useMedia';
 import { useSound } from './sound/useSound';
 import { TOOL_NAMES } from './words';
 
-const BUILT = ['convert', 'documents', 'share'] as const;
+const BUILT = ['convert', 'documents', 'share', 'find'] as const;
 
 /** A page in the panel that belongs to no room. */
 export type Aside = 'first-run' | 'history' | 'settings' | 'limits' | 'engine' | null;
@@ -102,9 +104,17 @@ export function App({ core, start }: { core: Core; start: Start }) {
     onOpen: useCallback(() => open('share'), [open]),
     onFolder: setFolder,
   });
-  const rooms = { convert, documents: papers, share };
+  const find = useFind({
+    core,
+    battery: settings.indexOnBattery,
+    onBattery: useCallback((indexOnBattery: boolean) => change({ indexOnBattery }), [change]),
+    onOpen: useCallback(() => open('find'), [open]),
+  });
+  const { add } = find.does;
+  const library = { all: (paths: string[]) => void add(paths), take: () => {}, tell: find.tell };
+  const rooms = { convert, documents: papers, share, find: library };
   // A dark room takes nothing. What is dropped there goes where it can be worked on.
-  const room = tool === 'documents' || tool === 'share' ? tool : 'convert';
+  const room = tool === 'study' ? 'convert' : tool;
   const over = useBring(core, look, room, rooms);
   const { packing } = share.pack;
   const sent = packing?.job ? [...share.jobs, packing.job] : share.jobs;
@@ -135,6 +145,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     if (does.is === 'convert') convert.does.want(does.kind, does.to);
     else if (does.is === 'papers') papers.does.want(does.wanted);
     else if (does.is === 'share') share.does.want(does.wanted);
+    else if (does.is === 'find') find.does.want(does.asked);
     else if (does.is === 'aside') toAside(does.aside);
     else open(does.tool);
     // The panel has something new, so the person goes on there.
@@ -194,6 +205,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
     if (tool === 'documents') return <Documents papers={papers} {...shared} />;
     if (tool === 'share')
       return <ShareRoom share={share} {...shared} onRules={() => toAside('limits')} />;
+    if (tool === 'find') return <FindRoom find={find} />;
     return <DarkRoom tool={tool} onBack={() => open('convert')} />;
   };
 
@@ -226,6 +238,7 @@ export function App({ core, start }: { core: Core; start: Start }) {
               files={files}
               desk={desk}
               post={post}
+              search={find.hunted}
               busy={busy}
               still={still}
               panel={panel}

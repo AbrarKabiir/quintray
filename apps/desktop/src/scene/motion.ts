@@ -1,4 +1,5 @@
 import { DESK_SPACES } from './desk';
+import { BOOKS } from './hunt';
 import { BELT_SPACES } from './parts';
 import { TOOLS, type Tool } from './seasons';
 import { type Spring, Springs } from './springs';
@@ -49,6 +50,11 @@ export interface HouseSprings {
   needle: Spring;
   /** 1 once the tick is on the parcel and the paper plane is in the air. */
   sent: Spring;
+  /** Where the magnifying glass is over the open book, in shares of it. */
+  lensX: Spring;
+  lensY: Spring;
+  /** 1 while a book that was found is out of the shelf. */
+  books: Spring[];
   /** The gears and the arrows on the machine. */
   turn: Spring;
   /** The angle of the whole house. */
@@ -113,6 +119,9 @@ export function houseSprings(): HouseSprings {
     parcel: springs.add(0.38, 60, 11),
     needle: springs.add(0, 40, 9),
     sent: springs.add(0, 9, 4.4),
+    lensX: springs.add(0.5, 26, 8),
+    lensY: springs.add(0.5, 26, 8),
+    books: Array.from({ length: BOOKS }, () => springs.add(0, 30, 8)),
     turn: springs.add(0, 16, 7, UNSEEN_TURN),
     angle: springs.add(0.3, 20, 8.5),
     pointerX: springs.add(0, 22, 9),
@@ -138,7 +147,8 @@ export function houseSprings(): HouseSprings {
         for (const [name, spring] of Object.entries(paper)) yield [`paper ${i} ${name}`, spring];
       }
       const { clip, lid, beam, turn, angle, pointerX, pointerY } = house;
-      const { parcel, needle, sent } = house;
+      for (const [i, book] of house.books.entries()) yield [`book ${i}`, book];
+      const { parcel, needle, sent, lensX, lensY } = house;
       const { squash, hop, arrive, light, season } = house;
       yield* Object.entries({
         clip,
@@ -147,6 +157,8 @@ export function houseSprings(): HouseSprings {
         parcel,
         needle,
         sent,
+        lensX,
+        lensY,
         turn,
         angle,
         pointerX,
