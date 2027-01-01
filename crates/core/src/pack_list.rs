@@ -9,7 +9,7 @@ use crate::convert::Problem;
 use crate::process::Cancel;
 
 /// Everything in these folders is made again when the project is built, or belongs to a tool.
-const FOLDERS: [&str; 9] = [
+pub(crate) const FOLDERS: [&str; 9] = [
     "node_modules",
     "bin",
     "obj",

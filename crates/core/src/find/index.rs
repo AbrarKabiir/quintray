@@ -7,11 +7,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use super::ask::{Part, Question, Term, cut_out};
+use super::library::AllKnown;
+use super::read::Skip;
 use super::words::words;
 
 /// The file in the data folder.
@@ -103,9 +106,46 @@ pub struct Known {
     pub root: i64,
     pub path: PathBuf,
     pub bytes: u64,
-    /// Seconds since 1970.
+    /// In the units of Windows.
     pub changed: i64,
-    pub hash: [u8; 32],
+    /// `None` when it was not read.
+    pub hash: Option<[u8; 32]>,
+    pub note: Note,
+}
+
+/// What else has to be remembered about a file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Note {
+    /// Why its words are not found.
+    pub skip: Option<Skip>,
+    pub eyes: EyesOn,
+    /// A chat that leaves open whether 3/4 is in March or in April.
+    pub day_or_month: bool,
+    /// Something was decided since, so that the same file gives another answer.
+    pub read_again: bool,
+}
+
+/// Whether there are photos in a file, or it is one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum EyesOn {
+    #[default]
+    Nothing,
+    /// Their words are not read.
+    Waiting,
+    Done,
+}
+
+/// What the index holds of one folder.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Counted {
+    /// With words that can be found.
+    pub files: u32,
+    /// Something is wrong with them, or they are too large.
+    pub skipped: u32,
+    /// With photos that nobody has read.
+    pub photos: u32,
+    /// Chats that leave open whether 3/4 is in March or in April.
+    pub day_or_month: u32,
 }
 
 /// A file with what was asked for.
@@ -169,7 +209,8 @@ impl Index {
         let work = db.transaction()?;
         take_out(&work, &file.path)?;
         work.prepare_cached(
-            "INSERT INTO files (root, path, bytes, changed, hash) VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO files (root, path, bytes, changed, hash, skip, eyes, day_or_month)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         )?
         .execute(params![
             file.root,
@@ -177,6 +218,9 @@ impl Index {
             i64::try_from(file.bytes).unwrap_or(i64::MAX),
             file.changed,
             file.hash,
+            file.note.skip.as_ref().map(as_text),
+            file.note.eyes as i64,
+            file.note.day_or_month,
         ])?;
         let id = work.last_insert_rowid();
         let name = file.path.file_name().unwrap_or_default().to_string_lossy();
@@ -192,6 +236,166 @@ impl Index {
         let work = db.transaction()?;
         take_out(&work, path)?;
         work.commit()
+    }
+
+    /// The file was saved again, but nothing in it has changed.
+    pub fn same(&self, path: &Path, bytes: u64, changed: i64) -> Sql<()> {
+        lock(&self.writer)
+            .prepare_cached("UPDATE files SET bytes = ?2, changed = ?3 WHERE path = ?1")?
+            .execute(params![
+                text(path),
+                i64::try_from(bytes).unwrap_or(i64::MAX),
+                changed
+            ])?;
+        Ok(())
+    }
+
+    /// Everything that is known, without the words.
+    pub(crate) fn known(&self) -> Sql<AllKnown> {
+        let db = lock(&self.reader);
+        let mut all = db.prepare_cached(
+            "SELECT root, path, bytes, changed, hash, skip, eyes, day_or_month, read_again
+             FROM files",
+        )?;
+        let files = all.query_map([], |row| {
+            let skip: Option<String> = row.get(5)?;
+            let bytes: i64 = row.get(2)?;
+            let path = PathBuf::from(row.get::<_, String>(1)?);
+            Ok(Known {
+                root: row.get(0)?,
+                path,
+                bytes: u64::try_from(bytes).unwrap_or(0),
+                changed: row.get(3)?,
+                hash: row.get(4)?,
+                note: Note {
+                    skip: skip.map(|skip| from_text(&skip)),
+                    eyes: match row.get(6)? {
+                        0 => EyesOn::Nothing,
+                        1 => EyesOn::Waiting,
+                        _ => EyesOn::Done,
+                    },
+                    day_or_month: row.get(7)?,
+                    read_again: row.get(8)?,
+                },
+            })
+        })?;
+        files
+            .map(|file| file.map(|file| (file.path.clone(), file)))
+            .collect()
+    }
+
+    /// Takes out what is gone, and writes down which files belong to another folder now.
+    pub(crate) fn tidy(&self, gone: &[PathBuf], moved: &[(PathBuf, i64)]) -> Sql<()> {
+        if gone.is_empty() && moved.is_empty() {
+            return Ok(());
+        }
+        let mut db = lock(&self.writer);
+        let work = db.transaction()?;
+        for path in gone {
+            take_out(&work, path)?;
+        }
+        for (path, root) in moved {
+            work.prepare_cached("UPDATE files SET root = ?2 WHERE path = ?1")?
+                .execute(params![text(path), root])?;
+        }
+        work.commit()
+    }
+
+    /// Takes a folder out so that none of its words stays on the drive.
+    pub(crate) fn remove_folder(&self, root: i64) -> Sql<()> {
+        let db = lock(&self.writer);
+        // SQLite only writes down that words have gone. It has to pack them anew to forget them.
+        db.execute_batch(&format!(
+            "BEGIN;
+             DELETE FROM words WHERE rowid IN
+                 (SELECT id FROM pieces WHERE file IN (SELECT id FROM files WHERE root = {root}));
+             DELETE FROM pieces WHERE file IN (SELECT id FROM files WHERE root = {root});
+             DELETE FROM files WHERE root = {root};
+             INSERT INTO words (words) VALUES ('optimize');
+             COMMIT;
+             VACUUM;
+             PRAGMA wal_checkpoint(TRUNCATE);"
+        ))
+    }
+
+    /// Takes out what belongs to none of these.
+    pub(crate) fn only_folders(&self, ids: &[i64]) -> Sql<()> {
+        let roots: Vec<i64> = lock(&self.reader)
+            .prepare_cached("SELECT DISTINCT root FROM files")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Sql<_>>()?;
+        for root in roots.iter().filter(|root| !ids.contains(root)) {
+            self.remove_folder(*root)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read_chats_again(&self) -> Sql<()> {
+        lock(&self.writer)
+            .execute("UPDATE files SET read_again = 1 WHERE day_or_month", [])
+            .map(drop)
+    }
+
+    /// The words of a file with the same content whose photos were read.
+    pub(crate) fn pieces_of(&self, hash: [u8; 32]) -> Sql<Option<Vec<Piece>>> {
+        let db = lock(&self.reader);
+        let file: Option<i64> = db
+            .prepare_cached("SELECT id FROM files WHERE hash = ?1 AND eyes = 2 LIMIT 1")?
+            .query_row([hash], |row| row.get(0))
+            .optional()?;
+        let Some(file) = file else {
+            return Ok(None);
+        };
+        db.prepare_cached(
+            "SELECT is_a, number, name, text FROM pieces WHERE file = ?1 AND is_a > 0 ORDER BY id",
+        )?
+        .query_map([file], |row| {
+            Ok(Piece {
+                place: Place::join(row.get(0)?, row.get(1)?, row.get(2)?),
+                text: row.get(3)?,
+            })
+        })?
+        .collect::<Sql<Vec<_>>>()
+        .map(Some)
+    }
+
+    pub(crate) fn count(&self, root: i64) -> Sql<Counted> {
+        lock(&self.reader)
+            .prepare_cached(
+                "SELECT count(*) FILTER (WHERE skip IS NULL AND (eyes <> 1 OR EXISTS
+                            (SELECT 1 FROM pieces WHERE file = files.id AND is_a > 0))),
+                        count(*) FILTER (WHERE skip NOT IN (?2, ?3)),
+                        count(*) FILTER (WHERE eyes = 1),
+                        count(*) FILTER (WHERE day_or_month)
+                 FROM files WHERE root = ?1",
+            )?
+            .query_row(
+                params![root, as_text(&Skip::OtherKind), as_text(&Skip::NoWords)],
+                |row| {
+                    Ok(Counted {
+                        files: row.get(0)?,
+                        skipped: row.get(1)?,
+                        photos: row.get(2)?,
+                        day_or_month: row.get(3)?,
+                    })
+                },
+            )
+    }
+
+    pub(crate) fn skipped(&self, root: i64) -> Sql<Vec<(PathBuf, Skip)>> {
+        lock(&self.reader)
+            .prepare_cached(
+                "SELECT path, skip FROM files
+                 WHERE root = ?1 AND skip NOT IN (?2, ?3) ORDER BY path",
+            )?
+            .query_map(
+                params![root, as_text(&Skip::OtherKind), as_text(&Skip::NoWords)],
+                |row| {
+                    let (path, skip): (String, String) = (row.get(0)?, row.get(1)?);
+                    Ok((path.into(), from_text(&skip)))
+                },
+            )?
+            .collect()
     }
 
     /// Throws the whole index away, also from the drive.
@@ -252,6 +456,14 @@ fn lock(db: &Mutex<Connection>) -> MutexGuard<'_, Connection> {
     db.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn as_text(skip: &Skip) -> String {
+    serde_json::to_string(skip).unwrap_or_default()
+}
+
+fn from_text(skip: &str) -> Skip {
+    serde_json::from_str(skip).unwrap_or(Skip::OtherKind)
+}
+
 fn text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -263,6 +475,8 @@ fn connect(path: &Path) -> Sql<(Connection, Connection)> {
     writer.pragma_update(None, "journal_mode", "WAL")?;
     writer.pragma_update(None, "synchronous", "NORMAL")?;
     writer.pragma_update(None, "secure_delete", "ON")?;
+    // The window and the command line may both be at work.
+    writer.busy_timeout(Duration::from_secs(10))?;
     let version: i64 = writer.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if version != VERSION {
         let tables: i64 =
@@ -281,9 +495,14 @@ fn connect(path: &Path) -> Sql<(Connection, Connection)> {
                  path TEXT NOT NULL UNIQUE,
                  bytes INTEGER NOT NULL,
                  changed INTEGER NOT NULL,
-                 hash BLOB NOT NULL
+                 hash BLOB,
+                 skip TEXT,
+                 eyes INTEGER NOT NULL,
+                 day_or_month INTEGER NOT NULL,
+                 read_again INTEGER NOT NULL DEFAULT 0
              );
              CREATE INDEX files_root ON files (root);
+             CREATE INDEX files_hash ON files (hash);
              CREATE TABLE pieces (
                  id INTEGER PRIMARY KEY,
                  file INTEGER NOT NULL,

@@ -139,6 +139,8 @@ pub enum Problem {
     NoFolder,
     #[error("There are more than 20,000 files in it. Choose the folder with your work.")]
     TooManyFiles,
+    #[error("There are more than 200,000 files in it. Choose a smaller folder.")]
+    TooManyToSearch,
     #[error("Nothing is left to pack.")]
     NothingToPack,
     #[error("The ZIP is {}, and that is too large. The largest files are {largest}.", size(*bytes))]
@@ -259,6 +261,7 @@ impl Problem {
             | Problem::CannotShrink
             | Problem::NoFolder
             | Problem::TooManyFiles
+            | Problem::TooManyToSearch
             | Problem::NothingToPack
             | Problem::PackTooLarge { .. }
             | Problem::NothingToRemove

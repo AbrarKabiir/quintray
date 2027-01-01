@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use quintray_core::find::index::{Index, Known, Piece, Place, Results};
+use quintray_core::find::index::{Index, Known, Note, Piece, Place, Results};
 use tempfile::TempDir;
 
 struct Shelf {
@@ -48,7 +48,8 @@ fn known(path: &str) -> Known {
         path: PathBuf::from(path),
         bytes: 100,
         changed: 1_767_000_000,
-        hash: [7; 32],
+        hash: Some([7; 32]),
+        note: Note::default(),
     }
 }
 

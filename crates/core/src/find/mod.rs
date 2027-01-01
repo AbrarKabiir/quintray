@@ -2,9 +2,12 @@
 
 pub mod ask;
 mod chat;
+pub mod folders;
 pub mod index;
+pub mod library;
 mod office;
 pub mod photo;
 pub mod read;
 mod text;
+mod walk;
 pub mod words;

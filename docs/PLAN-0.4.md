@@ -86,7 +86,7 @@ As before, on the branch `release-0.4`.
 
 ### Part C: keeping it true
 
-- [ ] **8. Folders.** Add, remove, forget everything. New, changed, moved, deleted files, a USB stick that is gone. `cargo test -p quintray-core --test folders`
+- [x] **8. Folders.** Add, remove, forget everything. New, changed, moved, deleted files, a USB stick that is gone. `cargo test -p quintray-core --test folders`
 - [ ] **9. Watching, battery, pause.** Starts with the experiment. `cargo test -p quintray-core --test watch`
 - [ ] **10. The command line learns it.** `find`, `index`, `folders`. `cargo test -p quintray-cli`
 

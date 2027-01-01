@@ -18,7 +18,7 @@ use std::thread;
 
 use quintray_core::convert::{Done, Problem, Request, Stage, convert};
 use quintray_core::engines::{Engine, Engines};
-use quintray_core::find::index::{Index, Known, Place};
+use quintray_core::find::index::{Index, Known, Note, Place};
 use quintray_core::find::read::{self, Answer, Found, Order};
 use quintray_core::formats::Format;
 use quintray_core::process::Cancel;
@@ -88,7 +88,8 @@ pub fn places(found: &Found, asked: &str) -> Vec<Place> {
         path: "C:/a".into(),
         bytes: 1,
         changed: 1,
-        hash: found.hash,
+        hash: Some(found.hash),
+        note: Note::default(),
     };
     index.put(&known, &found.pieces).unwrap();
     let hits = index.search(&format!("\"{asked}\""), 5).unwrap().hits;

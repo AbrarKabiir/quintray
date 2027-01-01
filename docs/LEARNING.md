@@ -784,3 +784,12 @@ WhatsApp writes `12/03/2026, 14:05 - Nadia: …`, and every country has its own 
 - `struct Letters<'a>(&'a str)` copies nothing. Taking a letter only moves the start of the slice. A chat of 20 MB is looked at twice, and no line is ever copied for that.
 - `take(|c| c == sign)` gets a closure that remembers `sign` from outside. `impl Fn(char) -> bool` means that the compiler writes a version of `take` for every closure. That costs nothing while it runs.
 - `Cow<'_, str>` is text that is either borrowed or owned. Almost every place in the index only lends its text, and just one kind has to build a new one.
+
+## 8. What a lock protects
+
+A person can remove a folder while it is being read. If the last file is written down a moment later, words come back that somebody wanted gone. `Library::put` holds the lock on the list of folders while it writes. So a folder is either still in the list and its words may go in, or it is gone and they may not.
+
+- Likely question: "Why `Mutex<Folders>` and not a `Mutex` beside the list?" In Rust the lock owns what it protects. Without `lock()` nobody can reach the list at all, so it cannot be forgotten. In most other languages that rule only stands in a comment.
+- The lock ends when its guard goes out of scope. `let _one = …lock()` keeps it to the end of the function, but `let _ = …lock()` would drop it at once. One letter decides.
+- `PoisonError::into_inner` takes the data even after another thread has panicked while it held the lock. Here that is right, because every change is made in a copy first and only then put in its place.
+- `Todo { hash: None, ..todo }` makes a new value from an old one with one field changed.

@@ -78,6 +78,8 @@ pub enum Skip {
     OtherKind,
     NoWords,
     TooLarge,
+    /// Only its name is on this PC. Quintray never starts a download.
+    InCloud,
     Password,
     /// Word, Excel or PowerPoint before 2007.
     OldOffice,

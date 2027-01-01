@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use common::library;
-use quintray_core::find::index::{Index, Known};
+use quintray_core::find::index::{Index, Known, Note};
 use quintray_core::find::read::{Answer, Order, read};
 use quintray_core::process::Cancel;
 
@@ -58,7 +58,8 @@ fn each_kind_of_file() {
                 path: order.path.clone(),
                 bytes: 1,
                 changed: 1,
-                hash: found.hash,
+                hash: Some(found.hash),
+                note: Note::default(),
             };
             index.put(&known, &found.pieces).unwrap();
         }
