@@ -10,7 +10,7 @@ Start it from a normal window, not from one with administrator rights:
 
 Windows asks once. The part with administrator rights only does three things: it adds the firewall
 rules, makes a drive of 64 MB in a file, and takes both away again. It does the last one always: when
-a test fails, when this window is closed, and after 30 minutes. The tests run without the rights.
+a test fails, when this window is closed, and after 60 minutes. The tests run without the rights.
 
 While it runs, other programs that show their windows with WebView2 have no network either.
 
@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $GROUP = 'Quintray admin checks'
 $LABEL = 'QUINTRAY64'
 $SIZE = 64MB
-$PATIENCE = [timespan]::FromMinutes(30)
+$PATIENCE = [timespan]::FromMinutes(60)
 
 $root = Split-Path $PSScriptRoot -Parent
 $place = Join-Path $root 'target\admin-checks'
